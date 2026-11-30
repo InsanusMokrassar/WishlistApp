@@ -7,6 +7,11 @@ apply from: "$mppJavaProject"
 
 kotlin {
     sourceSets {
+        jvmTest {
+            dependencies {
+                implementation libs.ktor.server.test.host
+            }
+        }
         commonMain {
             dependencies {
                 api project(":wishlist.features.booking.common")
