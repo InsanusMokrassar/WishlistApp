@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.auth.common.utils
 
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.deeplinks.common.models.DeepLinkId
 import dev.inmo.wishlist.features.users.common.models.UserId
 
@@ -19,13 +19,16 @@ fun isCanonicalPasswordChangeApprovalId(approvalId: DeepLinkId): Boolean =
     passwordChangeApprovalIdPattern.matches(approvalId.string)
 
 /**
- * Builds the fixed client route for a validated pending password change.
+ * Builds the fixed client route from Auth's pending-page segment and validated approval values.
  *
  * @param userId Persisted approval subject.
  * @param approvalId Exact persisted approval UUID.
  * @return Fixed relative route, or `null` when either input is not route-safe.
  */
-fun passwordChangePendingPath(userId: UserId, approvalId: DeepLinkId): String? {
+fun passwordChangePendingPath(
+    userId: UserId,
+    approvalId: DeepLinkId,
+): String? {
     if (userId.long <= 0L || !isCanonicalPasswordChangeApprovalId(approvalId)) return null
-    return "/${Constants.passwordChangePagePathPart}/${userId.long}/${approvalId.string}"
+    return "/${AuthConstants.passwordChangePagePathPart}/${userId.long}/${approvalId.string}"
 }

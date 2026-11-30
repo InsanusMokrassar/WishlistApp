@@ -1,21 +1,29 @@
 package dev.inmo.wishlist.features.auth.common
 
-/** Defines stable route segments shared by Auth clients and servers. */
+/** Compatibility surface for existing callers of Auth route and page segments. */
 object Constants {
-    const val prefixPathPart = "auth"
-    const val loginPathPart = "login"
-    const val refreshPathPart = "refresh"
-    const val logoutPathPart = "logout"
-    const val getMePathPart = "getMe"
-    const val registerPathPart = "register"
-    const val configPathPart = "config"
-    const val isRegistrationAvailablePathPart = "is_registration_available"
-    /** Auth route segment for requesting an email approval. */
-    const val requestPasswordChangeEmailPathPart = "requestPasswordChangeEmail"
-    /** Auth route segment for anonymous approval completion. */
-    const val completePasswordChangePathPart = "completePasswordChange"
-    /** Client route segment for an actionable pending approval. */
-    const val passwordChangePagePathPart = "password-change"
-    /** Client route segment for credential-free completion. */
-    const val passwordChangedPagePathPart = "password-changed"
+    /** Preserves the original prefix segment. */
+    const val prefixPathPart = AuthConstants.prefixPathPart
+    /** Preserves the original login segment. */
+    const val loginPathPart = AuthConstants.loginPathPart
+    /** Preserves the original refresh segment. */
+    const val refreshPathPart = AuthConstants.refreshPathPart
+    /** Preserves the original logout segment. */
+    const val logoutPathPart = AuthConstants.logoutPathPart
+    /** Preserves the original getMe segment. */
+    const val getMePathPart = AuthConstants.getMePathPart
+    /** Preserves the original register segment. */
+    const val registerPathPart = AuthConstants.registerPathPart
+    /** Preserves the original config segment. */
+    const val configPathPart = AuthConstants.configPathPart
+    /** Preserves the original isRegistrationAvailable segment. */
+    const val isRegistrationAvailablePathPart = AuthConstants.isRegistrationAvailablePathPart
+    /** Preserves the original requestPasswordChangeEmail segment. */
+    const val requestPasswordChangeEmailPathPart = AuthConstants.requestPasswordChangeEmailPathPart
+    /** Preserves the original completePasswordChange segment. */
+    const val completePasswordChangePathPart = AuthConstants.completePasswordChangePathPart
+    /** Preserves the original passwordChangePage segment. */
+    const val passwordChangePagePathPart = AuthConstants.passwordChangePagePathPart
+    /** Preserves the original passwordChangedPage segment. */
+    const val passwordChangedPagePathPart = AuthConstants.passwordChangedPagePathPart
 }
