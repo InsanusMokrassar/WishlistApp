@@ -56,7 +56,7 @@ must not depend on integer lexical formatting. Existing nullable history stays n
 lifecycle instants are finite whole milliseconds in the inclusive range
 `[-4503599627370496, 4503599627370496]`; conversion outside that range fails without rewriting data.
 
-See the [agent framework](agents/FRAMEWORK.ru.md) for task intake, scored rounds and verification. [Coding conventions](agents/CODING.md) link the project patterns.
+See the [agent framework](agents/FRAMEWORK.md) for task intake, scored rounds and verification. [Coding conventions](agents/CODING.md) link the project patterns.
 
 ## Prerequisites
 
@@ -342,10 +342,11 @@ Feature work uses the [acceptance contract](agents/FEATURE_ACCEPTANCE.md) to spe
 observable behavior, UI states, applicable platforms, checks and required evidence
 before implementation. Consult the common [graph of navigation](NAVIGATION.md)
 for every change. Its Mermaid diagram and owning feature records share stable IDs
-and link implementations or describe outstanding work. Final documentation updates
-both for accepted navigation changes. Record the impact, checks and observed
-conformance with [task progress](agents/PROTOCOL.md#task-progress-location), including
-an explicit empty set of affected IDs when navigation is unaffected.
+and link implementations or describe outstanding work. Every delivered change
+adds an impact entry in the common graph, including an explicit empty affected ID
+set when navigation is unaffected. Final documentation synchronizes the diagram
+and owning records for accepted navigation changes. Keep detailed checks and
+observed conformance with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 The [worked wishlist example](agents/examples/wishlist-acceptance.md) shows
 authenticated/anonymous paths, persistence, errors/retry and visual criteria. It is

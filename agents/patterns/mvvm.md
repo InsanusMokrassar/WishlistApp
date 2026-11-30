@@ -21,7 +21,7 @@ It will prompt for two inputs:
    api project(":wishlist.features.ui.MODULE_NAME")
    ```
 
-4. **Register client plugins** — add the platform-specific plugin object to the plugin list in each client entry point:
+4. **Register client plugins** — add the platform-specific plugin object to each supported client entry point:
    - `client/src/jsMain/kotlin/Main.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.JSPlugin`
    - `client/src/jvmMain/kotlin/Main.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.JVMPlugin`
    - `client/android/src/main/kotlin/MainActivity.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.AndroidPlugin`
@@ -270,15 +270,10 @@ singleWithRandomQualifier<NavigationNodeFactory<ViewConfig>> {
 
 ## Localized Strings
 
-Define all user-visible text in a `MyStrings` object using `dev.inmo.micro_utils.strings.buildStringResource`:
-
-```kotlin
-object MyStrings {
-    val title = buildStringResource("English text") {
-        IetfLang.Russian("Русский текст")
-    }
-}
-```
+Define user-facing text in the feature's Strings object using
+`dev.inmo.micro_utils.strings.buildStringResource`. Supply an English default
+and keep supported translations in the same resource declaration. Follow the
+[WishlistStrings examples](../../features/ui/wishlist/src/commonMain/kotlin/WishlistStrings.kt).
 
 Access in Compose: `MyStrings.title.translation()` (JS/JVM) or `MyStrings.title.translation(LocalResources.current)` (Android).
 
@@ -359,6 +354,16 @@ class SampleViewModel(
     }
 }
 ```
+
+## Resilient wishlist reloads
+
+[WishlistsListViewModel](../../features/ui/wishlist/src/commonMain/kotlin/ui/WishlistsListViewModel.kt)
+guards the own-list request with session state and keeps public requests scoped
+to an explicit owner. It logs an ordinary load failure inside the auth/resume
+collector, so the next trigger can retry. Preserve cancellation and the load
+generation checks that prevent stale private results from being published.
+When changing this path, verify retry after a failed load, sign-out during a
+load and the anonymous request guard. [Served Web gate](../VERIFICATION.md#served-web-browser-gate)
 
 ## Android edge-to-edge layout
 

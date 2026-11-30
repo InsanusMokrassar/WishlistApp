@@ -1,6 +1,6 @@
 # Root routing
 
-Start the main session with `codex "$(cat agents/ROOT_PROMPT.md)"` or `codex exec - < agents/ROOT_PROMPT.md` from the repository root. The initialization and framework-maintenance rules in `AGENTS.md` take precedence over this catalog.
+Start the main session with `codex "$(cat agents/ROOT_PROMPT.md)"` or `codex exec - < agents/ROOT_PROMPT.md` from the repository root. Apply the framework-maintenance rule in `AGENTS.md` before using this catalog.
 
 ## Task intake
 
@@ -46,7 +46,7 @@ fi
 base_ref="refs/remotes/$target_remote/$base_branch"
 ```
 
-Fetch a missing remote-tracking ref with `git fetch -- "$target_remote" "refs/heads/$base_branch:$base_ref"` when authorized. For offline intake, use `git symbolic-ref --quiet "refs/remotes/$target_remote/HEAD"` if the cached default is known to be current and resolves to a commit. If the target is still unknown, obtain the configured ref before creating the reservation.
+Before creating a reservation, refresh the remote-tracking ref with `git fetch -- "$target_remote" "refs/heads/$base_branch:$base_ref"` when authorized, including when a cached ref exists. For offline intake, use `git symbolic-ref --quiet "refs/remotes/$target_remote/HEAD"` if the cached default is known to be current and resolves to a commit. If the target is still unknown, obtain the configured ref before creating the reservation.
 
 ```sh
 base_commit=$(git rev-parse --verify --end-of-options "${base_ref}^{commit}") &&
@@ -67,8 +67,8 @@ Read PR review discussions only when the operator explicitly requests work on th
 
 ## Assignments
 
-Root alone runs the [round protocol](ORCHESTRATOR.md), selects the [coding model](MODELS.md) and handles [Git delivery](GIT.md). Give each worker [shared worker rules](ALL.md), its assigned section of [stage duties](STAGES.md), its own role file and any applicable [acceptance contract](FEATURE_ACCEPTANCE.md). The coder also receives [coding rules](CODING.md) and [verification checks](VERIFICATION.md). Supply the [code style rules](CODE_STYLE.md) to the coder and the code quality reviewer. Provide the task, common repository baseline, allowed completed inputs, explicit output paths and write scope. Keep operator-private material, root routing, other role instructions and unfinished work outside all packets.
+Root alone runs the [round protocol](ORCHESTRATOR.md), selects the [coding model](MODELS.md) and handles [Git delivery](GIT.md). Give each worker [shared worker rules](ALL.md), its assigned section of [stage duties](STAGES.md), its own role file and any applicable [acceptance contract](FEATURE_ACCEPTANCE.md). The coder receives [coding rules](CODING.md) and [verification checks](VERIFICATION.md). Include the applicable verification contract and linked evidence guide for reviewers who inspect a check, including the served browser gate for affected Web paths. Supply the [code style rules](CODE_STYLE.md) to the coder and the code quality reviewer. Provide the task, common repository baseline, allowed completed inputs, explicit output paths and write scope. Keep operator-private material, root routing, other role instructions and unfinished work outside all packets.
 
-Include applicable shared contracts under `agents/roles/` and required topic pages under `agents/patterns/` when the assigned work uses their rules. Follow the links in the role instructions, shared contracts and applicable topics. State rules directly in shared dependencies and declare their applicability in the role instructions that link to them. The stage file supplies the model tier and stage duties.
+For each assignment, including the initial assessment, list the permitted paths to the applicable shared contracts, topic pages, code style sections and owning module or feature READMEs. Select topics using the [pattern library](CODING.md#pattern-library-required-by-topic) and the assigned role's links. Include the linked shared dependencies that the worker needs to apply the rules. For example, an authentication form change gives the coder, designer and applicable call-chain reviewer the auth UI pattern and owning UI README, and a session or authorization change gives the applicable reviewers the bearer and route contracts. Keep this selection within each worker's scope. The stage file supplies the model tier and stage duties.
 
 Use applicable `agents/local.<NAME>.md` overrides when present. Local overrides must respect the assigned input boundary, stage and operator delivery decision.

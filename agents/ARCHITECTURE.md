@@ -39,7 +39,7 @@ The shared `features/common` modules may depend on one another and on external l
 | Application | Feature implementation |
 |---|---|
 | `client` | `features/<feature>/client` |
-| `client/android` | `features/<feature>/client` |
+| `client/android` | `:wishlist.client`, which exposes the shared client feature dependencies |
 | `server` | `features/<feature>/server` |
 
 ## Feature adding rules

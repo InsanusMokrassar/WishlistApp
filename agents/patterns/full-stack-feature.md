@@ -16,7 +16,7 @@ A full-stack feature retains common, server and client modules. A server-only or
 3. **Add dependencies** to each actual consumer module:
    - `server/build.gradle` → `api project(":wishlist.features.FEATURE_NAME.server")`
    - `client/build.gradle` (commonMain) → `api project(":wishlist.features.FEATURE_NAME.client")`
-   - `client/android/build.gradle` (commonMain) → `api project(":wishlist.features.FEATURE_NAME.client")`
+   - The Android launcher consumes `:wishlist.client` and receives the shared client dependencies transitively. Add a launcher dependency only when the launcher itself owns the dependency.
 
 4. **Register the server plugin if the feature has one**. Add its fully qualified object name to the `plugins` array in `server/sample.config.json`. [Server configuration rule](server-runtime.md#server-configuration-model)
    ```json
@@ -81,9 +81,9 @@ An account-scoped operation can have different client and server signatures. Cli
 
 ## Server
 
-Keep each server routing element under `server/src/jvmMain/kotlin` in the owning `configurators` package. Bind it from the JVM plugin to the feature for the routed operation. Use `*Repo` for the database gateway and let the feature implementation coordinate multiple repositories when the operation requires it.
+Keep each routing element in the server module's `configurators` package and bind it to the feature. Follow the [source-set and registration rules](server-routes.md#server-configurator-extension-points). Use `*Repo` for the database gateway and let the feature implementation coordinate multiple repositories when the operation requires it.
 
-A class under `configurators` installs routes using the shared path. It decodes the request, resolves any caller identity, invokes the typed server feature and translates its result into the existing HTTP response. A service implementing that feature handles the domain operation and requests a repository where storage is involved. The repository keeps its transaction boundaries, cache policy and Exposed queries. Place the database implementation in `server/src/jvmMain/kotlin/repos`.
+A class under `configurators` installs routes using the shared path. It decodes the request, resolves any caller identity, invokes the typed server feature and translates its result into the existing HTTP response. A service implementing that feature handles the domain operation and requests a repository where storage is involved. The repository keeps its transaction boundaries, cache policy and Exposed queries. Follow the [repository layout](../roles/feature-layout.md#package-layout) for database implementations.
 
 ```kotlin
 class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationRoutingConfigurator.Element {
@@ -95,7 +95,7 @@ class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationR
 }
 ```
 
-In the server plugin, bind the service to its feature interface and register the configurator with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The stock launcher installs these routes at its root. [Server routing](server-routes.md) · [Repository pattern](crud-repo.md)
+In the server plugin, bind the service to its feature interface and register the configurator with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The shared server configurator installs feature routes below `/api`. [Server routing](server-routes.md) · [Repository pattern](crud-repo.md)
 
 ## Client
 
@@ -150,3 +150,18 @@ classes that play the same role as a formal interface (e.g. `CatalogFeatureServi
   every base-model field that the feature model does not carry is passed as an explicit argument of
   the converting function, without default values,
   so reconstruction never silently invents or erases data.
+
+WishlistApp's public `UsersFeatureUser` projection omits private email fields.
+`asRegisteredUser(email, emailApproved)` requires the caller to supply the
+authoritative values explicitly. Preserve both the public JSON shape and the
+conversion when touching this boundary. [UsersFeatureUserTest](../../features/users/common/src/commonTest/kotlin/models/UsersFeatureUserTest.kt)
+
+## Cross-cutting behavior in shared modules
+
+For small cross-cutting behavior with existing shared owners, extend the
+appropriate `features/common` modules and the existing plugins. The echo service
+shows the split between [shared constants](../../features/common/common/src/commonMain/kotlin/echo/Constants.kt),
+[client bindings](../../features/common/client/src/commonMain/kotlin/Plugin.kt)
+and [server bindings](../../features/common/server/src/commonMain/kotlin/Plugin.kt).
+These plugins already participate in startup. Use a separate feature module
+when the operation has its own domain contract and consumers.

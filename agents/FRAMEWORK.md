@@ -4,6 +4,8 @@ The main session manages the work. It selects one task, assigns work in independ
 
 ## Intake and task materials
 
+WishlistApp already uses the Kotlin namespace `dev.inmo.wishlist`, Gradle prefix `wishlist`, its own GitHub repository and configured task source and progress settings. Bind the model tiers to the available models when running the framework on a host.
+
 Run `codex exec - < agents/ROOT_PROMPT.md` from the repository root to start the main session. The main session handles framework changes on its own unless the operator explicitly requests the round workflow. When such a task comes from a queue, retain its reservation. [Intake rules](../AGENTS.md) · [Entry point](ROOT_PROMPT.md)
 
 An operator's reply to a delivered result belongs to the same task. For new work, the main session takes the brief from the message or the named source. Only a request to take the next task uses the default set in `agents/task-source.json`. WishlistApp defaults to its GitHub Issues tracker for next-task requests. The configuration also supports an operator-supplied prompt or a file queue. For a file queue, the ID of the backlog item or brief snapshot supports atomic branch reservation and prevents duplicate claims. [Task routing](SHORTCUTS.md)
@@ -49,7 +51,7 @@ Bind model tiers to models available in the host. Select Kotlin, Gradle, browser
 
 ## Transferring and checking the framework
 
-WishlistApp uses the framework from KMPFullstackAppTemplate revision `bf52c7e`. When syncing a later revision, preserve the selected task source and progress configuration, existing task history and project conventions. New tasks use the current roster. Existing scored tasks use the roster and scorer saved at intake. [Continuing legacy tasks](PROTOCOL.md#legacy-task-folders)
+WishlistApp uses the framework from KMPFullstackAppTemplate revision `bf52c7e`. When syncing a later revision, preserve the selected task source and progress configuration, existing task history and project conventions. Verify the relevant work patterns and their assignment paths against the WishlistApp code before enabling a new revision. New tasks use the current roster. Existing scored tasks use the roster and scorer saved at intake. [Continuing legacy tasks](PROTOCOL.md#legacy-task-folders)
 
 From the repository root, inspect the roster and run the scoring tests.
 

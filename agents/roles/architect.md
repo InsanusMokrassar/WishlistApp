@@ -4,11 +4,13 @@ Read the relevant feature and module READMEs, including Operator Notes. Use the 
 
 ## Feature boundaries
 
-Group operations by the owning domain `*Feature` and identify its consumers. Keep direct database access in `*Repo` implementations. For Exposed, map each table to its owning `Exposed*Repo` in `server/src/jvmMain/kotlin/repos` and `commonMain` interface, including private tables accessed by a repository. Keep multi-repository workflows in feature implementations and joint writes in the owning transaction. Limit Kotlin interface bodies and accessors to simple delegation or defaults within ten lines.
+Group operations by the owning domain `*Feature` and identify its consumers. Keep direct database access in `*Repo` implementations. For Exposed, map each table to its owning JVM implementation, shared interface and actual plugin binding, including private tables accessed by a repository. Keep multi-repository workflows in feature implementations and joint writes in the owning transaction. Limit Kotlin interface bodies and accessors to simple delegation or defaults within ten lines.
 
-Start every new feature with `./generate_feature.sh`. Retain the generated `common` module for platform-independent contracts, models and logic. Prune unused generated files and modules. Identify owners for models, repositories and configurators. Put server Ktor route configurators in the owning `server/src/jvmMain/kotlin/configurators` and install them through the JVM plugin. Use `api` for regular production dependencies in reusable modules, including `jvmMain`. Final applications and tests may use `implementation`. [Feature boundaries](../patterns/full-stack-feature.md#access--layering-rule-full-stack-feature) · [Dependency visibility](../CODING.md#gradle-dependency-visibility)
+Start every new feature with `./generate_feature.sh`. Retain the generated `common` module for platform-independent contracts, models and logic. Prune unused generated files and modules. Identify owners for models, repositories and configurators. Apply the [route placement and registration rules](../patterns/server-routes.md#server-configurator-extension-points) and [dependency visibility rules](../patterns/gradle-modules.md#dependency-visibility). [Feature boundaries](../patterns/full-stack-feature.md#access--layering-rule-full-stack-feature)
 
 Apply the [feature packages and request model rules](feature-layout.md) and the [feature constants and API endpoint rules](api-endpoints.md).
+
+When an auth task affects module boundaries, trace ownership through the [UI contract](../patterns/auth-ui.md), [session service](../patterns/bearer-auth.md) and [role guard](../patterns/server-routes.md#roles-requirements-handling) as applicable.
 
 Apply the [server module change scope](../patterns/server-runtime.md#server-module-change-scope) to changes in the application `server/` module.
 

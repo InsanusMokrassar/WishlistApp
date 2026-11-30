@@ -104,8 +104,9 @@ be implemented and still await verification.
 
 The accepted plan identifies the common graph's baseline revision, complete
 affected records, required coverage set and any intended edits to `NAVIGATION.md`
-and supporting models. With no navigation impact, record the explicit empty ID
-set, reason and applicable documentation checks in the task workspace. Inside
+and supporting models. Plan the root change-impact entry for each delivered change.
+With no navigation impact, record an explicit empty affected ID set, reason and
+applicable documentation checks. Inside
 step files, encode structured records using the full AML-HIP block structure and
 self-check from shared `AGENTS.md`; do not put
 Markdown tables, JSON/YAML records or Mermaid data blocks there. Keep Mermaid in
@@ -129,15 +130,22 @@ any proposed graph and model delta against the implemented navigation and run th
 registered behavior checks during the implementation round. Record which checks
 actually ran against the IDs and keep other conformance evidence unverified.
 
-For accepted navigation changes, final documentation updates the shared states,
-edges, index entries, overview relationships and owning records together. Replace
-completed realization `TBD` entries with actual revision/symbol links. Changes
-with no navigation impact use the workspace impact record.
+For every delivered change, final documentation updates `NAVIGATION.md` with a
+substantive change-impact entry. Include the stable change ID, baseline, affected
+IDs or explicit empty set, concrete reason and plan/check/evidence references.
+Use stable repository or approved delivery links for shared references and cite
+task-local evidence by ID. Keep detailed evidence in the task workspace.
+
+For accepted navigation changes, also update the shared states, edges, index
+entries, overview relationships and owning records together. Replace completed
+realization `TBD` entries with actual revision/symbol links. With an explicit
+empty affected set, use the change-impact entry and retain the modeled graph.
 
 For final documentation, compare the affected graph, index and detailed records
 for missing or duplicate IDs, differing endpoints, conflicting guard/action
-annotations and stale realization. Verify the delta against the supplied baseline
-and accepted scope. Record the observed checks and link validation in the task
+annotations and stale realization. Verify that `NAVIGATION.md` changed against the
+supplied baseline and that its change-impact entry matches the accepted scope.
+A timestamp alone supplies no impact evidence. Record the observed checks and link validation in the task
 workspace. Tests or evidence explicitly name the IDs they cover. Use mechanical
 checks for ID uniqueness, endpoints and reference completeness where available.
 Review the records and diagram directly when no structural checker is available.
@@ -200,8 +208,8 @@ conformance to the unchanged accepted expectations. `partial`/`TBD` on a require
 transition or an unjustified exclusion blocks completion. A build or green CI
 badge proves only the checks actually executed. Stale evidence requires a recorded
 compatibility justification and is insufficient when fresh execution is mandatory.
-Before delivery, complete final documentation, including the common graph and
-owning records when the accepted navigation changes.
+Before delivery, complete final documentation and check the root change-impact
+entry. Update the common graph and owning records when accepted navigation changes.
 
 Any failed, unavailable, skipped or unverified item that remains mandatory for
 this revision yields `BLOCKED` unless the operator grants a scoped exception.
@@ -233,7 +241,7 @@ observed evidence; keep hypothetical walkthroughs distinct from executed tests.
 | Operator explicitly excepts one unavailable viewport check; all remaining requirements pass | `ACCEPTED_WITH_APPROVED_LIMITATIONS`; retain the unavailable outcome and decision; other viewport checks remain required |
 | Mermaid and transition records disagree or omit a required ID | `BLOCKED`; resolve drift without silently changing accepted intent |
 | Implementation and checks are accepted, and the common graph omits affected navigation | Final documentation updates the common graph and owning records before delivery |
-| Documentation or test-only change has no navigation impact | Record the scope, empty affected ID set, reason and plan/check/evidence references in the task workspace |
+| Documentation or test-only change has no navigation impact | Add the root change-impact entry with the empty affected ID set and rationale, and keep detailed checks with task progress |
 
 See the [generic proposed example](examples/feature-acceptance.md) for the record
 format, planned fixtures, realization links/`TBD`, UI checks and coverage limits.

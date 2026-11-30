@@ -31,13 +31,13 @@ Each full-stack feature is split into three submodules; UI-only features remain 
 `common` and `client` modules contains next targets sources:
 
 * `commonMain` must be used to contain as much logic as possible.
-* `jvmMain` contains JVM-specific implementations. Server-side Exposed storage belongs in the owning server module's JVM source set.
+* `jvmMain` contains JVM-specific implementations. Follow the [repository layout](../roles/feature-layout.md#package-layout) for new server-only storage and existing common JVM bindings.
 * `androidMain` must contains android-specific realizations of actual functions and android-only logic. For example, calls of some intents or permissions
 * `jsMain` must contains js-specific realizations of actual functions and js-only logic. For example, bindings to browser or document
 
 `server` module contains `commonMain` and `jvmMain` targets.
 
-Define each server Ktor route configurator in its owning `server/src/jvmMain/kotlin` source set under `configurators`, and register its routing element from the JVM plugin. The common module owns the shared request types. Follow the [shared API endpoint rules](../roles/api-endpoints.md) for all path definitions. Client `HttpClient` configuration can be shared across the supported client targets.
+Place Ktor route configurators according to the [route registration rules](server-routes.md#server-configurator-extension-points). The common module owns shared request types and [endpoint constants](../roles/api-endpoints.md). Share client `HttpClient` configuration across the supported client targets.
 
 ## Gradle Module Names
 
@@ -45,6 +45,10 @@ The root project is named `wishlist` in `settings.gradle`. Submodules use dotted
 `features/common/common/` have name in gradle `:wishlist.features.common.common`
 
 In `settings.gradle`, includes use the colon-path form (e.g. `:features:common:common`), which gets transformed to the dotted name automatically.
+
+## Dependency visibility
+
+Declare every regular production dependency of a reusable module with `api`. Apply this rule in every main source set, including `jvmMain` in a server feature library. Use `implementation` for production dependencies only in final applications. Put test dependencies in the appropriate test configuration.
 
 ## Gradle Templates System
 

@@ -2,8 +2,9 @@
 
 The common [graph of navigation](../../NAVIGATION.md) lives at the project root.
 Consult it before every change. This directory holds the feature records behind
-the shared Mermaid graph and transition index. Final documentation updates both
-for accepted navigation changes.
+the shared Mermaid graph and transition index. Final documentation adds an impact
+entry to the common graph for each delivered change and updates both graph and
+owning records for accepted navigation changes.
 
 The [feature acceptance contract](../../agents/FEATURE_ACCEPTANCE.md) defines the
 authoritative record format, evidence and maintenance policy. Add accepted feature

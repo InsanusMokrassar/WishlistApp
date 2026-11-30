@@ -87,6 +87,10 @@ Explain the declaration's purpose and the behavior readers rely on, including ap
 
 Name the wrapped property of an inline value class after the backing Kotlin type in lower camel case. For example, use `val string: String`, `val long: Long` or `val int: Int`.
 
+## Refactoring and evidence
+
+After implementing the task and running its applicable behavior checks, make a separate refactoring pass over the changed code. Improve names, control flow and reuse where warranted. Preserve the working behavior, contracts and existing caller semantics. Rerun the applicable checks on the resulting code. Record the refactoring scope, any improvements and the observed checks before and after the pass in the task handoff.
+
 ## JavaScript Compose styles
 
 ### JS stylesheet rule
@@ -130,10 +134,10 @@ file**. Five hard rules govern every web design change:
      Bootstrap utility classes still on a couple of avatar views (`rounded`, `rounded-circle`,
      `flex-shrink-0`) are not Calm Studio classes and keep their raw strings.
 
-3. **Every design component is a `@Composable`.** For each component in the Calm Studio design
-   (`local.new_design/ui_kits/calm-studio/`), there is a matching `@Composable` in
-   `features/common/client/src/jsMain/kotlin/ui/components/`. Views compose screens from these
-   components instead of hand-writing the design's DOM/classes inline.
+3. **Every design component is a `@Composable`.** Use the [tracked component library](../features/common/client/src/jsMain/kotlin/ui/components/)
+   and [stylesheet](../features/common/client/src/jsMain/kotlin/ui/CalmStudioStyleSheet.kt)
+   as the checked-in reference. Use the local `local.new_design/ui_kits/calm-studio/` reference when
+   the operator supplies it for the task. Views compose screens from the shared components.
 
    - Existing components: buttons (`CalmButton`, `IconButton`), data display (`ItemCard`, `ItemRow`,
      `ListCard`, `NewListCard`, `PersonCard`, `CalmPill`, `PriorityPill`, `CardBadge`, `ReservedFlag`,

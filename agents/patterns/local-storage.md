@@ -30,8 +30,17 @@ For UI features that need very small, per-client persistent state (like a saved 
 - The common `Model` consumes the interface; the common `Plugin` does NOT register it (no expect/actual indirection needed).
 - The `ViewModel` cannot read the initial value synchronously in its constructor — `init { scope.launchLoggingDropExceptions { ...read storage... } }` is the canonical pattern; the input field starts empty for ~one frame, then populates.
 
+## Server address by platform
+
+The auth client owns `ServerUrlStorage` across platforms. Web uses local storage
+with `window.location.origin` as the default. Desktop uses Preferences and Android
+uses SharedPreferences. Their [server URL editor](../../features/ui/serverUrl/README.md)
+prefills the saved address asynchronously and delegates navigation back to the
+app when saving. The native top bar can open the editor again. The
+[auth widget](auth-ui.md) uses the current address through the shared client.
+
 ## `DefaultUrlHttpClientConfigurator` driven by stored URL
 
-`features/common/client` builds the shared `HttpClient` using the registered `HttpClientConfigurator` instances. The auth client registers [DefaultUrlHttpClientConfigurator](../../features/auth/client/src/commonMain/kotlin/configurators/DefaultUrlHttpClientConfigurator.kt). Its suspend `onRequest` callback reads the current address through `ServerUrlStorage` and supplies a scheme when it is absent. The callback applies the shared `apiPathPart` as the leading path segment when prefixing is enabled and the stored URL does not already have it. It then combines the base and request URLs.
+`features/common/client` builds the shared `HttpClient` using the registered `HttpClientConfigurator` instances. The auth client registers [DefaultUrlHttpClientConfigurator](../../features/auth/client/src/commonMain/kotlin/configurators/DefaultUrlHttpClientConfigurator.kt). Its suspend `onRequest` callback reads the current address through `ServerUrlStorage` and supplies a scheme when it is absent. The callback applies the shared `apiPathPart` as the leading path segment when prefixing is enabled and the stored URL does not already have it. It then combines the base and request paths and queries. Use the existing explicit opt-out for requests that must keep their own full URL.
 
 Verify stored-address changes on the next request, paths below the configured server base, and requests that opt out through `skipDefaultServerUrl`. See [route registration](server-routes.md) for the corresponding server mount.

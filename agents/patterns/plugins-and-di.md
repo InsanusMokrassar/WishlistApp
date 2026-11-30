@@ -40,20 +40,20 @@ Main.kt (JS)
             ClientJSPlugin,                          // platform-specific client
             features.common.common.JSPlugin,         // Json, CoroutineScope
             features.common.client.JSPlugin,         // base navigation factories
-            features.ui.sample.JSPlugin,             // SampleView factory
+            features.ui.scaffold.JSPlugin,           // Scaffold view factory
           )))
             └─ setupDI for each → builds Koin container
             └─ startPlugin for each:
                  └─ ClientPlugin.startPlugin(koin)
                       └─ initNavigation<ViewConfig>(EmptyConfig(), ...)
-                      └─ InjectNavigationChain → InjectNavigationNode(SampleViewConfig())
+                      └─ InjectNavigationChain → InjectNavigationNode(mainScaffoldConfig)
                  └─ ClientJSPlugin.startPlugin(koin)
                       └─ renderComposable("content") { currentDrawingBlock }
 ```
 
 ### Plugin Chain Order (all platforms)
 
-When adding a new feature, its client plugin must be added to the plugin list in **all three** entry points:
+Register the client plugin in every entry point that supports the feature. For example, the [server URL editor](../../features/ui/serverUrl/README.md) contributes Desktop and Android plugins. The following lists illustrate the three platform hosts.
 
 **JS** — `client/src/jsMain/kotlin/Main.kt`:
 ```kotlin

@@ -21,8 +21,8 @@ Apply the rules here and in the topics that govern the task. Read the applicable
 | UI scenario, view or native host | [MVVM scenarios](patterns/mvvm.md) |
 | HTTP routes or server configurators | [Server routes](patterns/server-routes.md) |
 | Persistent repository or Exposed table | [Repositories and cache](patterns/crud-repo.md) |
-| Authentication or bearer refresh | [Bearer authentication](patterns/bearer-auth.md) |
-| Login screen or auth overlay | [Authentication UI](patterns/auth-ui.md) |
+| Authentication, provisioning, credential storage or bearer refresh | [Bearer authentication](patterns/bearer-auth.md) |
+| Login, registration, auth modals or session-driven UI and navigation | [Authentication UI](patterns/auth-ui.md) |
 | Client-side storage or base URL configuration | [Local storage](patterns/local-storage.md) |
 
 ## Feature boundaries
@@ -41,7 +41,7 @@ Register the source requirements, current pre-stage inputs, and any previous rev
 
 For each changed behavior, implement the registered checks with concrete inputs, expected outputs and relevant edge, failure and regression cases. Keep the requirement, scenario, transition, criterion and check IDs together. Record the revision, command, exit status and which assertions actually ran. Distinguish local from hosted results and fresh execution from cached reports. For a documentation-only change, verify the references and walk a reader through the affected instructions, including a blocked path where relevant. Record what the walkthrough establishes and flag any criterion that still needs manual inspection. [Feature acceptance contract](FEATURE_ACCEPTANCE.md) · [Verification checks](VERIFICATION.md)
 
-For every change, consult the common [graph of navigation](../NAVIGATION.md) at the accepted baseline and identify the bounded coverage set. Record the change ID, baseline, affected states and transitions, required graph and model updates, and plan/check/evidence references in `TASK_DIR`. Use an explicit empty ID set and a concrete reason for changes without navigation impact. Supply actual file/symbol links for completed transitions, including authorization and persistence where relevant. The Documentation post role applies the accepted navigation changes to the common graph and owning product records.
+For every change, consult the common [graph of navigation](../NAVIGATION.md) at the accepted baseline and identify the bounded coverage set. Record the change ID, baseline, affected states and transitions, required graph and model updates, and plan/check/evidence references in `TASK_DIR`. Use an explicit empty ID set and a concrete reason for changes without navigation impact. Supply actual file/symbol links for completed transitions, including authorization and persistence where relevant. The Documentation post role records the impact in `NAVIGATION.md` and applies accepted navigation changes to the common graph and owning product records.
 
 Record implemented, partial and pending transition IDs alongside a distinct account of the checks and evidence. Verify the proposed model against the implementation and record the results in `TASK_DIR`. Preserve accepted reports and historical artifacts.
 
@@ -49,7 +49,7 @@ Missing prerequisites, unclear expectations, visual references or baseline/manua
 
 ## Gradle dependency visibility
 
-Declare every regular production dependency of a reusable module with `api`. Apply this rule in every main source set, including `jvmMain` in a server feature library. Use `implementation` for production dependencies only in final applications. Put test dependencies in the appropriate test configuration.
+Apply the [shared Gradle dependency visibility rules](patterns/gradle-modules.md#dependency-visibility).
 
 ## Feature README.md
 
@@ -65,4 +65,4 @@ Run the required compilation and behavior checks after editing. The changed modu
 
 Apply the [KDoc requirements](CODE_STYLE.md#kdoc-requirements) during implementation and keep comments accurate after the refactoring pass.
 
-After implementing the task and running its applicable behavior checks, make a separate refactoring pass over the changed code. Improve names, control flow and reuse where warranted. Preserve the working behavior, contracts and existing caller semantics. Rerun the applicable checks on the resulting code. Record the refactoring scope, any improvements and the observed checks before and after the pass in the task handoff.
+Apply the [refactoring and evidence rules](CODE_STYLE.md#refactoring-and-evidence) after the initial checks.

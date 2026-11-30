@@ -1,10 +1,11 @@
 # Graph of navigation
 
 This is the common graph of navigation. Consult it before every change under the
-[feature acceptance contract](agents/FEATURE_ACCEPTANCE.md). For accepted navigation
-changes, final documentation synchronizes the shared Mermaid graph, the transition
-index and the owning feature records using stable IDs. Record per-task navigation
-impact and conformance evidence with [task progress](agents/PROTOCOL.md#task-progress-location).
+[feature acceptance contract](agents/FEATURE_ACCEPTANCE.md). Every delivered change
+adds or updates a change-impact entry below. For accepted navigation changes,
+final documentation synchronizes the shared Mermaid graph, transition index and
+owning feature records using stable IDs. Keep detailed navigation impact and
+conformance evidence with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 The initial relationships below summarize the [application journeys](README.md#functionality).
 They remain **UNMODELED**: an overview relationship is not an accepted transition,
@@ -49,10 +50,11 @@ in the [browser gate guide](README.md#served-web-browser-verification).
 
 ## Change impact records
 
-The table preserves impact records from the previous workflow. For new work,
-record the change ID, baseline, affected IDs or explicit empty set, rationale and
-plan/check/evidence links with [task progress](agents/PROTOCOL.md#task-progress-location).
+Include the change ID, baseline, affected IDs or explicit empty set, rationale and
+plan/check/evidence references. Link to stable shared documents or delivery records
+and use evidence IDs for material stored with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 | Change/chapter | Baseline and navigation impact | Plan/model references | Checks/evidence |
 |---|---|---|---|
 | FW-89 | Follow-up to `0139bb8f79502bd8572e2cba75d678720949cebf`; affected product state/transition IDs: none. Framework documentation now requires this common root graph for every change; application behavior and the unmodeled journey relationships are unchanged. | [Acceptance and maintenance policy at the migration baseline](https://github.com/InsanusMokrassar/WishlistApp/blob/12d982087e6f15d7265a8dffb7923b379169a470/agents/FEATURE_ACCEPTANCE.md#model-maintenance-and-chapter-lifecycle); no new accepted product model | [Navigation and link verification report](agents/task/06.10.2026_11.18.46-d35d6394-197a-420c-8802-386c64079081/002-root.md) |
+| FW-93 | Baseline `12d9820`. Affected product state and transition IDs: empty set. This change updates the agent framework and its project guidance. | [Framework overview](agents/FRAMEWORK.md) and [acceptance contract](agents/FEATURE_ACCEPTANCE.md#model-maintenance-and-change-records) | [Migration PR and checks](https://github.com/InsanusMokrassar/WishlistApp/pull/93) |

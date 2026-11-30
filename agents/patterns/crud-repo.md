@@ -149,9 +149,19 @@ object JVMPlugin : StartPlugin {
 
 Load the owning server plugin alongside the common server plugin that provides `Database`. The server feature receives the repository interface from this binding. Client consumers can depend on the interface in common and supply their own local implementation.
 
+## Existing common module wiring
+
+The [users common JVM plugin](../../features/users/common/src/jvmMain/kotlin/JVMPlugin.kt)
+binds `ExposedUsersRepo` behind the cache and its read/write interfaces. The
+[users server JVM plugin](../../features/users/server/src/jvmMain/kotlin/JVMPlugin.kt)
+delegates setup and startup to the common plugin and registers server routes.
+Follow the existing delegation, dependencies and shared database binding when
+changing these repositories. Check those bindings and their consumers when
+ownership moves as part of the task.
+
 ## Exposed ownership and initialization
 
-Declare a `*Repo` interface in the owning module’s `commonMain` for each externally used Exposed table. Place the implementation named `Exposed*Repo` in `server/src/jvmMain/kotlin/repos`. Modules and features access those operations through the repository interface. Keep the Exposed `Table` declaration and all direct table access inside its owning implementation. A private table nested in the only class that accesses it can share that class’s repository contract. Keep multi-table writes and their locks in one transaction when atomicity requires it.
+Declare a `*Repo` interface in the owning module’s `commonMain` for each externally used Exposed table. Place a new server-only `Exposed*Repo` in `server/src/jvmMain/kotlin/repos`. Follow the existing binding for repositories already owned by a common JVM module. Modules and features access those operations through the repository interface. Keep the Exposed `Table` declaration and all direct table access inside its owning implementation. A private table nested in the only class that accesses it can share that class’s repository contract. Keep multi-table writes and their locks in one transaction when atomicity requires it.
 
 Keep wholly internal tables inside the implementation that uses them. Expose their operations through the owning repository contract. A group of internal tables can share the contract and transaction.
 

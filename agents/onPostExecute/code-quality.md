@@ -19,8 +19,8 @@ For plugin-owned settings, check that the shared `Json` decodes the section in o
 Apply the [feature packages and request model rules](../roles/feature-layout.md) using these checks.
 
 - Verify data model packages and paths under `*.models`, including dedicated `models.repos` and `models.requests` where applicable.
-- Verify repository packages and paths under `*.repos`, including common interfaces and Exposed implementations in `jvmMain`.
+- Verify new repository packages and paths under `*.repos`. For existing repositories, check the declared ownership, shared interfaces and JVM plugin bindings against the project layout.
 - Verify long-lived service packages and paths under `*.services` and confirm the code matches its declared responsibility.
 - Trace transport-only request values from construction or decoding to their last use in the Ktor sender or receiver. Inspect project arguments, signatures, inferred results and captures for escapes into features, services, repositories or helpers.
 
-Check the coder's [separate refactoring pass](../CODING.md#kdoc-and-refactoring) and the resulting diff. Verify that it preserves the implemented behavior, public contracts and supported callers. Compare the reported pre-refactor and final applicable checks and inspect evidence for the affected behavior. Report remaining gaps with a stable ID, the exact file or check, and an observable closure condition.
+Check the coder's [separate refactoring pass](../CODE_STYLE.md#refactoring-and-evidence) and the resulting diff. Verify that it preserves the implemented behavior, public contracts and supported callers. Compare the reported pre-refactor and final applicable checks and inspect evidence for the affected behavior. Report remaining gaps with a stable ID, the exact file or check, and an observable closure condition.

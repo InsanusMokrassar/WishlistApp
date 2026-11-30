@@ -3,7 +3,7 @@
 ## Package layout
 
 - Place data models in the owning module's `*.models` package. Data models represent data. Keep business operations in the feature or service. Use `*.models.repos` for types owned and consumed exclusively by repositories, including storage and projection records.
-- Place repositories in `*.repos`. Keep shared repository interfaces in the owning common source set. Put Exposed implementations in the owning server's `jvmMain` source set under `repos`.
+- Place repositories in `*.repos`. Keep shared repository interfaces in the owning common source set. Put new server-only Exposed implementations in the owning server's `jvmMain` source set under `repos`. Existing repositories can live in a feature's `common/jvmMain` under `repo`. Preserve their ownership and plugin delegation when a change leaves that boundary intact. [Repository wiring](../patterns/crud-repo.md#existing-common-module-wiring)
 - Place long-lived services in `*.services`. A service owns internal operations that use or coordinate repositories. Repositories own direct data access and their transaction boundaries.
 - Place short, stateless declarations that serve a single purpose in the owning module's `utils` package under `src/<sourceSet>/kotlin/utils/`.
 - Match directory paths to package declarations. Keep common declarations in the owning feature's common module when their behavior is platform-independent.

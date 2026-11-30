@@ -171,7 +171,8 @@ and records fresh evidence by ID in the [task workspace](../PROTOCOL.md#task-pro
 For accepted navigation changes, final documentation replaces completed realization
 `TBD` entries and synchronizes the root Mermaid graph and owning feature record.
 Record the change ID, baseline, affected IDs or explicit empty set, rationale and
-check references in the task workspace. Record realization and conformance separately.
+check references in the root change-impact entry. Keep detailed evidence in the
+task workspace. Record realization and conformance separately.
 A failed save/reload, missing recovery test, unjustified native skip or
 self-approved visual baseline remains blocked under the
 [focused contract checks](../FEATURE_ACCEPTANCE.md#focused-contract-checks).

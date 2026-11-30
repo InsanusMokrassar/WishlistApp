@@ -12,7 +12,11 @@ For a task taken from a queue, preserve its reservation and delivery status so o
 
 Start the main session for ordinary framework tasks with the explicit entry point in `agents/ROOT_PROMPT.md`. The shared instructions alone do not assign a role or authorize loading a routing bundle. Each assigned worker receives its role, permitted evidence and write scope from the main session. The operator's private conversation, root routing, other role contracts and concurrent peer outputs stay with their authorized readers. Report exposed excluded input or missing assignments before continuing dependent work.
 
-The [framework overview](agents/FRAMEWORK.ru.md) explains the roles, rounds, evidence and delivery for maintainers.
+The [framework overview](agents/FRAMEWORK.md) explains the roles, rounds, evidence and delivery for maintainers.
+
+## Project language
+
+Write new and updated project documentation, agent instructions, code comments and repository-facing reports in English. Use English for authored commit messages and pull request text. Preserve original quoted inputs, archived task records and intentional user-facing translations.
 
 ## Communication Protocol Precedence
 
