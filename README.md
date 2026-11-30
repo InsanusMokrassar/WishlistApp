@@ -56,7 +56,7 @@ must not depend on integer lexical formatting. Existing nullable history stays n
 lifecycle instants are finite whole milliseconds in the inclusive range
 `[-4503599627370496, 4503599627370496]`; conversion outside that range fails without rewriting data.
 
-See `agents/CODING.md` for the full coding conventions and feature patterns.
+See the [agent framework](agents/FRAMEWORK.md) for task intake, scored rounds and verification. [Coding conventions](agents/CODING.md) link the project patterns.
 
 ## Prerequisites
 
@@ -340,13 +340,13 @@ checks cover different layers.
 
 Feature work uses the [acceptance contract](agents/FEATURE_ACCEPTANCE.md) to specify
 observable behavior, UI states, applicable platforms, checks and required evidence
-before implementation. The common [graph of navigation](NAVIGATION.md) at the
-project root contains the shared Mermaid graph and links authoritative feature
-records, source/symbol links or descriptive `TBD` entries, and separate test/evidence
-references. Every change must consult and edit it; changes without navigation
-impact still record their scope, reason and checks there. Detailed feature models
-extend the common graph using the same IDs. Unmodeled journeys and unverified
-transitions remain explicit.
+before implementation. Consult the common [graph of navigation](NAVIGATION.md)
+for every change. Its Mermaid diagram and owning feature records share stable IDs
+and link implementations or describe outstanding work. Every delivered change
+adds an impact entry in the common graph, including an explicit empty affected ID
+set when navigation is unaffected. Final documentation synchronizes the diagram
+and owning records for accepted navigation changes. Keep detailed checks and
+observed conformance with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 The [worked wishlist example](agents/examples/wishlist-acceptance.md) shows
 authenticated/anonymous paths, persistence, errors/retry and visual criteria. It is

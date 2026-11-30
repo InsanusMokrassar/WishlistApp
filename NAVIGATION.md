@@ -1,10 +1,11 @@
 # Graph of navigation
 
-This is the project's common graph of navigation. Every change must consult and
-edit this file, following the [feature acceptance contract](agents/FEATURE_ACCEPTANCE.md).
-Maintain accepted states and transitions in the shared Mermaid graph, using feature
-subgraphs and stable IDs. Detailed feature records extend this graph; independent
-feature diagrams cannot replace an update here.
+This is the common graph of navigation. Consult it before every change under the
+[feature acceptance contract](agents/FEATURE_ACCEPTANCE.md). Every delivered change
+adds or updates a change-impact entry below. For accepted navigation changes,
+final documentation synchronizes the shared Mermaid graph, transition index and
+owning feature records using stable IDs. Keep detailed navigation impact and
+conformance evidence with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 The initial relationships below summarize the [application journeys](README.md#functionality).
 They remain **UNMODELED**: an overview relationship is not an accepted transition,
@@ -27,7 +28,7 @@ flowchart LR
 
 ## Navigation records and feature models
 
-No detailed product model is accepted by this documentation change. Add accepted
+The graph currently contains unmodeled overview relationships. Add accepted
 feature records at `docs/acceptance/features/<feature-id>.md` and link them here.
 Include every modeled state and transition in the common graph above, using the
 same IDs and shared-state ownership as the detailed records. The records define
@@ -35,11 +36,11 @@ the full expectations; the graph displays their navigation and realization statu
 
 For every accepted transition, maintain an entry here with its ID, source/target
 IDs, owning record link, implementation status, responsible file/symbol/revision
-links or descriptive `TBD` naming missing behavior and planned location, and
-separate check/evidence references and conformance status. Edge labels include the
-transition ID, action/result and realization status. A code link identifies where
-behavior is realized; only the specified evidence establishes conformance.
-Compare this index, the shared diagram and detailed records after every change.
+links or descriptive `TBD` naming missing behavior and planned location. Edge
+labels include the transition ID, action/result and realization status. In the
+index and owning record, include separate conformance status and stable check and
+evidence IDs. Keep detailed artifacts with task progress. Compare the index,
+shared diagram and owning records before delivery when navigation changes.
 Retired IDs retain their supersession references.
 
 The [wishlist creation example](agents/examples/wishlist-acceptance.md) is a proposed
@@ -50,13 +51,11 @@ in the [browser gate guide](README.md#served-web-browser-verification).
 
 ## Change impact records
 
-Every change updates this graph and its affected records, realization links or
-evidence. If no navigation behavior changes, still edit this section with a stable
-change/chapter ID, baseline, affected IDs or an explicit empty set, a concrete
-reason, and plan/check/evidence references. A timestamp-only edit or an unchanged
-feature diagram does not satisfy maintenance. Excluding product/UI checks does
-not exclude this required update. Preserve historical reports and accepted plans.
+Include the change ID, baseline, affected IDs or explicit empty set, rationale and
+plan/check/evidence references. Link to stable shared documents or delivery records
+and use evidence IDs for material stored with [task progress](agents/PROTOCOL.md#task-progress-location).
 
 | Change/chapter | Baseline and navigation impact | Plan/model references | Checks/evidence |
 |---|---|---|---|
-| FW-89 | Follow-up to `0139bb8f79502bd8572e2cba75d678720949cebf`; affected product state/transition IDs: none. Framework documentation now requires this common root graph for every change; application behavior and the unmodeled journey relationships are unchanged. | [Acceptance and maintenance policy](agents/FEATURE_ACCEPTANCE.md#model-maintenance-and-chapter-lifecycle); no new accepted product model | [Navigation and link verification report](agents/task/06.10.2026_11.18.46-d35d6394-197a-420c-8802-386c64079081/002-root.md) |
+| FW-89 | Follow-up to `0139bb8f79502bd8572e2cba75d678720949cebf`; affected product state/transition IDs: none. Framework documentation now requires this common root graph for every change; application behavior and the unmodeled journey relationships are unchanged. | [Acceptance and maintenance policy at the migration baseline](https://github.com/InsanusMokrassar/WishlistApp/blob/12d982087e6f15d7265a8dffb7923b379169a470/agents/FEATURE_ACCEPTANCE.md#model-maintenance-and-chapter-lifecycle); no new accepted product model | [Navigation and link verification report](agents/task/06.10.2026_11.18.46-d35d6394-197a-420c-8802-386c64079081/002-root.md) |
+| FW-93 | Baseline `12d9820`. Affected product state and transition IDs: empty set. This change updates the agent framework and its project guidance. | [Framework overview](agents/FRAMEWORK.md) and [acceptance contract](agents/FEATURE_ACCEPTANCE.md#model-maintenance-and-change-records) | [Migration PR and checks](https://github.com/InsanusMokrassar/WishlistApp/pull/93) |

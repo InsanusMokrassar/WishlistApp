@@ -166,13 +166,13 @@ Result is **BLOCKED**, not an accepted feature or proof of execution.
 
 A real accepted plan would resolve those decisions, inspect/name actual symbols
 and check commands, and copy the complete substantive records into its immutable
-report using AML-HIP. Each existing implementation increment consults that same
-accepted scope, replaces completed realization `TBD` entries, updates the Mermaid
-status labels in the common root graph and matching detailed projection, and
-attaches fresh evidence by ID. Every change edits `NAVIGATION.md`; changes with no
-navigation impact still record the chapter/baseline, affected IDs or explicit empty set, concrete
-reason and plan/check/evidence there. An independent example or feature diagram
-cannot satisfy that duty. Code links alone leave conformance
-unverified. A failed save/reload, missing recovery test, unjustified native skip or
+report using AML-HIP. Each implementation increment checks the accepted scope
+and records fresh evidence by ID in the [task workspace](../PROTOCOL.md#task-progress-location).
+For accepted navigation changes, final documentation replaces completed realization
+`TBD` entries and synchronizes the root Mermaid graph and owning feature record.
+Record the change ID, baseline, affected IDs or explicit empty set, rationale and
+check references in the root change-impact entry. Keep detailed evidence in the
+task workspace. Record realization and conformance separately.
+A failed save/reload, missing recovery test, unjustified native skip or
 self-approved visual baseline remains blocked under the
 [focused contract checks](../FEATURE_ACCEPTANCE.md#focused-contract-checks).

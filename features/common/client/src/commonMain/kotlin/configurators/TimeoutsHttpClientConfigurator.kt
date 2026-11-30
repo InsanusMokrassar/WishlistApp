@@ -4,11 +4,11 @@ import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 
 /**
- * Конфигурирует [HttpTimeout] плагин для клиентов
+ * Configures the client's [HttpTimeout] plugin.
  *
- * @param connectionTimeouts Таймаут на изначальное подключение к серверу
- * @param requestTimeouts Таймаут на обработку всего запроса в целом
- * @param socketTimeouts Таймаут между двумя пакетами в запросе
+ * @param connectionTimeouts Time allowed to establish a connection, in milliseconds.
+ * @param requestTimeouts Time allowed for the entire request, in milliseconds.
+ * @param socketTimeouts Time allowed between packets, in milliseconds.
  */
 class TimeoutsHttpClientConfigurator(
     private val connectionTimeouts: Long = 5000L,

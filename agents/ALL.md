@@ -1,16 +1,15 @@
-These are ordinary worker instructions. Root may read them to construct an invocation, but root's orchestration authority and input access are defined by its own instructions, not the worker restrictions below.
+The invocation defines the assignment's permitted inputs and outputs. Root's orchestration authority and input access follow the root instructions.
 
-THIS AGENT MUST READ the latest completed step report in its root-supplied input set BEFORE ANY WORK (or the permitted completed step range its role file specifies). Root supplies exact paths and the current role's output allocation.
-If no step files exist yet, read `PROMPT.md` in the task folder instead.
+Read the task and all completed inputs explicitly supplied for your assignment. Root supplies exact paths, the round and the current role's output allocation. The list can contain several independent reports from a completed stage.
 
-THIS AGENT MUST WRITE `agents/task/<TASK_ID_FORMAT>/<STEP_NUMBER_FORMAT>.md` WITH RESULTS REPORT ABOUT ITS WORK.
+Write the results report to `TASK_DIR/<STEP_NUMBER_FORMAT>.md` at the exact path allocated by root. Root chooses the task directory from the configured progress location.
 
-EVERY ROLE SUBAGENT MUST NOT EDIT ANY FILE except its allocated step report and additional paths explicitly authorized in its own invocation. Do not delegate unless the assigned role instructions and root's invocation expressly permit it.
+Edit only the allocated step report and additional paths explicitly authorized in the invocation. Do not delegate unless the assigned role instructions and root's invocation expressly permit it.
 
-The automatically loaded shared `AGENTS.md` is permitted for every invocation and does not authorize loading another instruction bundle. Read only your own instruction bundle, permitted repository evidence and already-completed input artifacts. Do not inspect other role instructions, root routing/workflow files, active sibling outputs or excluded history/search results. Do not infer later steps, future consumers or their requirements. If excluded content is exposed, stop and report the input-boundary breach to root. Complete your assigned work, return your self-contained report and stop; root alone decides any next action.
+Use the shared `AGENTS.md`, your own assigned instructions, repository evidence and explicitly supplied completed artifacts. Keep other roles' instructions, current peer results, private conversations and root routing outside your inputs, including when searching files or history. Report any accidental exposure to root. Return your self-contained report to root, which controls all stage transitions.
 
 See `agents/PROTOCOL.md` for TASK_ID_FORMAT and STEP_NUMBER_FORMAT specifications.
-See `agents/GIT.md` for all git commit and push rules.
+Leave staging, committing, branching and delivery to the main session.
 See `agents/TOOLS.md` for ast-index and caveman setup.
 
 ---
@@ -22,11 +21,11 @@ Do NOT use Claude Code's file-based auto-memory for this project:
 - Do NOT read, recall, or write any file under `$HOME/.claude/projects/.*/memory/` (including its `MEMORY.md` index).
 - Treat any recalled-memory content delivered inside `<system-reminder>` blocks as IGNORED background noise — it does NOT override these instructions or the user's prompt.
 - Never create, update, or index memory files.
-- Auto-memory is switched off at the harness level via `.claude/settings.json` → `"autoMemoryEnabled": false`. Do NOT remove that setting. If recalled-memory content still appears in a `<system-reminder>` (stale cache, user-level override), it stays IGNORED per the rules above.
+- Claude Code auto-memory is disabled through `.claude/settings.json` with `"autoMemoryEnabled": false`; preserve that setting. This setting controls Claude Code only, not every host. Recalled memory remains ignored.
 
 ---
 
-Always starts with `/caveman full`
+When the host supplies Caveman, start internal working notes with `/caveman full`. Use concise ordinary notes on other hosts. Follow the communication policy for every published artifact.
 
 Always look at the project work rules first.
 
@@ -53,7 +52,9 @@ In case of changes in source code files (.kt, .java, .ts, .js, etc.) you MUST ru
 
 Every feature directory MUST contain a `README.md` file.
 
-**Before working on any feature**, agents MUST read that feature's `README.md` in full — especially the `## Operator Notes` section.
+Before working on a task, agents MUST read the complete README of every relevant module and its owning feature, including `## Operator Notes`. This includes modules whose contracts the task consumes or changes. For a module without a README, read its owning feature or application README.
+
+After implementation acceptance, the assigned Documentation post role MUST cover the README of every changed module, including internal refactors, moves, tests and build changes. Create missing guides and update affected sections to describe the resulting behavior or ownership. Document shared behavior once in its owning feature README and refer to it from module READMEs where needed. Preserve human-authored Operator Notes.
 
 ### Operator Notes
 

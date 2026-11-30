@@ -1,12 +1,12 @@
 # Pattern: CRUD Repository (Exposed + cache)
 
-> Read together with the hard rules in `agents/CODING.md` (value-class property naming, Exposed `initTable()` rule).
+Apply the [feature package layout](../roles/feature-layout.md#package-layout) and [value-class property naming rule](../CODE_STYLE.md#value-class-property-naming).
 
 This is the canonical pattern for adding a persistent, cache-backed CRUD repository to a feature. Names use a generic `Item` entity — replace `Item`/`ItemId`/`ItemName` and `FEATURE_NAME` with your feature's own types.
 
-> **Reference implementation:** `features/users` (`User`/`UserId`/`Username`) follows this exact pattern end to end.
+Use domain types owned by the feature. Trace the registered repository through the application’s dependency injection before adding or moving a data-access operation.
 
-## Model layer (`features/FEATURE_NAME/common/commonMain`)
+## Shared models in `common/src/commonMain/kotlin/models`
 
 Define three model types:
 
@@ -31,9 +31,11 @@ Auxiliary value types (e.g. `ItemName`) should also be inline value classes so t
 @Serializable @JvmInline value class ItemName(val string: String)
 ```
 
-Wrapped-property naming follows the **value-class property naming rule** in `agents/CODING.md` (`String` → `string`, `Long` → `long`, …).
+## Repository interfaces in `common/src/commonMain/kotlin/repos`
 
-## Repository interfaces (`features/FEATURE_NAME/common/commonMain`)
+Put data types that belong only to repository operations and have only repository consumers under `models/repos` in the owning source set. Keep domain types used by features in their domain models package.
+
+Declare a `*Repo` interface in the owning module’s `commonMain` for each externally used Exposed table. Use a JVM implementation named `Exposed*Repo`. Modules and features access those operations through the repository interface. Keep the Exposed `Table` declaration and all direct table access inside its owning implementation. A private table nested in the only class that accesses it can share that class’s repository contract. Keep multi-table writes and their locks in one transaction when atomicity requires it.
 
 Split the repository into three interfaces:
 
@@ -51,7 +53,9 @@ interface ItemsRepo : ReadItemsRepo, WriteItemsRepo, CRUDRepo<RegisteredItem, It
 - `ReadCRUDRepo`, `WriteCRUDRepo`, and `CRUDRepo` are from `dev.inmo.micro_utils.repos`.
 - Splitting read and write allows consumers that only need read access to depend only on `ReadItemsRepo`.
 
-## Cache repository (`features/FEATURE_NAME/common/commonMain`)
+## Cache repository
+
+Place a reusable multiplatform cache in the owning common module's `repos` package when both clients and the server need it. A server-only cache belongs in the server module's `repos` package.
 
 Wrap the real repo with `FullCRUDCacheRepo` from `dev.inmo.micro_utils.repos.cache.full`:
 
@@ -75,7 +79,7 @@ class CacheItemsRepo(
 - `skipStartInvalidate = false` causes the cache to pre-fill from the DB on startup.
 - `idGetter` is a function reference pointing to the id property of the registered type.
 
-## Exposed (JVM) implementation (`features/FEATURE_NAME/common/jvmMain`)
+## Exposed implementation in `server/src/jvmMain/kotlin/repos`
 
 Extend `AbstractExposedCRUDRepo` from `dev.inmo.micro_utils.repos.exposed`:
 
@@ -118,7 +122,7 @@ class ExposedItemsRepo(
 - The `update` function is called for both insert-fill and explicit update paths; `id` is `null` during insert.
 - `InsertStatement<Number>.asObject` constructs the registered object from the auto-generated id returned by the insert statement.
 
-## DI wiring (`features/FEATURE_NAME/common/jvmMain — JVMPlugin`)
+## Server DI wiring in `server/src/jvmMain/kotlin/JVMPlugin.kt`
 
 Register `ExposedItemsRepo` as a plain `single`, then wrap it in `CacheItemsRepo` and bind both `ReadItemsRepo` and `WriteItemsRepo` via `singleWithBinds`:
 
@@ -143,23 +147,24 @@ object JVMPlugin : StartPlugin {
 - `singleWithBinds` registers the `CacheItemsRepo` as `ItemsRepo`, `ReadItemsRepo`, and `WriteItemsRepo` simultaneously — any consumer that injects any of those three interfaces gets the cache-backed instance.
 - `ExposedItemsRepo` is registered separately so it can be retrieved by type when constructing `CacheItemsRepo`; consumers should never inject it directly.
 
-## Server plugin wiring (`features/FEATURE_NAME/server/jvmMain — JVMPlugin`)
+Load the owning server plugin alongside the common server plugin that provides `Database`. The server feature receives the repository interface from this binding. Client consumers can depend on the interface in common and supply their own local implementation.
 
-The server plugin delegates to the common JVM plugin so the repo is available in the DI graph:
+## Existing common module wiring
 
-```kotlin
-object JVMPlugin : StartPlugin {
-    override fun Module.setupDI(config: JsonObject) {
-        with(features.FEATURE_NAME.common.JVMPlugin) { setupDI(config) }
-        with(Plugin) { setupDI(config) }
-    }
+The [users common JVM plugin](../../features/users/common/src/jvmMain/kotlin/JVMPlugin.kt)
+binds `ExposedUsersRepo` behind the cache and its read/write interfaces. The
+[users server JVM plugin](../../features/users/server/src/jvmMain/kotlin/JVMPlugin.kt)
+delegates setup and startup to the common plugin and registers server routes.
+Follow the existing delegation, dependencies and shared database binding when
+changing these repositories. Check those bindings and their consumers when
+ownership moves as part of the task.
 
-    override suspend fun startPlugin(koin: Koin) {
-        super.startPlugin(koin)
-        features.FEATURE_NAME.common.JVMPlugin.startPlugin(koin)
-        Plugin.startPlugin(koin)
-    }
-}
-```
+## Exposed ownership and initialization
 
-The `Database` singleton required by `ExposedItemsRepo` is provided by `features.common.server.JVMPlugin` (which connects to some database), so `features/FEATURE_NAME/server` must be loaded after (or alongside) `features/common/server` in the plugin list.
+Declare a `*Repo` interface in the owning module’s `commonMain` for each externally used Exposed table. Place a new server-only `Exposed*Repo` in `server/src/jvmMain/kotlin/repos`. Follow the existing binding for repositories already owned by a common JVM module. Modules and features access those operations through the repository interface. Keep the Exposed `Table` declaration and all direct table access inside its owning implementation. A private table nested in the only class that accesses it can share that class’s repository contract. Keep multi-table writes and their locks in one transaction when atomicity requires it.
+
+Keep wholly internal tables inside the implementation that uses them. Expose their operations through the owning repository contract. A group of internal tables can share the contract and transaction.
+
+Initialize each Exposed table in an `init` block with `initTable()` from `dev.inmo.micro_utils.repos.exposed`.
+
+Prefer a fully cached repository for CRUD, with a cache over Exposed. A non-CRUD or key-value repository can bind its Exposed implementation directly. [Database infrastructure](server-runtime.md#database-infrastructure)

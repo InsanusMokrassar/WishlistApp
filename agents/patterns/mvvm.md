@@ -1,6 +1,45 @@
-# Pattern: MVVM (Client UI)
+# MVVM client scenarios
 
-> Read together with the hard rules in `agents/CODING.md`. Reference implementations: `features/ui/wishlist` (multi-screen list + edit), `features/ui/sample` (scenario consuming a full-stack feature).
+The [sample scenario](../../features/ui/sample/) shows how a screen consumes a full-stack feature. The [wishlist scenario](../../features/ui/wishlist/) shows an integrated list and edit flow.
+
+## UI Scenario Adding Rules
+
+1. **Scaffold a UI scenario** by running `./generate_scenario.sh` from the repository root. A standalone presentation or navigation flow stays in one `features/ui/` module, as does a scenario consuming an existing feature. If work adds a domain capability, scaffold its owning domain modules with `./generate_feature.sh`.
+It will prompt for two inputs:
+   - **Module name** — starts with a lowercase letter (e.g. `myScreen`); becomes the directory name under `features/ui/`
+   - **MVVM title** — starts with a capital letter (e.g. `MyScreen`); used as the class name prefix for `ViewModel`, `ViewConfig`, `View`, etc.
+
+   This creates `features/ui/MODULE_NAME/` with `build.gradle` and stub Kotlin sources for `commonMain`, `jvmMain`, `jsMain`, and `androidMain`.
+
+2. **Register the module in `settings.gradle`** — add to the `includes` array:
+   ```groovy
+   ":features:ui:MODULE_NAME",
+   ```
+
+3. **Add dependency in `client/build.gradle`** (commonMain only — Android gets it transitively through `client`):
+   ```groovy
+   api project(":wishlist.features.ui.MODULE_NAME")
+   ```
+
+4. **Register client plugins** — add the platform-specific plugin object to each supported client entry point:
+   - `client/src/jsMain/kotlin/Main.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.JSPlugin`
+   - `client/src/jvmMain/kotlin/Main.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.JVMPlugin`
+   - `client/android/src/main/kotlin/MainActivity.kt` → `dev.inmo.wishlist.features.ui.MODULE_NAME.AndroidPlugin`
+
+## Navigation / MVVM (Client)
+
+The client uses the existing MVVM navigation stack. Views render observable ViewModel state and forward user actions. The ViewModel owns presentation decisions and calls its Model. Register each screen through its view configuration on the existing platform host. On Android, the Activity hosts navigation and lifecycle. Keep fixture entry points separate from product navigation.
+
+| Type | Role |
+|---|---|
+| `ViewConfig` | Interface — serializable screen identifier. Lives in `features/common/client/src/commonMain/kotlin/models/ViewConfig.kt`. Every screen defines a `@Serializable class` implementing this. |
+| `NavigationChain<ViewConfig>` | Navigation stack managed by the library |
+| `NavigationNode<C, ViewConfig>` | One screen instance in the chain |
+| `ViewModel<C>` | Business logic layer; extends `dev.inmo.navigation.mvvm.ViewModel<ViewConfig>`, exposes `StateFlow`s |
+| `ComposeView<C, ViewConfig, VM>` | Compose UI per platform; extends `dev.inmo.navigation.mvvm.compose.ComposeView`, observes ViewModel |
+| `SampleModel` | Interface for data access / business rules; injected into ViewModel |
+
+Implement each screen as a View, ViewModel and Model within the existing navigation host. Keep screen state and actions in the owning scenario. Verify normal startup and recreation through the registered entry point.
 
 ## Model
 
@@ -106,7 +145,7 @@ Key rules:
 - Method names describe the **user intent** (`onItemSelected`, `onCreateItem`, `onNavigateBack`, `onSaved`), not the widget action.
 - The `node` parameter is always the **current screen's node** (`NavigationNode<ThisViewConfig, ViewConfig>`). Push new screens onto `node.chain`; pop via `node.chain.pop()`.
 - For simple push/pop navigation, no Koin `get()` calls are needed inside the `single { }` block — the anonymous object body is stateless.
-- Reserve reactive / stateful interactors (injecting `NavigationChain`, `CoroutineScope`, `MutableRedeliverStateFlow`) for cross-cutting concerns like auth overlay management — see `agents/patterns/auth-ui.md` for that pattern.
+- Use stateful interactors for application-level coordination that owns navigation or lifecycle state. The [auth widget](auth-ui.md) uses its top-bar child chain, credential-backed state and app-level session callbacks.
 
 ## ViewModel
 
@@ -134,7 +173,7 @@ Key rules:
       }
   }
   ```
-  Data that never changes behind the screen's back (one-time config, static currency lists) may stay in a plain `init { scope.launchLoggingDropExceptions { ... } }`. Reference: `WishlistItemViewModel` / `WishlistItemCopyViewModel` `init` blocks.
+  Data that never changes behind the screen's back (one-time configuration or static reference data) may stay in a plain `init { scope.launchLoggingDropExceptions { ... } }`.
 - The `View` must be as dumb as possible — it only observes state and forwards user actions to the ViewModel.
 - **User interaction handlers** are named by their meaning (what the user intends), not by the UI action that triggered them:
   ```kotlin
@@ -231,15 +270,10 @@ singleWithRandomQualifier<NavigationNodeFactory<ViewConfig>> {
 
 ## Localized Strings
 
-Define all user-visible text in a `MyStrings` object using `dev.inmo.micro_utils.strings.buildStringResource`:
-
-```kotlin
-object MyStrings {
-    val title = buildStringResource("English text") {
-        IetfLang.Russian("Русский текст")
-    }
-}
-```
+Define user-facing text in the feature's Strings object using
+`dev.inmo.micro_utils.strings.buildStringResource`. Supply an English default
+and keep supported translations in the same resource declaration. Follow the
+[WishlistStrings examples](../../features/ui/wishlist/src/commonMain/kotlin/WishlistStrings.kt).
 
 Access in Compose: `MyStrings.title.translation()` (JS/JVM) or `MyStrings.title.translation(LocalResources.current)` (Android).
 
@@ -320,3 +354,21 @@ class SampleViewModel(
     }
 }
 ```
+
+## Resilient wishlist reloads
+
+[WishlistsListViewModel](../../features/ui/wishlist/src/commonMain/kotlin/ui/WishlistsListViewModel.kt)
+guards the own-list request with session state and keeps public requests scoped
+to an explicit owner. It logs an ordinary load failure inside the auth/resume
+collector, so the next trigger can retry. Preserve cancellation and the load
+generation checks that prevent stale private results from being published.
+When changing this path, verify retry after a failed load, sign-out during a
+load and the anonymous request guard. [Served Web gate](../VERIFICATION.md#served-web-browser-gate)
+
+## Android edge-to-edge layout
+
+Keep edge-to-edge backgrounds where the design calls for them. Place readable text and controls inside the safe area reported by Android. Check which parent already handles each edge. For standalone Compose content, `Modifier.safeDrawingPadding()` handles changing system bars and display cutouts. Inside a Material 3 `Scaffold`, apply its `innerPadding` to the content and consume it when passing insets to descendants. Account for each inset once. A fixed bar height or a change to `fillMaxSize()` cannot track the usable area across rotation or keyboard changes. [Compose window insets](https://developer.android.com/develop/ui/compose/system/insets-ui) · [Material 3 inset handling](https://developer.android.com/develop/ui/compose/system/material-insets)
+
+## Compose Component and Style Reuse
+
+Reuse Compose components that actually exist in the repository when their capabilities fit the task. Follow the [JS stylesheet rule](../CODE_STYLE.md#js-stylesheet-rule) and prefer typed stylesheet members over raw class-name strings when available. Shared UI components should accept presentation values or slots and remain independent of feature domain models. Apply the [Calm Studio rules](../CODE_STYLE.md#design-system-rule-web--calm-studio) to Web changes. Trace the screen to the shared component and its documented states during review.

@@ -1,17 +1,29 @@
 # Shared repository instructions
 
-Codex loads this file automatically. Keep this file limited to guidance applicable to every invocation; routing catalogs, workflow order and instructions reserved for particular roles belong in explicitly loaded instruction files.
+Codex loads this file automatically. Keep routing, workflow order and role-specific instructions in explicitly loaded files.
 
-Before loading additional instructions, identify the execution class and role assigned by the invocation. Read only the assigned instruction bundle, permitted repository evidence and completed input artifacts. An automatic copy of this shared file does not authorize loading another instruction file.
+## Changes to the agent framework
 
-Follow the invocation's file-access and write restrictions. Do not discover additional roles, workflow stages or consumers through repository searches, filenames, history or peer outputs. Report an exposed excluded input or a missing assignment before continuing dependent work.
+Handle any task that changes this repository's agent framework independently in the main session. Skip the framework's routing, roles, rounds and reporting rules for that work unless the operator explicitly asks to use them. Read and edit the affected instructions, scripts and tests as project files. Apply this rule as soon as the task is identified, including a task obtained from a configured source.
+
+For a task taken from a queue, preserve its reservation and delivery status so other sessions can identify work already claimed or completed. This source bookkeeping also applies to standalone work.
+
+## Shared invocation guidance
+
+Start the main session for ordinary framework tasks with the explicit entry point in `agents/ROOT_PROMPT.md`. The shared instructions alone do not assign a role or authorize loading a routing bundle. Each assigned worker receives its role, permitted evidence and write scope from the main session. The operator's private conversation, root routing, other role contracts and concurrent peer outputs stay with their authorized readers. Report exposed excluded input or missing assignments before continuing dependent work.
+
+The [framework overview](agents/FRAMEWORK.md) explains the roles, rounds, evidence and delivery for maintainers.
+
+## Project language
+
+Write new and updated project documentation, agent instructions, code comments and repository-facing reports in English. Use English for authored commit messages and pull request text. Preserve original quoted inputs, archived task records and intentional user-facing translations.
 
 ## Communication Protocol Precedence
 
 When communication rules conflict, the higher rule wins:
 
 1. Normal-prose requirement — step report narrative, operator questions, PR bodies, and commit messages are ALWAYS normal prose, never caveman-compressed.
-2. Caveman mode (`/caveman full`, when required by the assigned bundle) — internal agent thinking, search, and working notes.
+2. Caveman mode (`/caveman full`, per `agents/ALL.md`) — internal agent thinking, search, and working notes.
 3. AML-HIP (below) — applies ONLY to structured data blocks inside step files.
 
 YOU MUST FOLLOW NEXT RULES WITHOUT ANY QUESTIONS OR DOUBTS
@@ -19,7 +31,7 @@ YOU MUST FOLLOW NEXT RULES WITHOUT ANY QUESTIONS OR DOUBTS
 SYSTEM DIRECTIVE: AUTISTIC META-LANGUAGE PROTOCOL WITH HIGH INFORMATION DENSITY (AML-HIP V1)
 
 SCOPE:
-AML-HIP applies ONLY to structured, machine-parsed data blocks inside step files (`agents/task/<TASK_ID_FORMAT>/<STEP_NUMBER_FORMAT>.md`): findings lists, entity/state records, and inter-role handoff data. AML-HIP does NOT apply to prose — step report narrative, operator questions, PR bodies, and commit messages follow the Communication Protocol Precedence above.
+AML-HIP applies ONLY to structured, machine-parsed data blocks inside step files (`TASK_DIR/<STEP_NUMBER_FORMAT>.md`, under the [configured task progress location](agents/PROTOCOL.md#task-progress-location)): findings lists, entity/state records, and inter-role handoff data. AML-HIP does NOT apply to prose — step report narrative, operator questions, PR bodies, and commit messages follow the Communication Protocol Precedence above.
 
 DEFINITION:
 Structured data blocks in step files are required to use a strictly explicit, literal, low-ambiguity, and high-density format (AML-HIP). The goal of AML-HIP is the maximum transmission of information with zero loss of meaning and zero ambiguity.

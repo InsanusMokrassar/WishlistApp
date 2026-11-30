@@ -1,80 +1,61 @@
-# Pattern: Auth UI / Gate Screen (example: `features/ui/auth`)
+# Authentication UI
 
-> Read together with the hard rules in `agents/CODING.md` and `agents/patterns/mvvm.md`.
+## Entry point and ownership
 
-The `features/ui/auth` UI feature combines the full-stack `features/auth` feature and the `features/ui/serverAddress` storage into a single login screen that is the root of the navigation chain. Reuse this pattern for any "gate" view that must run before the user reaches the rest of the app.
+The top bar embeds a serializable `AuthViewConfig` in its own child navigation
+chain on Web, Desktop and Android. The widget opens login or registration in a
+modal. Keep public browsing available while signed out. [Authentication scenario](../../features/ui/auth/README.md) · [Top bar](../../features/ui/topBar/README.md)
 
-## Module dependencies (`features/ui/auth/build.gradle`)
+The common UI [plugin](../../features/ui/auth/src/commonMain/kotlin/Plugin.kt)
+registers the `ViewConfig` serializer and ViewModel factory, and binds
+`DefaultAuthModel` as the `AuthModel` singleton. Keep the session feature and
+credential storage as private constructor dependencies of the named model.
+The app-level `ClientPlugin` supplies `AuthViewInteractor`. The widget observes
+`AuthModel.userAuthorisedState` from credential storage for its logged-in state.
+On startup, `isAlreadyLoggedIn()` checks stored authorization and calls
+`ClientAuthFeature.getMe()`; a confirmed session invokes the interactor callback.
+Keep the callbacks and the shared flow wired through the [MVVM pattern](mvvm.md)
+and the [auth client](bearer-auth.md#client-session-and-refresh).
 
-```groovy
-api project(":wishlist.features.common.client")
-api project(":wishlist.features.auth.client")          // AuthFeature, AuthCredentialsStorage
-api project(":wishlist.features.ui.serverAddress")     // ServerUrlStorage
-```
+## Form and session behavior
 
-UI features are allowed to depend on other UI features when one wraps the other's storage/interactors. Here `ui/auth` reuses `ServerUrlStorage` so the user can set the server address and credentials in one form.
+Follow the shared [AuthViewModel](../../features/ui/auth/src/commonMain/kotlin/ui/AuthViewModel.kt)
+when implementing or reviewing any platform view.
 
-## MVVM layout
+- Load `enableRegistration` and `requireEmailForRegistration` from `getConfig()`.
+  Until resolution, both flags default to false. Login requires a nonblank username
+  and password. Registration accepts a blank optional email, rejects a malformed
+  nonblank email and requires a valid email when server policy enables it.
+- Bind submit availability to `loginEnabledState`. The ViewModel revalidates the
+  inputs in `onAuthorize()` and `onRegister()`, clears stale errors on edits and
+  restores loading state in `finally`. A rejected login or null registration
+  result sets the form error. Successful login clears the username and password,
+  closes the form and calls `onUserLoggedIn`.
+- `Authorized` and `PendingEmailVerification` both clear and close registration.
+  `Authorized` saves credentials through the auth service and enters a session.
+  `PendingEmailVerification` leaves the visitor signed out and shows a separate
+  localized confirmation. Dismissing it only hides the confirmation. Opening
+  either credentials form clears the previous confirmation.
+- On Web, use shared Calm Studio modal and form controls and a password input
+  of type `Password`. Click and Enter go through `Form.onSubmit`, which prevents
+  browser navigation and checks `loginEnabledState` before dispatching the
+  corresponding ViewModel action. Cancel is a non-submit button.
+  [Calm Studio rules](../CODE_STYLE.md#design-system-rule-web--calm-studio)
+- Desktop and Android use Compose dialogs and `PasswordVisualTransformation`.
+  The buttons share the ViewModel's enabled state. IME Done dispatches the
+  matching ViewModel action, where the input guards also apply.
 
-- **`AuthViewConfig`** — empty `@Serializable class AuthViewConfig : ViewConfig`; NOT the root node. `client/ClientPlugin` initializes navigation with `InjectNavigationNode(SampleViewConfig())` as root. Auth is an overlay: when `userLoggedIn=false`, `AuthViewConfig` is pushed on top of the root chain; when `userLoggedIn=true`, auth nodes are dropped from the root chain via `dropNodesInSubTree { it.config is AuthViewConfig }`, revealing the pre-existing `SampleViewConfig` node.
-- **`AuthModel`** (commonMain interface) exposes authentication state and login, logout, configuration, and registration operations. `DefaultAuthModel` is the mandatory named implementation in a separate commonMain file; its primary constructor stores `ClientAuthFeature` and `AuthCredentialsStorage` as `private val` dependencies. The feature's common `Plugin.kt` binds it explicitly: `single<AuthModel> { DefaultAuthModel(authFeature = get(), credentialsStorage = get()) }`. Server URL storage remains owned by `features/ui/serverUrl`.
-- **`AuthViewInteractor`** has two methods: `suspend fun onUserLoggedIn(node: NavigationNode<AuthViewConfig, ViewConfig>)` and `suspend fun onUserLoggedOut()`. The implementation lives in the top-level `client/ClientPlugin`, which injects the root `NavigationChain<ViewConfig>` and a `CoroutineScope`. The implementation is stateful and reactive — it tracks a `userLoggedIn: MutableRedeliverStateFlow(true)` flag and merges it with `rootChain.changesInSubTreeFlow()` to reactively manage the auth overlay:
-  ```kotlin
-  single<AuthViewInteractor> {
-      val rootChain = get<NavigationChain<ViewConfig>>()
-      val scope = get<CoroutineScope>()
-      object : AuthViewInteractor {
-          private val userLoggedIn = MutableRedeliverStateFlow(true)
+## Server address and verification
 
-          init {
-              merge(
-                  userLoggedIn,
-                  rootChain.changesInSubTreeFlow()
-              ).conflate().subscribeLoggingDropExceptions(scope) {
-                  when {
-                      userLoggedIn.value -> rootChain.dropNodesInSubTree { it.config is AuthViewConfig }
-                      else -> {
-                          if (rootChain.stackFlow.value.lastOrNull()?.config !is AuthViewConfig) {
-                              rootChain.push(AuthViewConfig())
-                          }
-                      }
-                  }
-              }
-          }
+The [native server URL scenario](../../features/ui/serverUrl/README.md) owns
+address editing. Keep the credential form independent of address selection.
+For platform defaults and the next-request behavior, see
+[server address by platform](local-storage.md#server-address-by-platform).
 
-          override suspend fun onUserLoggedIn(node: NavigationNode<AuthViewConfig, ViewConfig>) {
-              userLoggedIn.value = true
-          }
-
-          override suspend fun onUserLoggedOut() {
-              userLoggedIn.value = false
-          }
-      }
-  }
-  ```
-  `onUserLoggedIn` sets `userLoggedIn=true` → reactive subscription calls `dropNodesInSubTree { config is AuthViewConfig }` on the root chain. `onUserLoggedOut` sets `userLoggedIn=false` → reactive subscription pushes `AuthViewConfig` onto the root chain if not already present. Navigation target is the injected root chain (`get<NavigationChain<ViewConfig>>()`), NOT `node.chain`.
-- **`AuthViewModel`** holds three input states (`usernameState`, `passwordState`, `addressState`), plus `loadingState` and `errorState`. The button-availability flow `loginEnabledState: StateFlow<Boolean>` is derived via `combine(usernameState, passwordState, addressState, loadingState).stateIn(scope, Eagerly, false)` and uses `checkFields(...)` to guarantee all three inputs are non-blank and no request is in flight. The same `checkFields` is reused inside `onAuthorize()` to gate the network call. `init { ... }` reads the saved server address (falling back to `defaultServerUrl()` — see below), and **calls `interactor.onUserLoggedIn(node)` immediately if `model.isAlreadyLoggedIn()`** so a returning user skips the form.
-- **`onAuthorize`** is the single entry point for "log in" actions. It (a) re-validates fields, (b) flips `loadingState` to true under a `try/finally`, (c) saves the server address via the model, (d) calls `model.login(...)`, (e) on success calls `interactor.onUserLoggedIn(node)`, on failure flips `errorState` to true. Each input handler resets `errorState` to false so a stale error disappears as soon as the user edits anything.
-- **Plugin.kt logout subscription** — the feature's common `Plugin.kt` also wires the logout path: in `startPlugin` it collects the `AuthCredentialsStorage.userAuthorised` flow and, when it emits `false`, calls `interactor.onUserLoggedOut()`. This means any code that invalidates credentials (token refresh failure, server-side logout, manual clear) automatically triggers the interactor without the ViewModel having to poll.
-
-## Platform-specific views
-
-The view layer differs by platform on **which fields are rendered**, not on logic:
-
-| Platform | Fields shown | Default address fallback |
-|---|---|---|
-| JS | username, password (no address field) | `window.location.origin` (via `defaultServerUrl()` actual) |
-| JVM (Desktop) | server address, username, password | `""` |
-| Android | server address, username, password | `""` |
-
-The JS view skips the address input because the browser already knows its origin. To keep the shared `AuthViewModel.loginEnabledState` valid on JS without an address input, the feature exports a multiplatform `expect fun defaultServerUrl(): String` in `commonMain/utils/`, with platform actuals in `jsMain/utils/DefaultServerUrl.js.kt` (`window.location.origin`), `jvmMain/utils/DefaultServerUrl.jvm.kt` (`""`), `androidMain/utils/DefaultServerUrl.android.kt` (`""`). The VM seeds `addressState` with `savedAddress.ifBlank { defaultServerUrl() }`, so JS first-time users get a non-blank address automatically and the `loginEnabledState` flow turns true once username/password are filled. Use this `expect/actual` pattern for any other "platform default" the VM needs without forking the model.
-
-Each platform view reads the same flows and binds them to platform-appropriate widgets:
-
-| Platform | Text field | Password masking | Button disabled binding |
-|---|---|---|---|
-| JS | `Input(type = InputType.Text)`, `Input(type = InputType.Password)` | native via `InputType.Password` | `if (!loginEnabled) disabled()` |
-| JVM | `OutlinedTextField` with `PasswordVisualTransformation()` and `KeyboardOptions(KeyboardType.Password)` | manual | `enabled = loginEnabled` |
-| Android | same as JVM but with `material3` | manual | `enabled = loginEnabled` |
-
-The button always reads `loginEnabledState` for its disabled binding — no view-side validation logic.
+For affected flows, cover anonymous browsing, session restoration and sign-out,
+valid and invalid submit paths, and the two registration outcomes. Check click
+and Enter or IME Done on the applicable platforms. Use
+[AuthModelTest](../../features/ui/auth/src/commonTest/kotlin/ui/AuthModelTest.kt),
+[AuthRegistrationValidationTest](../../features/ui/auth/src/commonTest/kotlin/ui/AuthRegistrationValidationTest.kt)
+and the [served Web checks](../VERIFICATION.md#served-web-browser-gate) to locate
+existing coverage and identify the feature-specific assertions still needed.
