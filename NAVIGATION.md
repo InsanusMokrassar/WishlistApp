@@ -37,10 +37,11 @@ the full expectations; the graph displays their navigation and realization statu
 For every accepted transition, maintain an entry here with its ID, source/target
 IDs, owning record link, implementation status, responsible file/symbol/revision
 links or descriptive `TBD` naming missing behavior and planned location. Edge
-labels include the transition ID, action/result and realization status. Keep the
-associated check references and observed conformance with task progress. Compare
-the index, shared diagram and owning records before delivery when navigation
-changes. Retired IDs retain their supersession references.
+labels include the transition ID, action/result and realization status. In the
+index and owning record, include separate conformance status and stable check and
+evidence IDs. Keep detailed artifacts with task progress. Compare the index,
+shared diagram and owning records before delivery when navigation changes.
+Retired IDs retain their supersession references.
 
 The [wishlist creation example](agents/examples/wishlist-acceptance.md) is a proposed
 plan, not an accepted model to import. Reservations, email/deeplinks and native

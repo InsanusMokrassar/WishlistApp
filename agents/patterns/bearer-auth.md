@@ -33,8 +33,10 @@ does not install credentials. Each platform provides its own
 refreshes the current-account state exposed by the plugin.
 
 The [bearer client configurator](../../features/auth/client/src/commonMain/kotlin/configurators/BearerAuthHttpClientConfigurator.kt)
-reads the stored tokens with provider caching disabled. Keep login, register,
-refresh and registration-config calls outside preemptive bearer attachment.
+reads the stored tokens with provider caching disabled. The provider skips
+preemptive bearer attachment for `/auth/login`, `/auth/register`, `/auth/refresh`
+and `/auth/is_registration_available`. The current `/auth/config` endpoint uses
+the regular bearer provider behavior.
 Mark the refresh request with `markAsRefreshTokenRequest()` so renewal cannot
 recursively invoke the bearer refresh. If refresh succeeds, persist the new
 credentials for the retried request. On transport failure or a non-success

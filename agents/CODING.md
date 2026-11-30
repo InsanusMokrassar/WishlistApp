@@ -14,7 +14,7 @@ Apply the rules here and in the topics that govern the task. Read the applicable
 
 | Task | Required topic |
 |---|---|
-| New or changed feature, including server-only or client-only features | [Feature setup and boundaries](patterns/full-stack-feature.md) |
+| New or changed domain feature, including server-only or client-only implementations | [Feature setup and boundaries](patterns/full-stack-feature.md) |
 | Gradle modules, source sets or template selection | [Gradle modules](patterns/gradle-modules.md) |
 | Startup, plugin registration or Koin | [Startup plugins and DI](patterns/plugins-and-di.md) |
 | JVM launcher, application configuration or database startup | [Server runtime](patterns/server-runtime.md) |
@@ -27,7 +27,7 @@ Apply the rules here and in the topics that govern the task. Read the applicable
 
 ## Feature boundaries
 
-Start every new feature with `./generate_feature.sh`. Inspect the generated common, server and client modules before pruning unused files. Retain the common module and register only the implementations the feature uses. Follow the [scaffold and registration steps](patterns/full-stack-feature.md#feature-adding-rules). Use the [scenario scaffold](patterns/mvvm.md#ui-scenario-adding-rules) for a UI scenario in an existing feature.
+Start a new domain feature with `./generate_feature.sh`. Inspect the generated common, server and client modules before pruning unused files. Retain the common module and register only the implementations the feature uses. Follow the [scaffold and registration steps](patterns/full-stack-feature.md#feature-adding-rules). Use the [scenario scaffold](patterns/mvvm.md#ui-scenario-adding-rules) for a presentation-only screen or flow, including a standalone UI scenario.
 
 Apply the [feature package layout and request model lifetime](roles/feature-layout.md) and [feature constants and API endpoint rules](roles/api-endpoints.md). Trace the actual call paths and existing contracts through the [feature boundaries](patterns/full-stack-feature.md#access--layering-rule-full-stack-feature).
 

@@ -4,7 +4,7 @@ The [sample scenario](../../features/ui/sample/) shows how a screen consumes a f
 
 ## UI Scenario Adding Rules
 
-1. **Scaffold a UI scenario** by running `./generate_scenario.sh` from the repository root. Use this generator when adding a scenario to an existing feature. Start a new feature with `./generate_feature.sh` first.
+1. **Scaffold a UI scenario** by running `./generate_scenario.sh` from the repository root. A standalone presentation or navigation flow stays in one `features/ui/` module, as does a scenario consuming an existing feature. If work adds a domain capability, scaffold its owning domain modules with `./generate_feature.sh`.
 It will prompt for two inputs:
    - **Module name** — starts with a lowercase letter (e.g. `myScreen`); becomes the directory name under `features/ui/`
    - **MVVM title** — starts with a capital letter (e.g. `MyScreen`); used as the class name prefix for `ViewModel`, `ViewConfig`, `View`, etc.
@@ -145,7 +145,7 @@ Key rules:
 - Method names describe the **user intent** (`onItemSelected`, `onCreateItem`, `onNavigateBack`, `onSaved`), not the widget action.
 - The `node` parameter is always the **current screen's node** (`NavigationNode<ThisViewConfig, ViewConfig>`). Push new screens onto `node.chain`; pop via `node.chain.pop()`.
 - For simple push/pop navigation, no Koin `get()` calls are needed inside the `single { }` block — the anonymous object body is stateless.
-- Reserve reactive / stateful interactors (injecting `NavigationChain`, `CoroutineScope`, `MutableRedeliverStateFlow`) for cross-cutting concerns like auth overlay management — see `agents/patterns/auth-ui.md` for that pattern.
+- Use stateful interactors for application-level coordination that owns navigation or lifecycle state. The [auth widget](auth-ui.md) uses its top-bar child chain, credential-backed state and app-level session callbacks.
 
 ## ViewModel
 

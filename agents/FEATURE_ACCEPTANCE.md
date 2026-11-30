@@ -66,8 +66,10 @@ Each modeled edge label includes its transition ID and short action/result plus
 links the owning record and includes responsible implementation hyperlinks or
 descriptive `TBD`. The realization fields must agree with the detailed record.
 Detailed guard/side-effect text may stay in the referenced record. Conflicting
-state, action, guard or realization annotations are model drift. Keep executed
-checks and conformance status in the task workspace.
+state, action, guard or realization annotations are model drift. Record the
+separate conformance status and stable check/evidence IDs in the common index and
+owning record. Keep executed check artifacts in the task workspace. Link to
+shared evidence only when its destination is accessible to the intended readers.
 
 The common graph also describes major journeys, shared states and cross-feature
 relationships. Mark every unmodeled area explicitly. An overview relationship is
@@ -96,6 +98,8 @@ Each **transition record** contains:
   bare `TBD`, a nonexistent symbol or a speculative link cannot stand in for work.
   Use `not_applicable` only for a concrete reason, such as an environmental event
   requiring no application code; the expected outcome still requires evidence.
+- Observed conformance status and stable check/evidence IDs matching the common
+  index. Mark missing evidence as unverified.
 
 In the task register, map each affected transition to requirement, scenario,
 criterion and check IDs. Record coverage and its rationale, check/evidence
@@ -143,7 +147,7 @@ empty affected set, use the change-impact entry and retain the modeled graph.
 
 For final documentation, compare the affected graph, index and detailed records
 for missing or duplicate IDs, differing endpoints, conflicting guard/action
-annotations and stale realization. Verify that `NAVIGATION.md` changed against the
+annotations and stale realization or conformance status. Verify that `NAVIGATION.md` changed against the
 supplied baseline and that its change-impact entry matches the accepted scope.
 A timestamp alone supplies no impact evidence. Record the observed checks and link validation in the task
 workspace. Tests or evidence explicitly name the IDs they cover. Use mechanical
@@ -171,13 +175,14 @@ specify browser/viewport/device scale, fonts, fixture data, animation/time/netwo
 conditions, dynamic-content treatment, comparison method and justified tolerances.
 Include reference/candidate/diff artifacts when the method requires them.
 
-Use versioned mockups supplied before implementation as acceptance references.
-Record the author, scope, acceptance IDs and reference revision. Honor an existing
-operator-owned design or explicit approval requirement. An intentional change
-requires approval from the owner of the design in a later round. Obtain an
-operator decision when the operator owns the approval. A screenshot captured from the
-new implementation starts as an unapproved candidate, including after a failing
-comparison. Generating it or accepting it as an agent cannot approve it. Missing
+Use versioned mockups supplied before implementation to propose visual criteria.
+Record the author, scope, acceptance IDs and reference revision. Initial baselines
+and intentional updates require recorded operator approval or review under an
+explicitly operator-approved design process. Record who approved the reference,
+its version and scope, the rationale and the decision evidence. Honor existing
+operator-owned designs and obtain the design owner's approval for intentional
+changes. A screenshot captured from the new implementation starts as an
+unapproved candidate, including after a failing comparison. Generating it or accepting it as an agent cannot approve it. Missing
 references, insufficient automation or an unavailable reviewer require an explicit
 handling decision; screenshot capture, DOM visibility and failure traces alone do
 not establish visual correctness. Manual inspection records reviewer, date,
