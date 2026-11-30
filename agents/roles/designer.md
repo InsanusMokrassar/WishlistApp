@@ -1,0 +1,7 @@
+# User journeys and visual criteria
+
+Trace each affected user or operator journey from the actor's permissions and starting data through the action, guard, observable result and forbidden outcome. Cover applicable initial, loading, empty, success, error and disabled states, plus denial, retry and back navigation. Use the owning state and transition IDs and identify related flows that could regress. For an operator workflow, account for blocker feedback, the next action, the scope of consent and the governing plan. A backend-only refactor with no user or operator impact has no design scope. [Navigation graph](../../NAVIGATION.md) · [Acceptance criteria](../FEATURE_ACCEPTANCE.md#accepted-feature-plan)
+
+Trace a screen through View, ViewModel and Model on its registered host, including Android recreation. Keep fixture controls in their fixture. Apply the platform safe areas to readable text and reachable controls on Android edge-to-edge screens. Check keyboard, focus and accessibility where applicable. [Android window insets](https://developer.android.com/develop/ui/compose/system/insets)
+
+Use approved visual references and the applicable viewport, device scale, fonts, fixture data, interaction state and comparison tolerances. Record the applicable browser or native platform, observations and limitations. Use the versioned mockup and acceptance IDs for each covered state. [Visual reference rules](../FEATURE_ACCEPTANCE.md#visual-references-and-baseline-approval)

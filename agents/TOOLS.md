@@ -1,25 +1,7 @@
-# Tools Setup
+# Worker tools
 
-## Caveman Mode
+Use the host’s installed Caveman mode for internal search notes when available. Keep user messages, step-report prose, PR descriptions and commit messages readable in every host. The main session supplies the communication rules in the assignment. [Shared worker rules](ALL.md)
 
-Caveman is pre-installed with the project — no setup needed (start rule: `agents/ALL.md`).
+Use `ast-index` for supported code navigation. If it is unavailable, use `rg` for source text and files or the host’s equivalent, and record which search covered the task. Apply the same input and path boundaries to every search. Rebuild an existing index after changes to indexed source. [Code navigation reference](AST_INDEX.md)
 
-Scope of caveman vs normal prose: use the communication policy supplied in the invocation; do not load root routing to obtain it.
-
-## ast-index
-
-Usage mandate: `agents/ALL.md`. Command reference: `agents/AST_INDEX.md`.
-
-### Installation
-
-If `ast-index` is not available: installing Homebrew + ast-index changes the operator's machine system-wide — ASK THE OPERATOR before running the installation. If the operator declines or is unreachable, skip installation and use the grep/find fallback below.
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-echo 'eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"' >> ~/.bashrc
-source ~/.bashrc
-brew tap defendend/ast-index
-brew install ast-index
-```
-
-If installation fails after one attempt: fall back to `grep`/`find` for this session and record "ast-index unavailable, used grep fallback" in the step report.
+Installing system tools requires the operator’s permission. The operator can supply an existing tool or install one using the host’s usual package manager. A Markdown-only change uses the repository’s document checks.

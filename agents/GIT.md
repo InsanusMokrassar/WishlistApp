@@ -1,31 +1,11 @@
-# Git Rules
+# Git delivery
 
-`.gitignore` files are prohibited to be touched UNLESS other said directly
+Root coordinates the task branch and all Git writes. Keep operator changes and unrelated files out of task commits. Allocate distinct report and artifact paths to parallel workers. The coder edits implementation files. The Documentation post role updates the allocated product docs after acceptance. Wait for all assigned writers before staging their work. Follow the shared normal-prose rule for commit messages and PR descriptions.
 
-## Before Branching
+Stage the authorized source changes. Include authorized reports and evidence when the [progress location](PROTOCOL.md#task-progress-location) is `tasks`. Share only task text, feedback excerpts and evidence authorized for the destination. Keep private briefs, conversation and raw diagnostics local. Exclude build outputs and ignored files. Edit `.gitignore` only on an explicit request. Use a one-line summary of the result and preserve the repository's co-author trailer for Claude contributions, `Co-Authored-By: Claude <noreply@anthropic.com>`.
 
-Always sync with master before creating a new branch:
-```bash
-git checkout master && git pull origin master
-```
+Start a delivery branch from the repository’s configured target branch, synchronizing when remote access is authorized. For file intake use the reserved task branch. Resume the task's branch for follow-up review. If the branch was already merged and removed, continue from the delivered revision on a branch based on the current target branch and link it to the same task record. Preserve the exact reviewed revision. If a merge conflict or any implementation edit changes the reviewed result, verify the change and return it to review.
 
-## Commit Rules
+After acceptance and [final documentation](ORCHESTRATOR.md#final-documentation), the default destination is **operator review**. Provide the code/diff, updated documentation, evidence, scores and any approved limitations. When the operator requests delivery without a pull request, hand off in the conversation or the channel they specified. For an authorized GitHub PR workflow, publish the task branch and leave the PR open for the operator. A passing score, an unattended run, or a choice of issue tracker does not authorize a merge.
 
-Every role MUST make a git commit with the result of its work, UNLESS the prompt gives other direction.
-
-**Commit scope:** commit only the allocated report and any additional changed paths expressly authorized by your invocation. Do not infer another role's permissions.
-
-**What no role may stage:** other roles' step reports, unrelated files, build artifacts, files in gitignore.
-
-**Commit message format:**
-- Normal prose per the communication policy supplied in the invocation.
-- One-line summary describing the work result.
-- End the commit body with:
-  ```
-  Co-Authored-By: Claude <noreply@anthropic.com>
-  ```
-
-## Push Rules
-
-- Do NOT push during individual role work — pushing stays with the Orchestrator.
-- Delivery authorization is supplied only to root; a role stops after its committed result.
+Only an explicit operator instruction to work without the operator **and their review** enables delivery into the target branch after acceptance. Record the instruction with the task. Honor branch protection, required checks and the actual reviewed revision. If delivery is unavailable, report the accepted revision and the pending delivery action. A request to open a PR or run autonomously still uses operator review unless the instruction explicitly dispenses with it.

@@ -1,6 +1,6 @@
 # Pattern: Per-Client Local Storage + Stored-URL HttpClient Plumbing
 
-> Read together with the hard rules in `agents/CODING.md`. Reference implementation: `features/ui/serverAddress` (`ServerUrlStorage`).
+The [auth client](../../features/auth/client/) contains the reference `ServerUrlStorage` and `DefaultUrlHttpClientConfigurator`.
 
 ## Single-platform local storage interface (e.g. `ServerUrlStorage`)
 
@@ -26,26 +26,12 @@ For UI features that need very small, per-client persistent state (like a saved 
       locker.withWriteLock { /* write */ }
   }
   ```
-- Register the platform impl as `single<ServerUrlStorage>` inside that platform's `JSPlugin` / `JVMPlugin` / `AndroidPlugin`.
+- Register the platform impl as `single<ServerUrlStorage>` inside `features/auth/client`'s platform-specific `JSPlugin` / `JVMPlugin` / `AndroidPlugin`.
 - The common `Model` consumes the interface; the common `Plugin` does NOT register it (no expect/actual indirection needed).
 - The `ViewModel` cannot read the initial value synchronously in its constructor — `init { scope.launchLoggingDropExceptions { ...read storage... } }` is the canonical pattern; the input field starts empty for ~one frame, then populates.
 
-## `HttpClientConfigurator` driven by stored URL
+## `DefaultUrlHttpClientConfigurator` driven by stored URL
 
-`features/common/client/.../Plugin.kt` builds `HttpClient` once, iterating all `HttpClientConfigurator`s registered via `singleWithRandomQualifier`. The configurator's `configure()` is **not** suspend, so it cannot directly call a suspend storage. Instead, install a per-request Ktor client plugin via `io.ktor.client.plugins.api.createClientPlugin` — its `onRequest { request, _ -> ... }` lambda IS suspend, so it can call `storage.getServerUrl()` and apply the URL fresh on every outgoing request:
+`features/common/client` builds the shared `HttpClient` using the registered `HttpClientConfigurator` instances. The auth client registers [DefaultUrlHttpClientConfigurator](../../features/auth/client/src/commonMain/kotlin/configurators/DefaultUrlHttpClientConfigurator.kt). Its suspend `onRequest` callback reads the current address through `ServerUrlStorage` and supplies a scheme when it is absent. The callback applies the shared `apiPathPart` as the leading path segment when prefixing is enabled and the stored URL does not already have it. It then combines the base and request URLs.
 
-```kotlin
-override fun HttpClientConfig<*>.configure() {
-    val storage = storage
-    val plugin = createClientPlugin("DefaultServerUrlPlugin") {
-        onRequest { request, _ ->
-            val currentUrl = storage.getServerUrl() ?: return@onRequest
-            val newUrlBuilder = URLBuilder(currentUrl)
-            request.url.fillAbsentPartsWith(newUrlBuilder)
-        }
-    }
-    install(plugin)
-}
-```
-
-`fillAbsentPartsWith` (defined in `features/common/client/src/commonMain/kotlin/utils/MergeUrlBuilders.kt`) fills only the absent/empty parts of the request URL from the stored default — protocol, host, port, path, credentials, query, and fragment are each filled only if not already set. This means: (a) saving a new URL takes effect on the next request, no `HttpClient` rebuild needed; (b) requests that already specify a host (or any other URL component) keep their own values and are not overridden. Register the configurator from the feature's common `Plugin.kt` with `singleWithRandomQualifier<HttpClientConfigurator>`.
+Verify stored-address changes on the next request, paths below the configured server base, and requests that opt out through `skipDefaultServerUrl`. See [route registration](server-routes.md) for the corresponding server mount.

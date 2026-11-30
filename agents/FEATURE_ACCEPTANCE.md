@@ -1,29 +1,25 @@
 # Feature acceptance contract
 
-This is the authoritative acceptance data and evidence contract for changed
-functionality. It defines observable expectations, not workflow routing or
-permission to load another role's instructions. Apply only the input/output duties
-assigned to the invocation. An accepted plan must contain the substantive records
-in full; a link to this checklist or a generic smoke suite is insufficient.
+An accepted plan must contain the substantive records defined here in full.
+Include a check for each observable expectation. Before editing, register the
+combined criteria, their origins and mandatory or advisory status. Distinguish
+the round's agreed items from those blocked by unresolved decisions. Independent
+agreed work can proceed.
 
-The operator's decisions for issue #89 establish one common
-[graph of navigation](../NAVIGATION.md) at the project root, maintained by every
-change, with Mermaid feature subgraphs, authoritative transition records, existing
-implementation increments as chapters, and implementation links or descriptive
-`TBD` entries on transitions. No new workflow stage, automatic test generation,
-visual tooling, or application-wide backfill is introduced.
+Keep the accepted plan, register, change-impact records and executed evidence with the progress records in [the task workspace](PROTOCOL.md#task-progress-location). Use the common [graph of navigation](../NAVIGATION.md) and its owning records to describe the current product. The final documentation step applies accepted navigation changes after implementation review.
 
 ## Accepted feature plan
 
-Supply stable feature-prefixed IDs for requirements (`WL-R01`), scenarios
-(`WL-SC01`), states (`WL-ST01`), transitions (`WL-T01`), criteria (`WL-C01`), checks
-(`WL-CK01`) and evidence (`WL-E01`). IDs survive revisions; never reuse a retired ID
+Supply stable feature-prefixed IDs for requirements (`EX-R01`), scenarios
+(`EX-SC01`), states (`EX-ST01`), transitions (`EX-T01`), criteria (`EX-C01`), checks
+(`EX-CK01`) and evidence (`EX-E01`). IDs survive revisions; never reuse a retired ID
 for different behavior. Every section below is required, with concrete reasons for
 non-applicable items and explicit unresolved decisions.
 
 1. **Requirements:** observable outcomes, scope/exclusions, invariants, affected
    existing behavior, dependencies, confirmed operator decisions and remaining
-   questions. A remaining mandatory decision blocks plan acceptance.
+   questions. An outstanding mandatory decision blocks the affected item and
+   final acceptance. Record the affected IDs so independent work can proceed.
 2. **Scenarios:** actor, authentication/permissions, initial application/data state,
    context, action/event sequence, guards, expected navigation/UI, persisted data
    and side effects, forbidden outcomes, and requirement/transition IDs. Include
@@ -41,8 +37,9 @@ non-applicable items and explicit unresolved decisions.
    served-browser end-to-end, visual comparison or approved manual inspection),
    test location/name, assertions, commands, prerequisites, fixtures/data, runtime
    and isolation/cleanup. Specify fresh execution when required and identify
-   checks that cannot be automated. Manual coverage needs a recorded operator
-   handling decision before plan acceptance; an agent cannot waive automation.
+   checks that need manual inspection. Register the responsible reviewer, criteria
+   and reference before implementation. Replacing operator-required automation
+   with manual coverage needs the operator's recorded decision.
 6. **Evidence requirements:** expected reports/assertions, relevant screenshots and
    traces, tested source revision plus any working-tree delta, environment identity,
    actual command/exit status/counts, artifact locations and limitations. Distinguish
@@ -58,7 +55,7 @@ The common [graph of navigation](../NAVIGATION.md) is the required shared model
 entry point for every change. Its Mermaid `flowchart` contains the accepted
 modeled states and transitions, organized into feature subgraphs, alongside
 explicitly unmodeled overview relationships. Its navigation index links detailed
-feature models at `docs/acceptance/features/<feature-id>.md`. Each model contains
+product navigation models at `docs/acceptance/features/<feature-id>.md`. Each model contains
 its scope and complete state/transition records using the same IDs. The records
 are authoritative for expectations; the common diagram is their navigation
 projection. Optional detailed diagrams cannot replace the common graph or define
@@ -67,11 +64,10 @@ independent IDs or conflicting shared-state expectations.
 Each modeled edge label includes its transition ID and short action/result plus
 `implemented`, `partial` or `TBD` realization status. Its matching root index entry
 links the owning record and includes responsible implementation hyperlinks or
-descriptive `TBD`, with separate check/evidence references and conformance status.
-The realization and evidence fields must agree with the detailed record;
-renderer-specific diagram click support is unnecessary. Detailed guard/side-effect
-text may stay in the referenced record; conflicting state, action, guard,
-realization or conformance annotations are model drift.
+descriptive `TBD`. The realization fields must agree with the detailed record.
+Detailed guard/side-effect text may stay in the referenced record. Conflicting
+state, action, guard or realization annotations are model drift. Keep executed
+checks and conformance status in the task workspace.
 
 The common graph also describes major journeys, shared states and cross-feature
 relationships. Mark every unmodeled area explicitly. An overview relationship is
@@ -92,8 +88,6 @@ Each **transition record** contains:
 - Triggering user action or asynchronous event, actor/context, preconditions and
   guards, expected observable result, persisted changes/side effects and forbidden
   effects. Denied and recovery paths have separate IDs when outcomes differ.
-- Requirement, scenario, criterion and check IDs; applicability and the reason for
-  including the transition in the required coverage set or excluding it.
 - `implementation_status=implemented|partial|TBD|not_applicable` and realization
   references. Link the files and named symbols responsible for UI/navigation,
   business rules, authorization and persistence as applicable; identify the reviewed
@@ -102,62 +96,61 @@ Each **transition record** contains:
   bare `TBD`, a nonexistent symbol or a speculative link cannot stand in for work.
   Use `not_applicable` only for a concrete reason, such as an environmental event
   requiring no application code; the expected outcome still requires evidence.
-- Recorded check/evidence references and current conformance status. Keep
-  implementation and evidence status separate: implemented can remain unverified.
+
+In the task register, map each affected transition to requirement, scenario,
+criterion and check IDs. Record coverage and its rationale, check/evidence
+references and conformance status separately from realization. A transition can
+be implemented and still await verification.
 
 The accepted plan identifies the common graph's baseline revision, complete
-affected records, required coverage set and intended edit to `NAVIGATION.md` plus
-any supporting models. A no-navigation-impact plan still specifies the root
-change-impact record, affected IDs (or an explicit empty set), reason and applicable
-documentation checks. Inside step files, encode structured records using
-the full AML-HIP block structure and self-check from shared `AGENTS.md`; do not put
+affected records, required coverage set and any intended edits to `NAVIGATION.md`
+and supporting models. With no navigation impact, record the explicit empty ID
+set, reason and applicable documentation checks in the task workspace. Inside
+step files, encode structured records using the full AML-HIP block structure and
+self-check from shared `AGENTS.md`; do not put
 Markdown tables, JSON/YAML records or Mermaid data blocks there. Keep Mermaid in
 the repository model or an explicitly allocated supporting artifact outside step
 files. The report's complete AML-HIP records preserve self-contained expectations
 even when a diagram is unavailable. Outside step files, readable Markdown records
 and Mermaid are permitted; no custom parser is required.
 
-## Model maintenance and chapter lifecycle
+## Model maintenance and change records
 
-A chapter is the existing implementation increment assigned to one invocation,
-ending in its completed implementation report/commit, not an extra stage or
-approval ceremony. Before each increment, identify the same accepted model revision
-and its affected transition/criterion IDs. The accepted scope includes changed transitions
+Before each implementation increment, identify the accepted model revision and
+its affected transition/criterion IDs. The accepted scope includes changed transitions
 and invariants plus relevant incoming/outgoing transitions and neighboring
 regression paths, with a reason for inclusion/exclusion. Enumerate the bounded set;
 never claim every possible application path has been covered.
 
-Before every change, consult the existing common graph of navigation and specify
-its baseline and intended delta in the accepted plan. Every change must edit
-`NAVIGATION.md`; a separate feature model or report alone is insufficient. For
-navigation changes, update affected shared states, edges, index entries and
-overview relationships together with their detailed records. Replace realization
-`TBD` entries with actual revision/symbol links as work completes, and record only
-checks actually executed against the same IDs, leaving other conformance evidence
-unverified. For changes without navigation impact, including documentation,
-maintenance or test-only changes, add or update a root change-impact record with
-the stable change/chapter ID, baseline, affected IDs (or an explicit empty set), concrete
-reason and plan/check/evidence references. Do not invent navigation edges for an
-unaffected change. A timestamp-only edit or a product-check exclusion cannot waive
-the required root graph update.
+Before every change, consult the common navigation graph. Record the stable change
+ID, baseline, affected IDs, concrete reason and plan/check/evidence references in
+the task workspace, using an explicit empty ID set for an unaffected graph. Review
+any proposed graph and model delta against the implemented navigation and run the
+registered behavior checks during the implementation round. Record which checks
+actually ran against the IDs and keep other conformance evidence unverified.
 
-Compare the common graph, its index and detailed records for missing/duplicate IDs,
-differing endpoints, conflicting guard/action annotations and stale realization
-or evidence status. Confirm the root file changed against the supplied baseline
-and describes the delivered scope; record the observed checks and link validation.
-Tests or evidence explicitly name the IDs they cover. Structural consistency does
-not establish behavioral conformance.
-ID uniqueness, endpoints and reference completeness can be checked mechanically
-with available tools; semantic scope, guard correctness, visual intent and actual
-conformance require recorded review and specified test/inspection evidence. When
-no structural checker is available, record the explicit record/diagram review.
-No new parser, council evaluator or graph-derived test generator is required.
+For accepted navigation changes, final documentation updates the shared states,
+edges, index entries, overview relationships and owning records together. Replace
+completed realization `TBD` entries with actual revision/symbol links. Changes
+with no navigation impact use the workspace impact record.
 
-Adding code links or execution evidence does not change an expectation. Changing
-requirements, guards, expected results, coverage, visual intent or baseline policy
-uses the existing operator/design decision process and a new accepted immutable
-plan; do not weaken the model after a failed test to make the result pass. Maintain
-the common graph's overview when feature boundaries or cross-feature relationships change.
+For final documentation, compare the affected graph, index and detailed records
+for missing or duplicate IDs, differing endpoints, conflicting guard/action
+annotations and stale realization. Verify the delta against the supplied baseline
+and accepted scope. Record the observed checks and link validation in the task
+workspace. Tests or evidence explicitly name the IDs they cover. Use mechanical
+checks for ID uniqueness, endpoints and reference completeness where available.
+Review the records and diagram directly when no structural checker is available.
+Verify semantic scope, guards, visual intent and conformance with the specified
+test or inspection evidence.
+
+Keep expectations fixed when adding code links or execution evidence. For a proposed
+replacement of an infeasible role-defined requirement, record the original ID,
+owner, rationale, replacement check and preserved intent in the next pre stage.
+Verify the replacement in the new round. Changing an operator-owned requirement
+requires an explicit operator decision. Preserve all earlier
+expectations and actual outcomes. Maintain the common graph's overview when
+feature boundaries or cross-feature relationships change.
 Retired IDs retain a supersession reference. Historical task reports and accepted
 snapshots remain untouched; repository models record the current accepted scope.
 
@@ -170,9 +163,11 @@ specify browser/viewport/device scale, fonts, fixture data, animation/time/netwo
 conditions, dynamic-content treatment, comparison method and justified tolerances.
 Include reference/candidate/diff artifacts when the method requires them.
 
-Initial baselines and intentional updates require recorded operator approval or
-review under an explicitly operator-approved design process: identity, reference
-revision, scope, rationale and decision evidence. A screenshot captured from the
+Use versioned mockups supplied before implementation as acceptance references.
+Record the author, scope, acceptance IDs and reference revision. Honor an existing
+operator-owned design or explicit approval requirement. An intentional change
+requires approval from the owner of the design in a later round. Obtain an
+operator decision when the operator owns the approval. A screenshot captured from the
 new implementation starts as an unapproved candidate, including after a failing
 comparison. Generating it or accepting it as an agent cannot approve it. Missing
 references, insufficient automation or an unavailable reviewer require an explicit
@@ -194,20 +189,24 @@ including relevant invariants, UI criteria and platforms. A transition with seve
 required criteria is satisfied only when all applicable checks have sufficient
 evidence. Preserve original outcomes when an operator grants a scoped exception;
 attach the exact decision, affected IDs, rationale and residual limitation instead
-of relabeling an unexecuted check as passed. An exception cannot waive unrelated
-criteria, council consensus or input isolation.
+of relabeling an unexecuted check as passed. Other criteria, role score gates and
+input isolation still apply.
 
-Unconditional acceptance requires the common graph of navigation updated for the
-delivered change, all mandatory decisions resolved, all required transitions
-realized, all mandatory checks passed with the required evidence at the
-delivered revision, approved visual baselines/inspections where applicable, and
+Unconditional implementation acceptance requires all mandatory decisions
+resolved, all required transitions realized, all mandatory checks passed with
+the required evidence at the delivered revision, approved visual baselines or
+inspections where applicable, and
 conformance to the unchanged accepted expectations. `partial`/`TBD` on a required
 transition or an unjustified exclusion blocks completion. A build or green CI
 badge proves only the checks actually executed. Stale evidence requires a recorded
 compatibility justification and is insufficient when fresh execution is mandatory.
+Before delivery, complete final documentation, including the common graph and
+owning records when the accepted navigation changes.
 
-Any failed, unavailable, skipped or unverified mandatory item without an explicit
-operator exception yields `BLOCKED`. An accepted result with an operator exception
+Any failed, unavailable, skipped or unverified item that remains mandatory for
+this revision yields `BLOCKED` unless the operator grants a scoped exception.
+Return blockers with the implementation evidence for review and reconsideration next round.
+An accepted result with an operator exception
 is `ACCEPTED_WITH_APPROVED_LIMITATIONS`, never unconditional `ACCEPTED`; enumerate
 the scoped limitations in the final result. Evidence proves the bounded scope and
 tested platforms only, not bug-free software, exhaustive paths or aesthetic quality
@@ -215,13 +214,12 @@ from a green mechanical run.
 
 ## Focused contract checks
 
-These are review scenarios, not an executable council evaluator or a certificate
-of live feature execution. Apply the rules to actual supplied records and cite the
+These review scenarios describe the acceptance contract. Apply the rules to actual supplied records and cite the
 observed evidence; keep hypothetical walkthroughs distinct from executed tests.
 
 | Input condition | Required disposition |
 |---|---|
-| The common navigation graph is updated; every required transition is realized; all criteria have sufficient passing evidence; visual approvals and decisions are present | `ACCEPTED` for the explicitly bounded scope |
+| Every required transition is realized and checked; visual approvals and necessary decisions are present | `ACCEPTED` for the explicitly bounded implementation scope; finalize documentation for delivery |
 | Build and startup smoke pass; changed save/reload transition has no scenario-specific evidence | `BLOCKED`; missing feature coverage remains visible |
 | Required transition has implementation links but its behavior failed or was not tested | `BLOCKED`; realization links cannot substitute for conformance |
 | Required transition is `TBD` or partial with a description of remaining work | Valid planning record; `BLOCKED` at completion |
@@ -231,11 +229,11 @@ observed evidence; keep hypothetical walkthroughs distinct from executed tests.
 | Screenshot is captured but no specified comparison or approved inspection occurs | `UNVERIFIED`; capture is diagnostic evidence only |
 | A failed transition's expected result is changed without a newly accepted decision | `BLOCKED`; retain the failure and original expectation |
 | Report has old XML or cached output when the plan requires fresh execution | `UNVERIFIED`; `BLOCKED` until fresh proof exists |
-| Documentation-only change excludes UI/browser/native checks because no application behavior or rendering changes | `NOT_APPLICABLE` with that rationale; update the root navigation graph's impact record and run applicable documentation checks |
+| Documentation-only change excludes UI/browser/native checks because no application behavior or rendering changes | `NOT_APPLICABLE` with that rationale; record impact in the task workspace and run applicable documentation checks |
 | Operator explicitly excepts one unavailable viewport check; all remaining requirements pass | `ACCEPTED_WITH_APPROVED_LIMITATIONS`; retain the unavailable outcome and decision; other viewport checks remain required |
 | Mermaid and transition records disagree or omit a required ID | `BLOCKED`; resolve drift without silently changing accepted intent |
-| Feature model and checks are complete, but `NAVIGATION.md` is unchanged or omits the accepted navigation | `BLOCKED`; the common graph update is mandatory |
-| Documentation/test-only change claims no navigation impact and leaves the common graph unchanged or only changes a timestamp | `BLOCKED`; record the concrete scope, affected IDs or explicit empty set, reason and plan/check/evidence references |
+| Implementation and checks are accepted, and the common graph omits affected navigation | Final documentation updates the common graph and owning records before delivery |
+| Documentation or test-only change has no navigation impact | Record the scope, empty affected ID set, reason and plan/check/evidence references in the task workspace |
 
-See the [worked wishlist example](examples/wishlist-acceptance.md) for the record
+See the [generic proposed example](examples/feature-acceptance.md) for the record
 format, planned fixtures, realization links/`TBD`, UI checks and coverage limits.
