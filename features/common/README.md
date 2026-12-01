@@ -20,7 +20,7 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 | Type | Module | Description |
 |------|--------|-------------|
-| `Amount` | `common/common` | Monetary/numeric amount: `intPart: Long`, `decimalPart: Long` (e.g. 12 and 99 for 12.99) |
+| `Amount` | `common/common` | Fixed-point numeric amount. See [module ownership and verification](common/README.md) |
 | `SQLException.isUniqueViolation` | `common/common` JVM package `dev.inmo.wishlist.features.common.common.utils` | Public unique-violation classifier for PostgreSQL and Xerial SQLite exception graphs |
 | `ViewConfig` | `common/client` | Navigation screen identifier interface; every screen config implements this |
 | `EmptyConfig` | `common/client` | Empty `@Serializable` startup config placeholder |
@@ -33,7 +33,7 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 - Server `Config.publicHttpOrigin` is the complete externally reachable HTTP(S) origin used for absolute links such as registration verification. Omission preserves compatibility by deriving `http://{publicHost}:{port}`; reverse-proxy deployments should set an explicit value such as `https://wishlist.example` or `https://wishlist.example:9443`, without a path, query, or fragment.
 - `HttpClient` is built once in `common/client/Plugin.kt` by collecting all `HttpClientConfigurator` instances registered via `singleWithRandomQualifier`. Features add configurators (bearer auth, default URL) without touching the client construction.
 - `fillAbsentPartsWith` (`utils/MergeUrlBuilders.kt`) merges a stored base URL into per-request URLs — only fills absent components, never overrides already-set ones.
-- `Amount` stores value as two `Long` fields (integer and decimal parts) to avoid floating-point precision issues. DB columns: `approx_price_int BIGINT NULL`, `approx_price_dec BIGINT NULL`.
+- [`Amount`](common/src/commonMain/kotlin/models/Amount.kt) stores `integerPart: ULong`, `decimalPart: ULong`, `negative: Boolean`, and `decimalPlaces: Int`. The scale preserves leading fractional zeros. Addition and multiplication assemble fixed-width unsigned magnitudes, which can wrap. Subtraction delegates to addition. Reconstruction removes trailing fractional zeros and canonicalizes zero. A wrapped zero power-of-ten divisor causes reconstruction to fail. Numeric constructors, division, and remainder use `Double`. Multiplication formats and parses its numeric operand, which can fail for extreme inputs. The compiler-generated serializer encodes the fields. Selecting the companion serializer explicitly encodes a decimal string. Wishlist storage owns its price representation.
 - `SQLException.isUniqueViolation` in `common/common/src/jvmMain/kotlin/utils/SQLExceptionExtensions.kt` (package `dev.inmo.wishlist.features.common.common.utils`) owns exact PostgreSQL/Xerial SQLite unique-violation classification. It traverses `cause` and JDBC `nextException` edges iteratively with object-identity cycle protection; generic JDBC code 19, exception messages, base SQLite constraints, and unrelated SQLite constraint result codes are deliberately ignored.
 - `EchoFeature` and its routing configurator live under `common/server` (not a separate feature module) because it is a tiny cross-cutting helper.
 - **Web client root mount (`/`)** — the web client (JS single page application) is served from the
