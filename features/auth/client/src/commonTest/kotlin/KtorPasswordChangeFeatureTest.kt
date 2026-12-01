@@ -12,6 +12,8 @@ import dev.inmo.wishlist.features.auth.common.models.PasswordChangeResult
 import dev.inmo.wishlist.features.auth.common.models.RefreshToken
 import dev.inmo.wishlist.features.auth.common.models.Token
 import dev.inmo.wishlist.features.common.common.Plugin as CommonPlugin
+import dev.inmo.wishlist.features.common.client.configurators.SerializationConfigurator
+import dev.inmo.wishlist.features.users.common.models.Username
 import dev.inmo.wishlist.features.deeplinks.common.models.DeepLinkId
 import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.users.common.models.UserId
@@ -21,6 +23,7 @@ import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.auth.AuthCircuitBreaker
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -339,6 +342,265 @@ class KtorPasswordChangeFeatureTest {
         }
     }
 
+    /** Public legacy endpoints and modern config retain their distinct preemptive bearer behavior. */
+    @Test
+    fun bearerSelectionPreservesLegacyAvailabilityDistinction() = runTest {
+        val storage = RecordingCredentialsStorage(
+            AuthCredentials(
+                Token("owner-access"),
+                RefreshToken("owner-refresh"),
+            ),
+        )
+        val requests = mutableListOf<HttpRequestData>()
+        val client = passwordChangeJsonClient(
+            storage,
+            RecordingServerUrlStorage("https://saved.example"),
+        ) {
+            request ->
+            requests += request
+            respondPasswordChangeJson("{}")
+        }
+        try {
+            listOf(
+                "login",
+                "register",
+                "refresh",
+                "is_registration_available",
+                "config",
+                "getMe",
+            ).forEach {
+                client.get("auth/$it")
+            }
+            assertEquals(
+                listOf(
+                    "/api/auth/login",
+                    "/api/auth/register",
+                    "/api/auth/refresh",
+                    "/api/auth/is_registration_available",
+                    "/api/auth/config",
+                    "/api/auth/getMe",
+                ),
+                requests.map {
+                    it.url.encodedPath
+                },
+            )
+            assertEquals(
+                listOf(
+                    null,
+                    null,
+                    null,
+                    null,
+                    "Bearer owner-access",
+                    "Bearer owner-access",
+                ),
+                requests.map {
+                    it.headers[HttpHeaders.Authorization]
+                },
+            )
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Public senders preserve mounted methods, payloads, and credential selection. */
+    @Test
+    fun loginRefreshAndLogoutUseMountedWireContracts() = runTest {
+        val storage = RecordingCredentialsStorage(
+            AuthCredentials(
+                Token("owner-access"),
+                RefreshToken("owner-refresh"),
+            ),
+        )
+        val requests = mutableListOf<HttpRequestData>()
+        val client = passwordChangeJsonClient(
+            storage,
+            RecordingServerUrlStorage("https://saved.example"),
+        ) {
+            request ->
+            requests += request
+            respondPasswordChangeJson("{\"token\":\"response-access\",\"refreshToken\":\"response-refresh\"}")
+        }
+        try {
+            val feature = KtorAuthFeature(client)
+            val expected = AuthCredentials(
+                Token("response-access"),
+                RefreshToken("response-refresh"),
+            )
+            assertEquals(
+                expected,
+                feature.login(
+                    Username("fixture"),
+                    Password("fixture-password"),
+                ),
+            )
+            assertEquals(
+                expected,
+                feature.refresh(RefreshToken("explicit-refresh")),
+            )
+            feature.logout()
+            assertEquals(
+                listOf(
+                    "/api/auth/login",
+                    "/api/auth/refresh",
+                    "/api/auth/logout",
+                ),
+                requests.map {
+                    it.url.encodedPath
+                },
+            )
+            requests.forEach {
+                assertEquals(
+                    HttpMethod.Post,
+                    it.method,
+                )
+            }
+            assertEquals(
+                "{\"username\":\"fixture\",\"password\":\"fixture-password\"}",
+                (requests[0].body as OutgoingContent.ByteArrayContent).bytes().decodeToString(),
+            )
+            assertEquals(
+                "{\"refreshToken\":\"explicit-refresh\"}",
+                (requests[1].body as OutgoingContent.ByteArrayContent).bytes().decodeToString(),
+            )
+            assertTrue(requests[2].body is OutgoingContent.NoContent)
+            assertNull(requests[0].headers[HttpHeaders.Authorization])
+            assertNull(requests[1].headers[HttpHeaders.Authorization])
+            assertEquals(
+                "Bearer owner-access",
+                requests[2].headers[HttpHeaders.Authorization],
+            )
+        } finally {
+            client.close()
+        }
+    }
+
+    /** A rejected protected request refreshes once, persists replacement credentials, and retries. */
+    @Test
+    fun automaticBearerRefreshPersistsAndRetries() = runTest {
+        val storage = RecordingCredentialsStorage(
+            AuthCredentials(
+                Token("old-access"),
+                RefreshToken("old-refresh"),
+            ),
+        )
+        val requests = mutableListOf<HttpRequestData>()
+        val client = passwordChangeJsonClient(
+            storage,
+            RecordingServerUrlStorage("https://saved.example"),
+        ) {
+            request ->
+            requests += request
+            when {
+                request.url.encodedPath == "/api/auth/refresh" -> {
+                    assertEquals(
+                        HttpMethod.Post,
+                        request.method,
+                    )
+                    assertTrue(request.attributes.contains(AuthCircuitBreaker))
+                    assertEquals(
+                        "{\"refreshToken\":\"old-refresh\"}",
+                        (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString(),
+                    )
+                    respondPasswordChangeJson("{\"token\":\"new-access\",\"refreshToken\":\"new-refresh\"}")
+                }
+                requests.size == 1 -> respondPasswordChangeJson(
+                    "",
+                    HttpStatusCode.Unauthorized,
+                )
+                else -> {
+                    assertEquals(
+                        AuthCredentials(
+                            Token("new-access"),
+                            RefreshToken("new-refresh"),
+                        ),
+                        storage.get(),
+                    )
+                    respondPasswordChangeJson("{}")
+                }
+            }
+        }
+        try {
+            assertEquals(
+                HttpStatusCode.OK,
+                client.get("auth/getMe").status,
+            )
+            assertEquals(
+                listOf(
+                    "/api/auth/getMe",
+                    "/api/auth/refresh",
+                    "/api/auth/getMe",
+                ),
+                requests.map {
+                    it.url.encodedPath
+                },
+            )
+            assertEquals(
+                "Bearer old-access",
+                requests[0].headers[HttpHeaders.Authorization],
+            )
+            assertEquals(
+                "Bearer new-access",
+                requests[2].headers[HttpHeaders.Authorization],
+            )
+            assertEquals(
+                1,
+                storage.saveCalls,
+            )
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Failed renewal clears credentials without a protected retry or repeated renewal. */
+    @Test
+    fun failedAutomaticBearerRefreshClearsCredentials() = runTest {
+        listOf(
+            false,
+            true,
+        ).forEach {
+            transportFailure ->
+            val storage = RecordingCredentialsStorage(
+                AuthCredentials(
+                    Token("old-access"),
+                    RefreshToken("old-refresh"),
+                ),
+            )
+            val paths = mutableListOf<String>()
+            val client = passwordChangeJsonClient(
+                storage,
+                RecordingServerUrlStorage("https://saved.example"),
+            ) {
+                request ->
+                paths += request.url.encodedPath
+                if (request.url.encodedPath == "/api/auth/refresh" && transportFailure) error("synthetic transport failure")
+                respondPasswordChangeJson(
+                    "",
+                    HttpStatusCode.Unauthorized,
+                )
+            }
+            try {
+                assertEquals(
+                    HttpStatusCode.Unauthorized,
+                    client.get("auth/getMe").status,
+                )
+                assertEquals(
+                    listOf(
+                        "/api/auth/getMe",
+                        "/api/auth/refresh",
+                    ),
+                    paths,
+                )
+                assertEquals(
+                    1,
+                    storage.saveCalls,
+                )
+                assertNull(storage.get())
+            } finally {
+                client.close()
+            }
+        }
+    }
+
     /** Builds the one valid representative completion DTO used by status-failure tests. */
     private fun validRequest(): CompletePasswordChangeRequest = CompletePasswordChangeRequest(
         userId = UserId(7L),
@@ -353,7 +615,9 @@ private fun passwordChangeJsonClient(
     serverUrlStorage: RecordingServerUrlStorage = RecordingServerUrlStorage(null),
     handler: suspend MockRequestHandleScope.(HttpRequestData) -> io.ktor.client.request.HttpResponseData,
 ): HttpClient = HttpClient(MockEngine(handler)) {
-    install(ContentNegotiation) { json(productionJson()) }
+    with(SerializationConfigurator(productionJson())) {
+        configure()
+    }
     with(DefaultUrlHttpClientConfigurator(serverUrlStorage)) { configure() }
     with(BearerAuthHttpClientConfigurator(credentialsStorage)) { configure() }
 }
