@@ -9,13 +9,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import korlibs.time.DateTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -212,6 +213,72 @@ class OpenExchangeRatesServiceTest {
             assertEquals(listOf("EUR"), service.getCurrencies().map { it.code.code })
             now = 0L
             assertEquals(DateTime.fromUnixMillis(20L), service.getRates()?.fetchedAtMillis)
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Dictionary publication precedes its clock read and rates publication follows the caught read. */
+    @Test
+    fun throwingClockPreservesDistinctPublicationBoundaries() = runTest {
+        var dictionaryRequests = 0
+        var ratesRequests = 0
+        var throwClock = true
+        val client = HttpClient(
+            MockEngine { request ->
+                val body = if (request.url.encodedPath.endsWith("currencies.json")) {
+                    dictionaryRequests++
+                    """{"EUR":"Euro"}"""
+                } else {
+                    ratesRequests++
+                    """{"base":"USD","rates":{"EUR":0.9}}"""
+                }
+                respond(
+                    body,
+                    headers = headersOf(
+                        HttpHeaders.ContentType,
+                        "application/json",
+                    ),
+                )
+            },
+        ) {
+            install(ContentNegotiation) {
+                json()
+            }
+        }
+        try {
+            val service = OpenExchangeRatesService(
+                "app",
+                client,
+                ttlMillis = 100L,
+                now = {
+                    if (throwClock) error("clock failure")
+                    DateTime.fromUnixMillis(50L)
+                },
+            )
+            assertFailsWith<IllegalStateException> {
+                service.getCurrencies()
+            }
+            assertNull(service.getRates())
+            throwClock = false
+            assertEquals(
+                listOf("EUR"),
+                service.getCurrencies().map {
+                    it.code.code
+                },
+            )
+            assertEquals(
+                1,
+                dictionaryRequests,
+            )
+            assertEquals(
+                DateTime.fromUnixMillis(50L),
+                service.getRates()?.fetchedAtMillis,
+            )
+            assertEquals(
+                2,
+                ratesRequests,
+            )
         } finally {
             client.close()
         }

@@ -12,6 +12,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
@@ -48,10 +49,7 @@ class BookingRoutingsConfigurator(
             route(Constants.bookingPrefixPathPart) {
                 get("${Constants.bookingStatePathPart}/{itemId}") {
                     val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@get
-                    val itemId = call.parameters["itemId"]?.toLongOrNull()?.let(::WishlistItemId) ?: run {
-                        call.respond(HttpStatusCode.BadRequest)
-                        return@get
-                    }
+                    val itemId = getItemIdOrAnswerBadRequest() ?: return@get
                     when (val result = bookingService.getState(itemId, callerId)) {
                         BookingResult.ItemNotFound -> call.respond(HttpStatusCode.NotFound)
                         BookingResult.OwnerForbidden -> call.respond(HttpStatusCode.Forbidden)
@@ -60,10 +58,7 @@ class BookingRoutingsConfigurator(
                 }
                 post("${Constants.bookingBookPathPart}/{itemId}") {
                     val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@post
-                    val itemId = call.parameters["itemId"]?.toLongOrNull()?.let(::WishlistItemId) ?: run {
-                        call.respond(HttpStatusCode.BadRequest)
-                        return@post
-                    }
+                    val itemId = getItemIdOrAnswerBadRequest() ?: return@post
                     when (bookingService.tryBook(itemId, callerId)) {
                         BookResult.ItemNotFound -> call.respond(HttpStatusCode.NotFound)
                         BookResult.OwnerForbidden -> call.respond(HttpStatusCode.Forbidden)
@@ -74,10 +69,7 @@ class BookingRoutingsConfigurator(
                 }
                 post("${Constants.bookingCancelPathPart}/{itemId}") {
                     val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@post
-                    val itemId = call.parameters["itemId"]?.toLongOrNull()?.let(::WishlistItemId) ?: run {
-                        call.respond(HttpStatusCode.BadRequest)
-                        return@post
-                    }
+                    val itemId = getItemIdOrAnswerBadRequest() ?: return@post
                     when (bookingService.cancel(itemId, callerId)) {
                         CancelResult.ItemNotFound -> call.respond(HttpStatusCode.NotFound)
                         CancelResult.OwnerForbidden -> call.respond(HttpStatusCode.Forbidden)
@@ -93,3 +85,10 @@ class BookingRoutingsConfigurator(
         }
     }
 }
+
+/** Decodes the selected signed item ID, responding once with 400 when decoding fails. */
+private suspend fun RoutingContext.getItemIdOrAnswerBadRequest(): WishlistItemId? =
+    call.parameters["itemId"]?.toLongOrNull()?.let(::WishlistItemId)
+        ?: null.also {
+            call.respond(HttpStatusCode.BadRequest)
+        }

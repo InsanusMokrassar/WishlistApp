@@ -2,7 +2,8 @@ package dev.inmo.wishlist.features.auth.client
 
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.auth.client.utils.PasswordChangeCompletionUrl
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
+import dev.inmo.wishlist.features.common.common.apiPathPart
 import kotlinx.browser.window
 import kotlinx.serialization.json.JsonObject
 import org.koin.core.Koin
@@ -19,7 +20,7 @@ object JSPlugin : StartPlugin {
         single<AuthCredentialsStorage> { LocalStorageAuthCredentialsStorage(get()) }
         single {
             PasswordChangeCompletionUrl(
-                "${window.location.origin}/api/${Constants.prefixPathPart}/${Constants.completePasswordChangePathPart}",
+                "${window.location.origin}/$apiPathPart/${AuthConstants.completePasswordChangePath}",
             )
         }
     }
