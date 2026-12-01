@@ -38,6 +38,8 @@ All routes live under `/wishlistItemBooking` and the whole tree is wrapped in `a
 
 ## Architecture Notes
 
+The server guide describes routing ownership and focused verification. [Booking server module guide](server/README.md)
+
 - **Rule 1 (authorized-only):** `BookingRoutingsConfigurator` wraps the route tree in `authenticate { }`; the service is never invoked for anonymous callers.
 - **Rule 2 (booker-anonymous):** `BookingState` is a sealed `Free` / `Booked` / `BookedByMe` — `Booked` carries no booker identity. `myPresentsBooks` returns the caller's OWN booked items (caller is the booker), leaking no other booker's identity.
 - **Rule 3 (owner-hidden):** `BookingService.getState/tryBook/cancel` resolve `ownerOf(item)` and return `OwnerForbidden` → `403` when caller owns the parent wishlist.
