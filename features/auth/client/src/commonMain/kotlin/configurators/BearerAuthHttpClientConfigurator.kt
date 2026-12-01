@@ -14,7 +14,7 @@ import io.ktor.http.contentType
 import io.ktor.http.encodedPath
 import io.ktor.http.isSuccess
 import dev.inmo.wishlist.features.auth.client.AuthCredentialsStorage
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.auth.common.models.AuthCredentials
 import dev.inmo.wishlist.features.auth.common.models.RefreshRequest
 import dev.inmo.wishlist.features.auth.common.models.RefreshToken
@@ -23,17 +23,8 @@ import dev.inmo.wishlist.features.common.client.configurators.HttpClientConfigur
 class BearerAuthHttpClientConfigurator(
     private val storage: AuthCredentialsStorage,
 ) : HttpClientConfigurator {
-    private val refreshPath = "${Constants.prefixPathPart}/${Constants.refreshPathPart}"
-    private val loginPath = "${Constants.prefixPathPart}/${Constants.loginPathPart}"
-    private val registerPath = "${Constants.prefixPathPart}/${Constants.registerPathPart}"
-    private val isRegistrationAvailablePath = "${Constants.prefixPathPart}/${Constants.isRegistrationAvailablePathPart}"
-
     override fun HttpClientConfig<*>.configure() {
         val storage = storage
-        val refreshPath = refreshPath
-        val loginPath = loginPath
-        val registerPath = registerPath
-        val configPath = isRegistrationAvailablePath
         install(Auth) {
             bearer {
                 cacheTokens = false
@@ -46,7 +37,7 @@ class BearerAuthHttpClientConfigurator(
                     val oldRefresh = oldTokens ?.refreshToken ?: storage.get()?.refreshToken?.string
                     if (oldRefresh == null) return@refreshTokens null
                     val response: HttpResponse? = runCatchingLogging {
-                        client.post(refreshPath) {
+                        client.post(AuthConstants.refreshPath) {
                             markAsRefreshTokenRequest()
                             contentType(ContentType.Application.Json)
                             setBody(RefreshRequest(RefreshToken(oldRefresh)))
@@ -63,10 +54,10 @@ class BearerAuthHttpClientConfigurator(
                 }
                 sendWithoutRequest { request ->
                     val path = request.url.encodedPath
-                    !path.endsWith(loginPath) &&
-                        !path.endsWith(refreshPath) &&
-                        !path.endsWith(registerPath) &&
-                        !path.endsWith(configPath)
+                    !path.endsWith(AuthConstants.loginPath) &&
+                        !path.endsWith(AuthConstants.refreshPath) &&
+                        !path.endsWith(AuthConstants.registerPath) &&
+                        !path.endsWith(AuthConstants.isRegistrationAvailablePath)
                 }
             }
         }

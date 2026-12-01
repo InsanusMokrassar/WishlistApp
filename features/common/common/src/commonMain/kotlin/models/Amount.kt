@@ -19,12 +19,14 @@ import kotlin.math.truncate
 /**
  * Fixed-point decimal value backed by separate integer and fractional parts.
  *
- * Stored as [Pair] of [Long] (integer part) and [ULong] (fractional digits after the decimal point,
- * treated as a raw digit string, e.g. `0.05` → decimalPart = `5uL`).
- * Arithmetic is performed via [Double] conversion, so results may not be exact for very large values.
+ * Both parts are unsigned. [negative] stores the sign and [decimalPlaces] preserves fractional
+ * leading zeros. Addition and multiplication use fixed-width unsigned magnitudes, which can wrap.
+ * Numeric constructors, division and remainder use [Double] conversion.
  *
  * @property integerPart The integer portion of the amount.
  * @property decimalPart The fractional portion as an unsigned raw digit sequence.
+ * @property negative Whether the amount is negative.
+ * @property decimalPlaces Number of fractional digits, including leading zeros.
  */
 @Serializable
 data class Amount(
@@ -108,14 +110,29 @@ data class Amount(
         return if (negative) -magnitudeComparison else magnitudeComparison
     }
 
-    /** Returns sum of this and [other] amount. */
+    /**
+     * Returns the sum of this and [other] amount.
+     *
+     * Reconstruction fails if the fixed-width power-of-ten divisor for the maximum operand scale
+     * wraps to zero.
+     */
     operator fun plus(other: Amount): Amount {
         val resultDecimalPlaces = maxOf(decimalPlaces, other.decimalPlaces)
         val decimalScale = powerOfTen(resultDecimalPlaces)
         val thisDecimalScale = powerOfTen(resultDecimalPlaces - decimalPlaces)
         val otherDecimalScale = powerOfTen(resultDecimalPlaces - other.decimalPlaces)
-        val thisMagnitude = integerPart.toULong() * decimalScale + decimalPart * thisDecimalScale
-        val otherMagnitude = other.integerPart.toULong() * decimalScale + other.decimalPart * otherDecimalScale
+        val thisMagnitude = magnitude(
+            integerPart,
+            decimalPart,
+            decimalScale,
+            thisDecimalScale,
+        )
+        val otherMagnitude = magnitude(
+            other.integerPart,
+            other.decimalPart,
+            decimalScale,
+            otherDecimalScale,
+        )
 
         val (resultMagnitude, resultNegative) = when {
             negative == other.negative -> thisMagnitude + otherMagnitude to negative
@@ -135,7 +152,12 @@ data class Amount(
     /** Returns difference of this amount and a [Double]. */
     operator fun minus(other: Number): Amount = plus(-Amount(other.toDouble()))
 
-    /** Returns this amount multiplied by [other]. */
+    /**
+     * Returns this amount multiplied by [other].
+     *
+     * The numeric input is formatted and parsed, which can fail for extreme values. Reconstruction
+     * fails if the fixed-width power-of-ten divisor for the sum of operand scales wraps to zero.
+     */
     operator fun times(other: Number): Amount {
         val otherAsString = when (other) {
             is Byte, is Short, is Int, is Long -> other.toString()
@@ -151,8 +173,18 @@ data class Amount(
         val thisDecimalScale = powerOfTen(decimalPlaces)
         val otherDecimalScale = powerOfTen(otherDecimalPlaces)
         val resultDecimalPlaces = decimalPlaces + otherDecimalPlaces
-        val thisMagnitude = integerPart.toULong() * thisDecimalScale + decimalPart
-        val otherMagnitude = otherIntegerPart * otherDecimalScale + otherDecimalPart
+        val thisMagnitude = magnitude(
+            integerPart,
+            decimalPart,
+            thisDecimalScale,
+            1uL,
+        )
+        val otherMagnitude = magnitude(
+            otherIntegerPart,
+            otherDecimalPart,
+            otherDecimalScale,
+            1uL,
+        )
         val resultMagnitude = thisMagnitude * otherMagnitude
 
         return amountFromMagnitude(resultMagnitude, resultDecimalPlaces, resultNegative)
@@ -308,6 +340,14 @@ private fun ULong.highestDecimalPlace(): ULong {
     }
     return place
 }
+
+/** Combines unsigned parts with caller-supplied scale multipliers using wrapping arithmetic. */
+private fun magnitude(
+    integerPart: ULong,
+    decimalPart: ULong,
+    integerMultiplier: ULong,
+    decimalMultiplier: ULong
+): ULong = integerPart * integerMultiplier + decimalPart * decimalMultiplier
 
 private fun powerOfTen(power: Int): ULong {
     var result = 1uL

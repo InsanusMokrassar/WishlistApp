@@ -10,7 +10,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.auth.common.models.LoginRequest
 import dev.inmo.wishlist.features.auth.common.models.RefreshRequest
 import dev.inmo.wishlist.features.auth.common.models.RegisterRequest
@@ -21,14 +21,14 @@ class AuthRoutingsConfigurator(
     private val authFeature: ServerAuthFeature
 ) : ApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
-        route(Constants.prefixPathPart) {
-            get(Constants.configPathPart) {
+        route(AuthConstants.prefixPathPart) {
+            get(AuthConstants.configPathPart) {
                 call.respond(authFeature.getConfig())
             }
-            get(Constants.isRegistrationAvailablePathPart) {
+            get(AuthConstants.isRegistrationAvailablePathPart) {
                 call.respond(authFeature.isRegistrationAvailable())
             }
-            post(Constants.registerPathPart) {
+            post(AuthConstants.registerPathPart) {
                 val request = call.receive<RegisterRequest>()
                 val credentials = authFeature.register(request.username, request.password, request.email)
                 if (credentials == null) {
@@ -37,7 +37,7 @@ class AuthRoutingsConfigurator(
                     call.respond(credentials)
                 }
             }
-            post(Constants.loginPathPart) {
+            post(AuthConstants.loginPathPart) {
                 val request = call.receive<LoginRequest>()
                 val credentials = authFeature.login(request.username, request.password)
                 if (credentials == null) {
@@ -46,7 +46,7 @@ class AuthRoutingsConfigurator(
                     call.respond(credentials)
                 }
             }
-            post(Constants.refreshPathPart) {
+            post(AuthConstants.refreshPathPart) {
                 val request = call.receive<RefreshRequest>()
                 val credentials = authFeature.refresh(request.refreshToken)
                 if (credentials == null) {
@@ -56,7 +56,7 @@ class AuthRoutingsConfigurator(
                 }
             }
             authenticate {
-                post(Constants.logoutPathPart) {
+                post(AuthConstants.logoutPathPart) {
                     val header = call.request.parseAuthorizationHeader() ?: run {
                         call.respond(HttpStatusCode.Unauthorized)
                         return@post
@@ -69,7 +69,7 @@ class AuthRoutingsConfigurator(
                     authFeature.logout(Token(header.render().removePrefix(header.authScheme).trim()))
                     call.respond(HttpStatusCode.OK)
                 }
-                get(Constants.getMePathPart) {
+                get(AuthConstants.getMePathPart) {
                     val header = call.request.parseAuthorizationHeader() ?: run {
                         call.respond(HttpStatusCode.Unauthorized)
                         return@get
