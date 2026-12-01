@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
@@ -163,6 +164,32 @@ class ExposedUsersRepoSqliteTest {
 
             assertSqliteUniqueCause(failure)
             assertEquals(before, repo.getAll())
+        }
+    }
+
+    /** A duplicate dedicated rename preserves both rows and emits no update. */
+    @Test
+    fun updateUsernameDuplicatePreservesRowsAndEmitsNothing() = runTest {
+        withInMemorySqliteUsersRepo { repo ->
+            val first = repo.create(NewUser(Username("rename-occupied"))).single()
+            val second = repo.create(NewUser(Username("rename-original"))).single()
+            val before = repo.getAll()
+            val events = mutableListOf<RegisteredUser>()
+            val collector = backgroundScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                repo.updatedObjectsFlow.collect(events::add)
+            }
+            try {
+                val failure = assertFailsWith<DuplicateUserFieldException> {
+                    repo.updateUsername(second.id, first.username)
+                }
+                runCurrent()
+                assertSqliteUniqueCause(failure)
+                assertEquals(before, repo.getAll())
+                assertEquals(second, repo.getById(second.id))
+                assertTrue(events.isEmpty())
+            } finally {
+                collector.cancel()
+            }
         }
     }
 
