@@ -6,7 +6,6 @@ import dev.inmo.wishlist.features.files.client.FilesClientService
 import dev.inmo.wishlist.features.files.client.FilesFeature
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
 import dev.inmo.wishlist.features.users.common.models.UserId
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -44,10 +43,10 @@ class UsersModelFileTest {
             assertEquals(feature.fileId, model.uploadAvatar(userId, file))
             assertEquals(
                 listOf(
-                    FinalizeFileRequest(
-                        temporalFileId = TemporalFileId("temporal-id"),
-                        fileName = FileName(file.name),
-                        mimeType = "image/png",
+                    Triple(
+                        TemporalFileId("temporal-id"),
+                        FileName(file.name),
+                        "image/png",
                     )
                 ),
                 feature.finalizeCalls,
@@ -64,15 +63,24 @@ class UsersModelFileTest {
 
     private class RecordingFilesFeature : FilesFeature {
         val fileId = FileId("stored-avatar")
-        val finalizeCalls = mutableListOf<FinalizeFileRequest>()
+        val finalizeCalls = mutableListOf<Triple<TemporalFileId, FileName, String>>()
         val setAvatarCalls = mutableListOf<Pair<UserId, FileId>>()
 
-        override suspend fun finalize(request: FinalizeFileRequest): FilesFeatureMetaInfo {
-            finalizeCalls += request
+        /** Records the upload arguments and returns fixture metadata for the stored file. */
+        override suspend fun finalize(
+            temporalFileId: TemporalFileId,
+            fileName: FileName,
+            mimeType: String
+        ): FilesFeatureMetaInfo {
+            finalizeCalls += Triple(
+                temporalFileId,
+                fileName,
+                mimeType
+            )
             return FilesFeatureMetaInfo(
                 id = fileId,
-                fileName = request.fileName,
-                mimeType = request.mimeType,
+                fileName = fileName,
+                mimeType = mimeType,
                 size = 3L,
                 uploaderId = UserId(44L),
             )

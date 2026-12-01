@@ -6,10 +6,9 @@ import dev.inmo.micro_utils.ktor.client.tempUpload
 import dev.inmo.wishlist.features.common.common.apiPathPart
 import dev.inmo.wishlist.features.files.client.utils.imageMimeType
 import dev.inmo.wishlist.features.files.client.utils.temporalUploadFullPath
-import dev.inmo.wishlist.features.files.common.Constants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
 import dev.inmo.wishlist.features.users.common.models.UserId
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -39,11 +38,9 @@ class FilesClientService(
     suspend fun uploadFile(file: MPPFile): FilesFeatureMetaInfo? {
         val temporalFileId = client.tempUpload(temporalUploadFullPath(), file)
         return feature.finalize(
-            FinalizeFileRequest(
-                temporalFileId = temporalFileId,
-                fileName = file.filename,
-                mimeType = file.filename.imageMimeType()
-            )
+            temporalFileId = temporalFileId,
+            fileName = file.filename,
+            mimeType = file.filename.imageMimeType()
         )
     }
 
@@ -58,7 +55,7 @@ class FilesClientService(
      * @param id File identifier.
      * @return Path such as `/api/files/<id>` usable directly as an image `src`.
      */
-    fun apiFileUrl(id: FileId): String = "/$apiPathPart/${Constants.filesPrefixPathPart}/${id.string}"
+    fun apiFileUrl(id: FileId): String = "/$apiPathPart/${FilesConstants.filePath(id.string)}"
 
     /**
      * Bare, relative download path for [id] (e.g. `files/<id>`), for use through the shared [HttpClient].
@@ -70,7 +67,7 @@ class FilesClientService(
      * @param id File identifier.
      * @return Relative path such as `files/<id>`.
      */
-    fun fileUrl(id: FileId): String = "${Constants.filesPrefixPathPart}/${id.string}"
+    fun fileUrl(id: FileId): String = FilesConstants.filePath(id.string)
 
     /**
      * Downloads the raw bytes of the file [id] through the shared client. Used by platforms that
@@ -96,7 +93,7 @@ class FilesClientService(
 
     /**
      * Uploads [file] and sets it as the avatar of [userId] in a single step (temporal upload →
-     * finalize → associate). Authorized server-side for the user themselves or `root`.
+     * finalize → associate). Authorized server-side for the user themselves or a caller with the avatar-change capability.
      *
      * @param userId Identity whose avatar to set.
      * @param file Image chosen by the user on the current platform.

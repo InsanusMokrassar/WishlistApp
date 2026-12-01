@@ -2,10 +2,10 @@ package dev.inmo.wishlist.features.files.server.configurators
 
 import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
-import dev.inmo.wishlist.features.files.common.Constants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
-import dev.inmo.wishlist.features.files.server.services.FilesService
+import dev.inmo.wishlist.features.files.common.models.requests.FinalizeFileRequest
+import dev.inmo.wishlist.features.files.server.FilesFeature
 import dev.inmo.wishlist.features.roles.server.RolesFeature
 import dev.inmo.wishlist.features.users.common.models.UserId
 import io.ktor.http.ContentDisposition
@@ -20,7 +20,6 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
-import io.ktor.server.routing.route
 
 /**
  * Ktor routing configurator registering the files endpoints under `/files`.
@@ -28,13 +27,18 @@ import io.ktor.server.routing.route
  * **Public routes** (no auth):
  * - `GET /files/{id}` — streams the raw payload with its stored `Content-Type`
  * - `GET /files/meta/{id}` — returns the [dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo] as JSON
+ * - `GET /files/avatar/{userId}` — returns the user's avatar file identifier
  *
- * **Auth-required route** (valid bearer token):
+ * **Auth-required routes** (valid bearer token):
  * - `POST /files/finalize` — promotes a temporal upload into permanent storage; body: [FinalizeFileRequest]
+ * - `PUT /files/avatar/{userId}` — sets the avatar for the caller or, with the
+ *   `files.avatarChangeForOthers` capability, another user; body: a file identifier
  *
  * Status codes: `200 OK` on success, `400 Bad Request` on malformed id / rejected finalize
  * (missing temp file or non-image MIME), `404 Not Found` when a file id is unknown,
- * `401 Unauthorized` when the bearer token is absent on finalize.
+ * `401 Unauthorized` when authentication is absent, and `403 Forbidden` when the caller cannot
+ * update another user's avatar. Avatar updates return `400 Bad Request` for an invalid user ID or
+ * unknown file; avatar lookup returns `404 Not Found` when no association exists.
  *
  * The shared temporal upload endpoint (`POST /temp_upload`) is registered separately via the
  * MicroUtils `TemporalFilesRoutingConfigurator` in the feature [dev.inmo.wishlist.features.files.server.Plugin].
@@ -44,82 +48,100 @@ import io.ktor.server.routing.route
  * avatar (the `files.avatarChangeForOthers` functionality).
  */
 class FilesRoutingsConfigurator(
-    private val filesService: FilesService,
+    private val filesService: FilesFeature,
     private val rolesFeature: RolesFeature
 ) : ApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
-        route(Constants.filesPrefixPathPart) {
-            get("${Constants.metaPathPart}/{id}") {
-                val id = call.parameters["id"]?.let(::FileId) ?: run {
-                    call.respond(HttpStatusCode.BadRequest)
-                    return@get
-                }
-                val meta = filesService.getMeta(id) ?: run {
-                    call.respond(HttpStatusCode.NotFound)
-                    return@get
-                }
-                call.respond(meta)
+        get(FilesConstants.metaPathTemplate) {
+            val id = call.parameters[FilesConstants.fileIdParameter]?.let(::FileId) ?: run {
+                call.respond(HttpStatusCode.BadRequest)
+                return@get
             }
-            get("{id}") {
-                val id = call.parameters["id"]?.let(::FileId) ?: run {
-                    call.respond(HttpStatusCode.BadRequest)
-                    return@get
-                }
-                val meta = filesService.getMeta(id) ?: run {
-                    call.respond(HttpStatusCode.NotFound)
-                    return@get
-                }
-                val bytes = filesService.getBytes(id) ?: run {
-                    call.respond(HttpStatusCode.NotFound)
-                    return@get
-                }
-                call.response.headers.append("X-Content-Type-Options", "nosniff")
-                call.response.headers.append(
-                    HttpHeaders.ContentDisposition,
-                    ContentDisposition.Attachment
-                        .withParameter(ContentDisposition.Parameters.FileName, meta.fileName.string)
-                        .toString()
+            val meta = filesService.getMeta(id) ?: run {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            call.respond(meta)
+        }
+        get(FilesConstants.filePathTemplate) {
+            val id = call.parameters[FilesConstants.fileIdParameter]?.let(::FileId) ?: run {
+                call.respond(HttpStatusCode.BadRequest)
+                return@get
+            }
+            val meta = filesService.getMeta(id) ?: run {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            val bytes = filesService.getBytes(id) ?: run {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            call.response.headers.append(
+                "X-Content-Type-Options",
+                "nosniff"
+            )
+            call.response.headers.append(
+                HttpHeaders.ContentDisposition,
+                ContentDisposition.Attachment
+                    .withParameter(
+                        ContentDisposition.Parameters.FileName,
+                        meta.fileName.string
+                    )
+                    .toString()
+            )
+            call.respondBytes(
+                bytes,
+                ContentType.parse(meta.mimeType)
+            )
+        }
+        get(FilesConstants.avatarPathTemplate) {
+            val userId = call.parameters[FilesConstants.userIdParameter]?.toLongOrNull()?.let(::UserId) ?: run {
+                call.respond(HttpStatusCode.BadRequest)
+                return@get
+            }
+            val fileId = filesService.getAvatar(userId) ?: run {
+                call.respond(HttpStatusCode.NotFound)
+                return@get
+            }
+            call.respond(fileId)
+        }
+        authenticate {
+            post(FilesConstants.finalizePath) {
+                val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@post
+                val request = call.receive<FinalizeFileRequest>()
+                val result = filesService.finalize(
+                    request.temporalFileId,
+                    request.fileName,
+                    request.mimeType,
+                    callerId
                 )
-                call.respondBytes(bytes, ContentType.parse(meta.mimeType))
-            }
-            get("${Constants.avatarPathPart}/{userId}") {
-                val userId = call.parameters["userId"]?.toLongOrNull()?.let(::UserId) ?: run {
+                if (result == null) {
                     call.respond(HttpStatusCode.BadRequest)
-                    return@get
+                } else {
+                    call.respond(result)
                 }
-                val fileId = filesService.getAvatar(userId) ?: run {
-                    call.respond(HttpStatusCode.NotFound)
-                    return@get
-                }
-                call.respond(fileId)
             }
-            authenticate {
-                post(Constants.finalizePathPart) {
-                    val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@post
-                    val request = call.receive<FinalizeFileRequest>()
-                    val result = filesService.finalize(request, callerId)
-                    if (result == null) {
-                        call.respond(HttpStatusCode.BadRequest)
-                    } else {
-                        call.respond(result)
-                    }
+            put(FilesConstants.avatarPathTemplate) {
+                val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@put
+                val userId = call.parameters[FilesConstants.userIdParameter]?.toLongOrNull()?.let(::UserId) ?: run {
+                    call.respond(HttpStatusCode.BadRequest)
+                    return@put
                 }
-                put("${Constants.avatarPathPart}/{userId}") {
-                    val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@put
-                    val userId = call.parameters["userId"]?.toLongOrNull()?.let(::UserId) ?: run {
-                        call.respond(HttpStatusCode.BadRequest)
-                        return@put
-                    }
-                    if (callerId != userId && !rolesFeature.isFunctionalityAvailable(callerId, Constants.avatarChangeForOthersFunctionalityId)) {
-                        call.respond(HttpStatusCode.Forbidden)
-                        return@put
-                    }
-                    val fileId = call.receive<FileId>()
-                    if (filesService.setAvatar(userId, fileId)) {
-                        call.respond(HttpStatusCode.OK)
-                    } else {
-                        call.respond(HttpStatusCode.BadRequest)
-                    }
+                if (callerId != userId && !rolesFeature.isFunctionalityAvailable(
+                        callerId,
+                        FilesConstants.avatarChangeForOthersFunctionalityId
+                    )) {
+                    call.respond(HttpStatusCode.Forbidden)
+                    return@put
+                }
+                val fileId = call.receive<FileId>()
+                if (filesService.setAvatar(
+                        userId,
+                        fileId
+                    )) {
+                    call.respond(HttpStatusCode.OK)
+                } else {
+                    call.respond(HttpStatusCode.BadRequest)
                 }
             }
         }

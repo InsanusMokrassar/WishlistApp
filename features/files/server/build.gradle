@@ -19,6 +19,7 @@ kotlin {
         commonTest {
             dependencies {
                 implementation libs.kotlin.coroutines.test
+                implementation libs.ktor.server.test.host
             }
         }
     }

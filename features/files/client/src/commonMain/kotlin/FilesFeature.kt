@@ -2,7 +2,8 @@ package dev.inmo.wishlist.features.files.client
 
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
+import dev.inmo.micro_utils.common.FileName
+import dev.inmo.micro_utils.ktor.common.TemporalFileId
 import dev.inmo.wishlist.features.users.common.models.UserId
 
 /**
@@ -16,10 +17,16 @@ interface FilesFeature {
     /**
      * Finalizes a previously uploaded temporal file into permanent storage.
      *
-     * @param request Reference to the temporal upload plus metadata to persist.
+     * @param temporalFileId Previously uploaded temporal file.
+     * @param fileName Original file name.
+     * @param mimeType Declared image MIME type.
      * @return Persisted [FilesFeatureMetaInfo], or `null` on a non-2xx response.
      */
-    suspend fun finalize(request: FinalizeFileRequest): FilesFeatureMetaInfo?
+    suspend fun finalize(
+        temporalFileId: TemporalFileId,
+        fileName: FileName,
+        mimeType: String
+    ): FilesFeatureMetaInfo?
 
     /**
      * Fetches metadata for a stored file.
@@ -39,11 +46,14 @@ interface FilesFeature {
 
     /**
      * Associates the already-finalized file [fileId] as the avatar of [userId]. The server allows
-     * this only for the user themselves or the `root` user.
+     * this only for the user themselves or a caller with the avatar-change capability.
      *
      * @param userId Identity whose avatar to set.
      * @param fileId Finalized file to use as the avatar.
-     * @return `true` on a 2xx response; `false` otherwise (forbidden, unknown file, network error).
+     * @return `true` on a 2xx response; `false` otherwise (forbidden or unknown file).
      */
-    suspend fun setAvatar(userId: UserId, fileId: FileId): Boolean
+    suspend fun setAvatar(
+        userId: UserId,
+        fileId: FileId
+    ): Boolean
 }

@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.files.client.utils
 
-import dev.inmo.wishlist.features.files.common.Constants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 
 /**
  * JVM path stays bare: `tempUpload` sends through the shared Ktor client, where
@@ -8,4 +8,4 @@ import dev.inmo.wishlist.features.files.common.Constants
  *
  * @return `/temp_upload` (the client adds the `/api` prefix).
  */
-actual fun temporalUploadFullPath(): String = "/${Constants.temporalUploadPathPart}"
+actual fun temporalUploadFullPath(): String = "/${FilesConstants.temporalUploadPathPart}"

@@ -24,11 +24,12 @@ import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.users.common.models.EmailProfile
 import dev.inmo.wishlist.features.email.common.models.EmailVerificationRequestResult
 import dev.inmo.wishlist.features.files.client.FilesClientService
+import dev.inmo.micro_utils.common.FileName
+import dev.inmo.micro_utils.ktor.common.TemporalFileId
 import dev.inmo.wishlist.features.files.client.FilesFeature
-import dev.inmo.wishlist.features.files.common.Constants as FilesConstants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
 import dev.inmo.wishlist.features.roles.client.RolesFeature
 import dev.inmo.wishlist.features.roles.common.models.FunctionalityId
 import dev.inmo.wishlist.features.ui.users.ui.DefaultUsersModel
@@ -298,7 +299,12 @@ class UsersModelTest {
             avatarCalls += userId
             return avatarId
         }
-        override suspend fun finalize(request: FinalizeFileRequest): FilesFeatureMetaInfo? = error("unused")
+        /** Fails if the model unexpectedly finalizes a file in this test fixture. */
+        override suspend fun finalize(
+            temporalFileId: TemporalFileId,
+            fileName: FileName,
+            mimeType: String
+        ): FilesFeatureMetaInfo? = error("unused")
         override suspend fun getMeta(id: FileId): FilesFeatureMetaInfo? = error("unused")
         override suspend fun setAvatar(userId: UserId, fileId: FileId): Boolean = error("unused")
     }

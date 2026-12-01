@@ -10,6 +10,12 @@ apply from: "$mppJvmJsAndroidWithCompose"
 
 kotlin {
     sourceSets {
+        jvmTest {
+            dependencies {
+                implementation libs.ktor.client.mock
+                implementation project(":wishlist.features.auth.client")
+            }
+        }
         commonMain {
             dependencies {
                 api project(":wishlist.features.files.common")

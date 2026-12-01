@@ -4,7 +4,7 @@ import dev.inmo.micro_utils.koin.singleWithRandomQualifier
 import dev.inmo.micro_utils.ktor.server.TemporalFilesRoutingConfigurator
 import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
-import dev.inmo.wishlist.features.files.common.Constants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.server.configurators.FilesRoutingsConfigurator
 import dev.inmo.wishlist.features.files.server.services.FilesService
 import dev.inmo.wishlist.features.files.server.services.TimedTemporalFilesUtilizer
@@ -46,9 +46,19 @@ object Plugin : StartPlugin {
             get<TemporalFilesRoutingConfigurator>()
         }
 
-        single { FilesService(get(), get(), get(), get()) }
+        single<FilesFeature> {
+            FilesService(
+                get(),
+                get(),
+                get(),
+                get()
+            )
+        }
         singleRequirement {
-            FeatureRolesRegistry.Requirement(Constants.avatarChangeForOthersFunctionalityId, SuperAdminRole)
+            FeatureRolesRegistry.Requirement(
+                FilesConstants.avatarChangeForOthersFunctionalityId,
+                SuperAdminRole
+            )
         }
         singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
             FilesRoutingsConfigurator(get(), get<RolesFeature>())
