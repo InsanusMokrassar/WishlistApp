@@ -53,6 +53,8 @@ Utilities (`features/currency/common/utils`):
 
 ## Architecture Notes
 
+The [server module guide](server/README.md) describes server ownership and cache refresh behavior.
+
 - **Config:** `CurrencyConfig(openExchangeRatesAppId: String? = null, openExchangeRatesRefreshTTLMillis: Long = 1.hours)` is decoded from the same root
   server config JSON used by the rest of the server (same approach as `features/files` `FilesConfig`).
   The App ID is shown in `server/sample.config.json` as `"openExchangeRatesAppId": null`; a `null`

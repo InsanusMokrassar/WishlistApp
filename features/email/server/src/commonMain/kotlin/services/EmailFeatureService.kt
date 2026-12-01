@@ -99,9 +99,14 @@ class EmailFeatureService(
      * reported as [EmailVerificationRequestResult.AlreadyApproved] only when it equals the expected
      * address.
      *
-     * SMTP and deeplink work intentionally occur outside the coordinator mutex. The record is checked
-     * again afterward; if a concurrent write made the delivered link stale, only the request-local
-     * link is removed and the newer address is left intact.
+     * Fresh profile reads precede delivery and follow accepted delivery. A failed read propagates
+     * at either observation. After accepted delivery, a failed second read propagates before any
+     * service cleanup of the delivered link. SMTP and deeplink work occur outside the coordinator
+     * mutex.
+     *
+     * If the completed second observation rejects the address, non-cancellable compensation removes
+     * only the link owned by this request before the classified result is returned. A compensation
+     * failure propagates before that result. The newer address is left intact.
      *
      * @param callerId Authenticated owner whose address is considered.
      * @param expectedEmail Address the owner saw before submitting.
@@ -112,47 +117,47 @@ class EmailFeatureService(
         expectedEmail: Email,
     ): EmailVerificationRequestResult {
         val initial = accountCoordinator.getCurrentEmailProfile(callerId)
-            ?: return EmailVerificationRequestResult.NoEmail
-        val currentEmail = initial.verificationCandidate()
-        if (currentEmail == null) {
-            return when {
-                initial.emailApproved && initial.pendingEmail == null && initial.email == expectedEmail -> {
-                    EmailVerificationRequestResult.AlreadyApproved
-                }
-                initial.emailApproved && initial.pendingEmail == null && initial.email != null -> {
-                    EmailVerificationRequestResult.EmailChanged
-                }
-                else -> EmailVerificationRequestResult.NoEmail
-            }
+        verificationRejection(
+            initial,
+            expectedEmail,
+        )?.let {
+            return it
         }
-        if (currentEmail != expectedEmail) return EmailVerificationRequestResult.EmailChanged
 
         val sender = inviteSender ?: return EmailVerificationRequestResult.Unavailable
-        val delivery = sender.sendVerificationEmailWithCompensation(callerId, currentEmail)
+        val delivery = sender.sendVerificationEmailWithCompensation(
+            callerId,
+            expectedEmail,
+        )
             ?: return EmailVerificationRequestResult.DeliveryFailed
         val current = accountCoordinator.getCurrentEmailProfile(callerId)
+        val rejection = verificationRejection(
+            current,
+            expectedEmail,
+        )
+        if (rejection != null) {
+            rollbackDelivery(delivery)
+            return rejection
+        }
+        return EmailVerificationRequestResult.Sent
+    }
+
+    /** Returns an account-state rejection, or null when the exact candidate needs verification. */
+    private fun verificationRejection(
+        profile: EmailProfile?,
+        expectedEmail: Email,
+    ): EmailVerificationRequestResult? {
+        profile ?: return EmailVerificationRequestResult.NoEmail
+        val candidate = profile.verificationCandidate()
+        if (candidate != null) {
+            return if (candidate == expectedEmail) null else EmailVerificationRequestResult.EmailChanged
+        }
         return when {
-            current == null -> {
-                rollbackDelivery(delivery)
-                EmailVerificationRequestResult.NoEmail
-            }
-            current.verificationCandidate() == null -> {
-                rollbackDelivery(delivery)
-                when {
-                    current.emailApproved && current.pendingEmail == null && current.email == expectedEmail -> {
-                        EmailVerificationRequestResult.AlreadyApproved
-                    }
-                    current.emailApproved && current.pendingEmail == null && current.email != null -> {
-                        EmailVerificationRequestResult.EmailChanged
-                    }
-                    else -> EmailVerificationRequestResult.NoEmail
-                }
-            }
-            current.verificationCandidate() != expectedEmail -> {
-                rollbackDelivery(delivery)
+            profile.emailApproved && profile.pendingEmail == null && profile.email == expectedEmail ->
+                EmailVerificationRequestResult.AlreadyApproved
+            profile.emailApproved && profile.pendingEmail == null && profile.email != null ->
                 EmailVerificationRequestResult.EmailChanged
-            }
-            else -> EmailVerificationRequestResult.Sent
+            else -> EmailVerificationRequestResult.NoEmail
         }
     }
 

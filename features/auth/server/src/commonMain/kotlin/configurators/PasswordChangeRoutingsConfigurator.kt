@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.auth.server.configurators
 
 import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.auth.common.models.CompletePasswordChangeRequest
 import dev.inmo.wishlist.features.auth.common.models.PasswordChangeEmailRequest
 import dev.inmo.wishlist.features.auth.common.models.PasswordChangeEmailRequestResult
@@ -32,9 +32,9 @@ class PasswordChangeRoutingsConfigurator(
 ) : ApplicationRoutingConfigurator.Element {
     /** Installs authenticated issuance and anonymous approval-completion routes. */
     override fun Route.invoke() {
-        route(Constants.prefixPathPart) {
+        route(AuthConstants.prefixPathPart) {
             authenticate {
-                post(Constants.requestPasswordChangeEmailPathPart) {
+                post(AuthConstants.requestPasswordChangeEmailPathPart) {
                     call.response.headers.append(HttpHeaders.CacheControl, "no-store")
                     call.response.headers.append("Referrer-Policy", "no-referrer")
                     val callerId = getCallerUserIdOrAnswerUnauthorized() ?: return@post
@@ -59,7 +59,7 @@ class PasswordChangeRoutingsConfigurator(
                 }
             }
 
-            post(Constants.completePasswordChangePathPart) {
+            post(AuthConstants.completePasswordChangePathPart) {
                 call.response.headers.append(HttpHeaders.CacheControl, "no-store")
                 call.response.headers.append("Referrer-Policy", "no-referrer")
                 val request = try {

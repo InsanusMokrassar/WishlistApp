@@ -2,7 +2,7 @@ package dev.inmo.wishlist.features.auth.client
 
 import dev.inmo.wishlist.features.auth.client.utils.PasswordChangeCompletionUrl
 import dev.inmo.wishlist.features.auth.client.utils.skipDefaultServerUrl
-import dev.inmo.wishlist.features.auth.common.Constants
+import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.auth.common.models.CompletePasswordChangeRequest
 import dev.inmo.wishlist.features.auth.common.models.PasswordChangeEmailRequest
 import dev.inmo.wishlist.features.auth.common.models.PasswordChangeEmailRequestResult
@@ -31,20 +31,16 @@ class KtorPasswordChangeFeature(
     private val client: HttpClient,
     private val completionUrl: PasswordChangeCompletionUrl? = null,
 ) : PasswordChangeFeature {
-    /** Relative route used by ordinary configured-server requests. */
-    private val requestPath = "${Constants.prefixPathPart}/${Constants.requestPasswordChangeEmailPathPart}"
-
-    /** Relative route used by native completion when no browser origin binding exists. */
-    private val completionPath = "${Constants.prefixPathPart}/${Constants.completePasswordChangePathPart}"
-
     /**
      * Posts the owner's exact approved address and decodes a typed issuance outcome.
      *
      * @param expectedEmail Approved owner email submitted for issuance.
+     * @return The typed issuance outcome, or `null` when the request or decoding fails.
+     * @throws CancellationException if the request coroutine was cancelled.
      */
     override suspend fun requestPasswordChangeEmail(expectedEmail: Email): PasswordChangeEmailRequestResult? =
         decodeSuccessful<PasswordChangeEmailRequestResult> {
-            client.post(requestPath) {
+            client.post(AuthConstants.requestPasswordChangeEmailPath) {
                 contentType(ContentType.Application.Json)
                 setBody(PasswordChangeEmailRequest(expectedEmail))
             }
@@ -53,11 +49,15 @@ class KtorPasswordChangeFeature(
     /**
      * Posts the exact approval-bound request without bearer refresh or automatic retry.
      *
+     * Uses the trusted browser destination when supplied and the configured server otherwise.
+     *
      * @param request Approval-bound user and password payload.
+     * @return The typed completion outcome, or `null` when the request or decoding fails.
+     * @throws CancellationException if the request coroutine was cancelled.
      */
     override suspend fun completePasswordChange(request: CompletePasswordChangeRequest): PasswordChangeResult? =
         decodeSuccessful<PasswordChangeResult> {
-            client.post(completionUrl?.string ?: completionPath) {
+            client.post(completionUrl?.string ?: AuthConstants.completePasswordChangePath) {
                 attributes.put(AuthCircuitBreaker, Unit)
                 contentType(ContentType.Application.Json)
                 if (completionUrl != null) {
