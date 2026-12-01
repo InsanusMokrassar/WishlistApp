@@ -66,69 +66,102 @@ class OpenExchangeRatesService(
     override suspend fun isFeatureEnabled(): Boolean = !appId.isNullOrBlank()
 
     /**
-     * Returns the cached currency dictionary, refreshing it from OXR when missing or stale.
-     *
-     * @return Available currencies sorted by code, or an empty list when disabled.
+     * Holds the cache lock across the freshness check, fetch and publication.
+     * Fetch failures are logged and return the stale value or null when absent.
+     * Freshness checks and publication run outside the caught fetch boundary.
      */
-    override suspend fun getCurrencies(): List<CurrencyInfo> {
-        if (!isFeatureEnabled()) return emptyList()
-        return currenciesMutex.withLock {
-            val cached = cachedCurrencies
-            if (cached != null && (now() - currenciesFetchedAtMillis).inWholeMilliseconds < ttlMillis) {
-                cached
+    private suspend fun <T : Any> refresh(
+        mutex: Mutex,
+        cachedValue: () -> T?,
+        fetchedAt: (T) -> DateTime,
+        fetch: suspend () -> T?,
+        publish: (T) -> Unit,
+    ): T? = mutex.withLock {
+        val cached = cachedValue()
+        if (cached != null && (now() - fetchedAt(cached)).inWholeMilliseconds < ttlMillis) {
+            cached
+        } else {
+            val fetched = runCatchingLogging {
+                fetch()
+            }.getOrNull()
+            if (fetched != null) {
+                publish(fetched)
+                fetched
             } else {
-                val fetched = runCatchingLogging {
-                    val map: Map<String, String> = httpClient.get(
-                        buildUrl {
-                            pathSegments += "currencies.json"
-                        } ?: return emptyList()
-                    ).body()
-                    map.entries
-                        .map { CurrencyInfo(CurrencyCode.of(it.key), it.value) }
-                        .sortedBy { it.code.code }
-                }.getOrNull()
-                if (fetched != null) {
-                    cachedCurrencies = fetched
-                    currenciesFetchedAtMillis = now()
-                    fetched
-                } else {
-                    cached ?: emptyList()
-                }
+                cached
             }
         }
     }
 
     /**
+     * Returns the cached currency dictionary, refreshing it from OXR when missing or stale.
+     *
+     * @return Available currencies sorted by code, or an empty list when disabled or unavailable.
+     */
+    override suspend fun getCurrencies(): List<CurrencyInfo> {
+        if (!isFeatureEnabled()) return emptyList()
+        return refresh(
+            mutex = currenciesMutex,
+            cachedValue = {
+                cachedCurrencies
+            },
+            fetchedAt = {
+                currenciesFetchedAtMillis
+            },
+            fetch = {
+                val map: Map<String, String> = httpClient.get(
+                    buildUrl {
+                        pathSegments += "currencies.json"
+                    } ?: return@refresh null
+                ).body()
+                map.entries
+                    .map {
+                        CurrencyInfo(
+                            CurrencyCode.of(it.key),
+                            it.value,
+                        )
+                    }
+                    .sortedBy {
+                        it.code.code
+                    }
+            },
+            publish = {
+                cachedCurrencies = it
+                currenciesFetchedAtMillis = now()
+            },
+        ) ?: emptyList()
+    }
+
+    /**
      * Returns the cached rates snapshot, refreshing it from OXR when missing or stale.
      *
-     * @return Latest [CurrencyRates], or `null` when disabled and no cache exists.
+     * @return Latest [CurrencyRates], or `null` when disabled or unavailable.
      */
     override suspend fun getRates(): CurrencyRates? {
         if (!isFeatureEnabled()) return null
-        return ratesMutex.withLock {
-            val cached = cachedRates
-            if (cached != null && (now() - cached.fetchedAtMillis).inWholeMilliseconds < ttlMillis) {
-                cached
-            } else {
-                val fetched = runCatchingLogging {
-                    val latest: OxrLatest = httpClient.get(
-                        buildUrl {
-                            pathSegments += "latest.json"
-                        } ?: return null
-                    ).body()
-                    CurrencyRates(
-                        base = CurrencyCode.of(latest.base),
-                        rates = latest.rates,
-                        fetchedAtMillis = now(),
-                    )
-                }.getOrNull()
-                if (fetched != null) {
-                    cachedRates = fetched
-                    fetched
-                } else {
-                    cached
-                }
-            }
-        }
+        return refresh(
+            mutex = ratesMutex,
+            cachedValue = {
+                cachedRates
+            },
+            fetchedAt = {
+                it.fetchedAtMillis
+            },
+            fetch = {
+                val latest: OxrLatest = httpClient.get(
+                    buildUrl {
+                        pathSegments += "latest.json"
+                    } ?: return@refresh null
+                ).body()
+                CurrencyRates(
+                    base = CurrencyCode.of(latest.base),
+                    rates = latest.rates,
+                    fetchedAtMillis = now(),
+                )
+            },
+            publish = {
+                cachedRates = it
+            },
+        )
     }
 }
