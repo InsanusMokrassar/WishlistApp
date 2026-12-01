@@ -218,19 +218,14 @@ class ExposedUsersRepo internal constructor(
         mutateEmail(id = id, email = email, username = null)
 
     override suspend fun updateUsername(id: UserId, username: Username): RegisteredUser? {
-        val mutation = try {
-            transaction(db = database) {
-                acquireWriteLock()
-                val current = selectUser(id) ?: return@transaction null
-                if (username == current.username) {
-                    UserMutation(user = current, changed = false)
-                } else {
-                    this@ExposedUsersRepo.exposedUpdate({ idColumn eq id.long }) { it[usernameColumn] = username.string }
-                    UserMutation(user = selectUser(id) ?: current, changed = true)
-                }
+        val mutation = lockedUserMutation {
+            val current = selectUser(id) ?: return@lockedUserMutation null
+            if (username == current.username) {
+                UserMutation(user = current, changed = false)
+            } else {
+                this@ExposedUsersRepo.exposedUpdate({ idColumn eq id.long }) { it[usernameColumn] = username.string }
+                UserMutation(user = selectUser(id) ?: current, changed = true)
             }
-        } catch (error: ExposedSQLException) {
-            if (error.isUniqueViolation()) throw DuplicateUserFieldException(cause = error) else throw error
         }
         mutation?.takeIf { it.changed }?.user?.let { _updatedObjectsFlow.emit(it) }
         return mutation?.user
@@ -267,19 +262,14 @@ class ExposedUsersRepo internal constructor(
      */
     override suspend fun create(values: List<NewUser>): List<RegisteredUser> {
         onBeforeCreate(values)
-        val created = try {
-            transaction(db = database) {
-                acquireWriteLock()
-                values.map { value ->
-                    ensureEmailAvailable(email = value.email, excludedId = null)
-                    insert { statement ->
-                        update(id = null, value = value, it = statement)
-                        statement[emailChangeRequestedAtColumn] = value.email?.let { emailTimestampToStorage(now()) }
-                    }.asObject(value)
-                }
+        val created = lockedUserMutation {
+            values.map { value ->
+                ensureEmailAvailable(email = value.email, excludedId = null)
+                insert { statement ->
+                    update(id = null, value = value, it = statement)
+                    statement[emailChangeRequestedAtColumn] = value.email?.let { emailTimestampToStorage(now()) }
+                }.asObject(value)
             }
-        } catch (error: ExposedSQLException) {
-            if (error.isUniqueViolation()) throw DuplicateUserFieldException(cause = error) else throw error
         }
         val result = onAfterCreate(values.zip(created))
         result.forEach { _newObjectsFlow.emit(it) }
@@ -289,16 +279,11 @@ class ExposedUsersRepo internal constructor(
     /** Executes the inherited bulk-update contract in one locked transaction and publishes after commit. */
     override suspend fun update(values: List<UpdatedValuePair<UserId, NewUser>>): List<RegisteredUser> {
         onBeforeUpdate(values)
-        val updated = try {
-            transaction(db = database) {
-                acquireWriteLock()
-                values.mapNotNull { (id, value) ->
-                    mutateEmailInTransaction(id = id, email = value.email, username = value.username)
-                        ?.let { value to it }
-                }
+        val updated = lockedUserMutation {
+            values.mapNotNull { (id, value) ->
+                mutateEmailInTransaction(id = id, email = value.email, username = value.username)
+                    ?.let { value to it }
             }
-        } catch (error: ExposedSQLException) {
-            if (error.isUniqueViolation()) throw DuplicateUserFieldException(cause = error) else throw error
         }
         val result = onAfterUpdate(updated.map { (value, mutation) -> value to mutation.user })
         result.zip(updated).forEach { (user, mutation) ->
@@ -383,15 +368,20 @@ class ExposedUsersRepo internal constructor(
         }
     }
 
+    /** Runs [block] after locking the users write row, translating unique failures after rollback. */
+    private fun <T> lockedUserMutation(block: JdbcTransaction.() -> T): T = try {
+        transaction(db = database) {
+            acquireWriteLock()
+            block()
+        }
+    } catch (error: ExposedSQLException) {
+        if (error.isUniqueViolation()) throw DuplicateUserFieldException(cause = error) else throw error
+    }
+
     /** Performs a lifecycle-aware email mutation, optionally applying a username replacement. */
     private suspend fun mutateEmail(id: UserId, email: Email?, username: Username?): RegisteredUser? {
-        val updated = try {
-            transaction(db = database) {
-                acquireWriteLock()
-                mutateEmailInTransaction(id = id, email = email, username = username)
-            }
-        } catch (error: ExposedSQLException) {
-            if (error.isUniqueViolation()) throw DuplicateUserFieldException(cause = error) else throw error
+        val updated = lockedUserMutation {
+            mutateEmailInTransaction(id = id, email = email, username = username)
         }
         updated?.takeIf { it.changed }?.user?.let { _updatedObjectsFlow.emit(it) }
         return updated?.user
