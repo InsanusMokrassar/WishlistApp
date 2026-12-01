@@ -21,6 +21,18 @@ End-to-end bearer-token authentication. Handles login (BCrypt password check), o
 | POST | `/auth/refresh` | None | `RefreshRequest → AuthCredentials \| 401` | Exchanges refreshToken for new credentials |
 | POST | `/auth/logout` | Bearer | `→ 200` | Invalidates the bearer token |
 | GET | `/auth/getMe` | Bearer | `→ AuthFeatureUser \| 401` | Returns the caller's own record for the current token |
+| POST | `/auth/requestPasswordChangeEmail` | Bearer | `PasswordChangeEmailRequest → PasswordChangeEmailRequestResult` | Requests approval for the owner's approved current email |
+| POST | `/auth/completePasswordChange` | None | `CompletePasswordChangeRequest → PasswordChangeResult` | Completes the password change using the persisted approval |
+
+Both password-change handlers set `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. Malformed bodies return HTTP 400. Unexpected service failures return HTTP 500. Missing password-change infrastructure returns a typed unavailable or invalid-approval result.
+
+### Route ownership and client destinations
+
+`AuthConstants` owns the nine API-relative paths used by the client and the segments used to register server routes. The original `Constants` keeps its twelve segment fields for compatibility. The pending-link builder returns `/password-change/{userId}/{approvalId}` for a positive user ID and a lower-case canonical UUID-v4 approval ID. Invalid inputs return `null`. [Canonical paths](common/src/commonMain/kotlin/AuthConstants.kt) · [Compatibility fields](common/src/commonMain/kotlin/Constants.kt)
+
+The configured client sends ordinary Auth requests and password-change issuance to the saved server under `/api`. The JS Auth plugin binds completion to `window.location.origin` plus `/api/auth/completePasswordChange`. Completion requests with that binding bypass default server URL rewriting and bearer refresh. Native completion uses the configured server and also bypasses bearer refresh. [Client guide](client/README.md) · [Server guide](server/README.md)
+
+The focused checks cover configured senders, server routes, and the production JS binding in browser and Node. The served Chromium checks cover startup and registration. [Issue #94](https://github.com/InsanusMokrassar/WishlistApp/issues/94)
 
 ## Models
 
