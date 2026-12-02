@@ -37,7 +37,7 @@ class ServerUrlViewModel(
         _urlState,
         _loadingState
     ) { url, loading ->
-        !loading && url.isNotBlank()
+        !loading && isEligibleUrl(url)
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
@@ -51,11 +51,19 @@ class ServerUrlViewModel(
         _urlState.value = input
     }
 
-    /** Persists the current URL and triggers [ServerUrlViewInteractor.onSaved]. */
+    /** Returns whether editor input contains a non-whitespace character. */
+    private fun isEligibleUrl(input: String): Boolean = input.isNotBlank()
+
+    /**
+     * Asynchronously snapshots the input and returns without saving when it is blank.
+     * Trims an accepted snapshot, writes it before invoking [ServerUrlViewInteractor.onSaved],
+     * and clears loading after the write and callback sequence, including failures or cancellation.
+     */
     fun onSave() {
         scope.launchLoggingDropExceptions {
-            val value = _urlState.value.trim()
-            if (value.isBlank()) return@launchLoggingDropExceptions
+            val input = _urlState.value
+            if (!isEligibleUrl(input)) return@launchLoggingDropExceptions
+            val value = input.trim()
             _loadingState.value = true
             try {
                 model.saveServerUrl(value)
