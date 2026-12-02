@@ -76,20 +76,40 @@ class TopBarView(
                     InjectNavigationChain<ViewConfig> { InjectNavigationNode(AuthViewConfig()) }
                 }
             }
-            // Read all @Composable titles inside the composable context before building lambdas.
-            val crumbs = titleProviders.map { provider -> provider to provider.title }
-                .filter { (_, title) -> title.isNotBlank() }
-            if (crumbs.isNotEmpty()) {
-                Div({ classes(CalmStudioStyleSheet.crumbbar) }) {
-                    val ancestors = crumbs.dropLast(1).map { (provider, title) ->
-                        CrumbItem(
-                            label = title,
-                            onClick = { viewModel.onCrumbSelected(provider) }
-                        )
-                    }
-                    val current = crumbs.last().second
-                    Breadcrumb(items = ancestors, current = current)
+            Breadcrumbs(titleProviders)
+        }
+    }
+
+    /**
+     * Renders nonblank titles in stack order, retaining each ancestor provider for navigation.
+     * The last visible title is the current, non-clickable breadcrumb.
+     *
+     * @param providers Title providers observed from the main navigation chain.
+     */
+    @Composable
+    private fun Breadcrumbs(providers: List<TopBarTitleProvider>) {
+        val crumbs = providers.map { provider ->
+            provider to provider.title
+        }.filter { (_, title) ->
+            title.isNotBlank()
+        }
+        if (crumbs.isNotEmpty()) {
+            Div({
+                classes(CalmStudioStyleSheet.crumbbar)
+            }) {
+                val ancestors = crumbs.dropLast(1).map { (provider, title) ->
+                    CrumbItem(
+                        label = title,
+                        onClick = {
+                            viewModel.onCrumbSelected(provider)
+                        },
+                    )
                 }
+                val current = crumbs.last().second
+                Breadcrumb(
+                    items = ancestors,
+                    current = current,
+                )
             }
         }
     }
