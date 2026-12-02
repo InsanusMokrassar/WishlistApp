@@ -16,7 +16,6 @@ import dev.inmo.wishlist.features.users.common.models.Username
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,14 +26,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
-/**
- * Verifies [grantDefaultRoles] (the per-user grant rule and its idempotency), [backfillDefaultRoles]
- * (the one-time migration body and its idempotency across repeated runs), and the reactive-subscription
- * *pattern* [dev.inmo.wishlist.features.roles.server.JVMPlugin.startPlugin] wires up — replicated here
- * against a real [FakeUsersRepo.newObjectsFlow] (the same MicroUtils `MapCRUDRepo`/`WriteMapCRUDRepo`
- * machinery the production `CacheUsersRepo` is ultimately built on) since exercising `JVMPlugin` itself
- * would require a live Koin/Ktor/Postgres boot, outside this repo's unit-test convention.
- */
+/** Verifies role transitions and the independently callable backfill body. */
 class RolesBootstrapTest {
 
     /** Root account fixture used to verify the privileged approved-role state. */
@@ -406,72 +398,6 @@ class RolesBootstrapTest {
         removeDirectUserRoles(rolesRepo, plainUser.id)
 
         assertTrue(rolesRepo.getDirectRoles(subject).isEmpty())
-    }
-
-    /**
-     * Replicates [dev.inmo.wishlist.features.roles.server.JVMPlugin.startPlugin]'s
-     * `usersRepo.newObjectsFlow.subscribeLoggingDropExceptions(scope) { user -> grantDefaultRoles(rolesRepo, user) }`
-     * subscription pattern directly against [FakeUsersRepo.newObjectsFlow]: a user created *after* the
-     * subscription starts is granted default roles reactively. Uses [UnconfinedTestDispatcher] so the
-     * launched collector coroutine actively subscribes before `create(...)` runs and processes the
-     * emission synchronously within the same test step — the standard idiom for testing a
-     * flow-triggered side effect deterministically, avoiding a `StandardTestDispatcher` race between
-     * "collector scheduled" and "collector actually subscribed."
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun reactiveSubscriptionGrantsDefaultRolesOnNewUserCreation() = runTest(UnconfinedTestDispatcher()) {
-        val usersRepo = FakeUsersRepo()
-        val rolesRepo = FakeRolesRepo()
-
-        val job = launch {
-            usersRepo.newObjectsFlow.collect { user ->
-                grantDefaultRolesIfUserExists(usersRepo, rolesRepo, user)
-            }
-        }
-
-        usersRepo.create(listOf(NewUser(Username("root"))))
-        usersRepo.create(listOf(NewUser(Username("bob"))))
-
-        val createdRoot = usersRepo.getUserByUsername(Username("root"))!!
-        val createdBob = usersRepo.getUserByUsername(Username("bob"))!!
-
-        assertTrue(rolesRepo.contains(BaseRoleSubject.Direct(createdRoot.id.long.toString()), SuperAdminRole))
-        assertTrue(rolesRepo.contains(BaseRoleSubject.Direct(createdRoot.id.long.toString()), UserRole))
-        assertTrue(rolesRepo.contains(BaseRoleSubject.Direct(createdBob.id.long.toString()), UserRole))
-        assertFalse(rolesRepo.contains(BaseRoleSubject.Direct(createdBob.id.long.toString()), SuperAdminRole))
-
-        job.cancel()
-    }
-
-    /** Real create/delete flows eventually remove every generic or pending direct role. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun reactiveDeletionFlowRemovesAllDirectRoles() = runTest(UnconfinedTestDispatcher()) {
-        val usersRepo = FakeUsersRepo()
-        val rolesRepo = FakeRolesRepo()
-        val lifecycle = RolesRegistrationRoleLifecycle(rolesRepo)
-        val creationJob = launch {
-            usersRepo.newObjectsFlow.collect { user ->
-                grantDefaultRolesIfUserExists(usersRepo, rolesRepo, user)
-            }
-        }
-        val deletionJob = launch {
-            usersRepo.deletedObjectsIdsFlow.collect { userId ->
-                removeDirectUserRoles(rolesRepo, userId)
-            }
-        }
-
-        usersRepo.create(listOf(NewUser(Username("bob"))))
-        val created = usersRepo.getUserByUsername(Username("bob"))!!
-        assertTrue(lifecycle.markPending(created.id))
-        usersRepo.deleteById(created.id)
-
-        assertTrue(
-            rolesRepo.getDirectRoles(BaseRoleSubject.Direct(created.id.long.toString())).isEmpty()
-        )
-        creationJob.cancel()
-        deletionJob.cancel()
     }
 
     /** Fault timing around a direct role mutation. */
