@@ -65,22 +65,18 @@ that role with `NewUser` until email verification promotes the account. The gene
   exposed to any client — only the narrow functionality check crosses the client boundary. The former
   separate `features/simpleRoles` feature (which narrowly exposed `isSuperAdmin` as a client boolean)
   was REMOVED and folded into this generic `isFunctionalityAvailable` check.
-- **Subscribe-then-backfill bootstrap (issue points 5 & 6), and why:** `roles/server/JVMPlugin.startPlugin`
-  subscribes to `UsersRepo.newObjectsFlow` *before* reading any snapshot, then runs a
-  `VersionsRepo`-gated one-time backfill over `UsersRepo.getAll()`. This ordering is required because
-  the microutils launcher runs every top-level plugin's `startPlugin` **concurrently** (one
-  `scope.launch` per plugin, joined at the end) — plugin position in `sample.config.json`'s `"plugins"`
-  list has no bearing on execution order between different plugins (only `setupDI`, which builds the
-  Koin module, is fully sequential/synchronous across all plugins before any `startPlugin` runs). If
-  the migration's `getAll()` snapshot happened to run before `features/auth/server`'s root-bootstrap
-  finished creating the `root` user, the migration would see zero users, mark itself permanently done,
-  and never see `root` again. Subscribing first closes that race: any user created concurrently by
-  another plugin (including `root`) is caught by the live subscription even if it beats the backfill's
-  snapshot read. The live callback checks that the emitted user still exists while holding the
-  role-transition mutex before granting anything. A second subscription, installed before backfill,
-  removes every direct role emitted by `deletedObjectsIdsFlow` under the same mutex. Callback-before-delete
-  is cleaned by the deletion event; delete-before-callback is rejected by the existence check, so neither
-  order leaves an orphan subject.
+- `roles/server/JVMPlugin.startPlugin` runs its delegated plugin lifecycles, resolves the
+  repositories, application-owned `CoroutineScope` and version repository, and calls the internal
+  `startRoles` operation. The operation launches the creation and deletion collectors in that order
+  on the shared scope before awaiting `setTableVersion`. The key `users_default_role_backfill` and
+  version `1` identify the backfill's record in `tables_versions`. The dispatcher controls when
+  the collectors become active. The subscription helper logs and drops event failures. Backfill
+  failures propagate to the startup caller. The launcher starts top-level plugins concurrently.
+- The live creation handler checks that the emitted user still exists under the role-transition
+  mutex before granting roles. The live deletion handler removes all direct roles under the same
+  mutex. A live creation callback processed after deletion finds the account missing and skips
+  the grant. The backfill separately applies the generic grant rule to its snapshot.
+  [Server module ownership and verification](server/README.md)
 - **Required-email transition (issue #73):** generic creation no longer reads the global auth email
   policy. Root receives `User` and `SuperAdmin`; every other generic/admin-created account receives
   `User` unless it already explicitly holds `NewUser`. Required self-registration alone calls the
