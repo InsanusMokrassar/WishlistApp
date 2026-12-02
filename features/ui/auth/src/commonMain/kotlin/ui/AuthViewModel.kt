@@ -179,15 +179,17 @@ class AuthViewModel(
         _pendingEmailVerificationState.value = false
     }
 
-    /** Submits the entered credentials as a login request. */
+    /**
+     * Submits nonblank credentials asynchronously, trimming the username.
+     * A rejected login sets an error. Success clears the credentials, closes the form,
+     * and invokes the login callback. Loading ends even if the request or callback fails.
+     */
     fun onAuthorize() {
         scope.launchLoggingDropExceptions {
             val username = _usernameState.value.trim()
             val password = _passwordState.value
             if (username.isBlank() || password.isBlank()) return@launchLoggingDropExceptions
-            _loadingState.value = true
-            _errorState.value = false
-            try {
+            withAuthRequest {
                 val success = model.login(Username(username), Password(password))
                 if (success) {
                     _usernameState.value = ""
@@ -197,13 +199,16 @@ class AuthViewModel(
                 } else {
                     _errorState.value = true
                 }
-            } finally {
-                _loadingState.value = false
             }
         }
     }
 
-    /** Submits the entered credentials as a registration request. */
+    /**
+     * Submits nonblank credentials and a valid email according to the registration policy.
+     * A rejected request sets an error. Success clears and closes the form. An authorized
+     * result invokes the login callback, while pending verification shows confirmation.
+     * Loading ends even if the request or callback fails.
+     */
     fun onRegister() {
         scope.launchLoggingDropExceptions {
             val username = _usernameState.value.trim()
@@ -214,9 +219,7 @@ class AuthViewModel(
                 !isRegistrationEmailValid(emailText, _requireEmailForRegistrationState.value)
             ) return@launchLoggingDropExceptions
             val email = Email.parse(emailText).getOrNull()
-            _loadingState.value = true
-            _errorState.value = false
-            try {
+            withAuthRequest {
                 when (val result = model.register(Username(username), Password(password), email)) {
                     is RegistrationResult.Authorized -> {
                         clearRegistrationForm()
@@ -230,8 +233,6 @@ class AuthViewModel(
                     }
                     null -> _errorState.value = true
                 }
-            } finally {
-                _loadingState.value = false
             }
         }
     }
@@ -245,6 +246,23 @@ class AuthViewModel(
             } finally {
                 _loadingState.value = false
             }
+        }
+    }
+
+    /**
+     * Runs an already validated authentication request and its result handling.
+     * Loading is cleared even if the operation or its callback fails or is cancelled.
+     * Concurrent requests retain the existing shared Boolean loading behavior.
+     *
+     * @param operation Model request and its result handling, including any callback.
+     */
+    private suspend fun withAuthRequest(operation: suspend () -> Unit) {
+        _loadingState.value = true
+        _errorState.value = false
+        try {
+            operation()
+        } finally {
+            _loadingState.value = false
         }
     }
 
