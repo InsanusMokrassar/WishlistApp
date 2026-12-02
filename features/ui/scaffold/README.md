@@ -65,5 +65,7 @@ contracts, slot IDs, and shared Web UI. [Common registration](src/commonMain/kot
 The registered application hosts select the JS, JVM, or Android plugin for their
 platform. For repository verification, run the build and served browser gate using
 the documented fixtures. The browser smoke gate covers startup and registration.
-It does not by itself prove nested route restoration or native rendering.
+The paired served probe opens and reloads a public wishlist and follows its
+parent breadcrumb. The Android API 35 fixture checks the three slot chain IDs
+before and after recreating the test activity.
 [Verification instructions](../../../README.md#verification-commands-and-evidence)
