@@ -81,21 +81,85 @@ class AdminPanelViewModel(
     /** Observable result of the last [onSendTestEmail] call. */
     val sendTestEmailState: StateFlow<Boolean?> = _sendTestEmailState.asStateFlow()
 
-    private var usersRequestVersion = 0L
+    /**
+     * Owns one dashboard's users refresh lifecycle. All work uses the ViewModel's serial
+     * lifecycle scope; generation checks prevent cancelled older requests from publishing.
+     */
+    private inner class UsersLoader {
+        /** Identifies the current request generation so stale work cannot publish state. */
+        private var usersRequestVersion = 0L
 
-    private var usersRefreshJob: Job? = null
+        /** Tracks refresh work for cancellation when replaced or when logout occurs. */
+        private var usersRefreshJob: Job? = null
 
-    init {
-        merge(flowOf(Unit), node.onResumeFlow).subscribeLoggingDropExceptions(workScope) {
-            requestUsersRefresh()
-        }
-        model.userAuthorisedState.subscribeLoggingDropExceptions(workScope) { authorised ->
-            if (authorised) {
+        init {
+            merge(flowOf(Unit), node.onResumeFlow).subscribeLoggingDropExceptions(workScope) {
                 requestUsersRefresh()
-            } else {
-                clearUsers()
+            }
+            model.userAuthorisedState.subscribeLoggingDropExceptions(workScope) { authorised ->
+                if (authorised) {
+                    requestUsersRefresh()
+                } else {
+                    clearUsers()
+                }
             }
         }
+
+        /** Invalidates pending work and clears private rows as soon as logout is observed. */
+        private fun clearUsers() {
+            usersRequestVersion += 1
+            usersRefreshJob?.cancel()
+            usersRefreshJob = null
+            _usersState.value = emptyList()
+            _usersLoadingState.value = false
+            _usersLoadFailedState.value = false
+        }
+
+        /** Starts a newest-wins users refresh without delaying authorization/logout observation. */
+        fun requestUsersRefresh() {
+            usersRefreshJob?.cancel()
+            usersRefreshJob = workScope.launchLoggingDropExceptions {
+                refreshUsers()
+            }
+        }
+
+        /** Publishes only the current generation and checks authorization for success. Cancellation propagates. */
+        private suspend fun refreshUsers() {
+            if (!model.userAuthorisedState.value) {
+                usersRequestVersion += 1
+                _usersState.value = emptyList()
+                _usersLoadingState.value = false
+                _usersLoadFailedState.value = false
+                return
+            }
+
+            val requestVersion = ++usersRequestVersion
+            _usersLoadingState.value = true
+            _usersLoadFailedState.value = false
+            try {
+                val users = model.getAllUsers()
+                if (requestVersion == usersRequestVersion && model.userAuthorisedState.value) {
+                    _usersState.value = users
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                if (requestVersion == usersRequestVersion) {
+                    _usersState.value = emptyList()
+                    _usersLoadFailedState.value = true
+                }
+            } finally {
+                if (requestVersion == usersRequestVersion) {
+                    _usersLoadingState.value = false
+                }
+            }
+        }
+    }
+
+    /** Owns the users refresh lifecycle for this ViewModel. */
+    private val usersLoader = UsersLoader()
+
+    init {
         workScope.launchLoggingDropExceptions {
             _emailFeatureEnabledState.value = try {
                 model.isEmailFeatureEnabled()
@@ -103,54 +167,6 @@ class AdminPanelViewModel(
                 throw error
             } catch (_: Throwable) {
                 false
-            }
-        }
-    }
-
-    private fun clearUsers() {
-        usersRequestVersion += 1
-        usersRefreshJob?.cancel()
-        usersRefreshJob = null
-        _usersState.value = emptyList()
-        _usersLoadingState.value = false
-        _usersLoadFailedState.value = false
-    }
-
-    /** Starts a newest-wins users refresh without delaying authorization/logout observation. */
-    private fun requestUsersRefresh() {
-        usersRefreshJob?.cancel()
-        usersRefreshJob = workScope.launchLoggingDropExceptions {
-            refreshUsers()
-        }
-    }
-
-    private suspend fun refreshUsers() {
-        if (!model.userAuthorisedState.value) {
-            usersRequestVersion += 1
-            _usersState.value = emptyList()
-            _usersLoadingState.value = false
-            _usersLoadFailedState.value = false
-            return
-        }
-
-        val requestVersion = ++usersRequestVersion
-        _usersLoadingState.value = true
-        _usersLoadFailedState.value = false
-        try {
-            val users = model.getAllUsers()
-            if (requestVersion == usersRequestVersion && model.userAuthorisedState.value) {
-                _usersState.value = users
-            }
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Throwable) {
-            if (requestVersion == usersRequestVersion) {
-                _usersState.value = emptyList()
-                _usersLoadFailedState.value = true
-            }
-        } finally {
-            if (requestVersion == usersRequestVersion) {
-                _usersLoadingState.value = false
             }
         }
     }
@@ -167,7 +183,7 @@ class AdminPanelViewModel(
 
     /** Retries loading users after a transient dashboard failure. */
     fun onRetryUsers() {
-        requestUsersRefresh()
+        usersLoader.requestUsersRefresh()
     }
 
     /** Opens the selected registered user's admin detail screen. */
