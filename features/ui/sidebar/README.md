@@ -54,6 +54,9 @@ None — client-only UI feature.
 - Nav glyphs are inline [Lucide](https://lucide.dev) SVGs (`LucideIcons` / `LucideIcon`), injected
   via a Compose-HTML `ref` because Compose-HTML has no SVG DOM builder. Class names match the
   Calm Studio shell CSS (`.sidebar`, `.navsec`, `.navitem`, `.me`, …).
+- The shared common-client `tintClass` helper selects the existing `t0` through `t7` tokens for
+  pinned wishlist swatches and the signed-in avatar. Both classes remain keyed by their original
+  IDs. [Shared tint helper](../../common/client/src/jsMain/kotlin/ui/components/CalmIcons.kt)
 - Register only `JSPlugin` (in `client/Main.kt` JS plugin list); there is no Android/JVM view.
 - Added a 5th primary item, **Admin** (root-only), gated by `SidebarModel.isCurrentUserRootFlow` →
   `SidebarViewModel.isRootState`, which delegates to the already-existing

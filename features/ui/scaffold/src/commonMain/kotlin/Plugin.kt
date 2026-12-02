@@ -2,6 +2,9 @@ package dev.inmo.wishlist.features.ui.scaffold
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
+import dev.inmo.navigation.core.NavigationChain
+import dev.inmo.navigation.core.NavigationNode
+import dev.inmo.navigation.core.NavigationNodeFactory
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldViewConfig
 import dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldViewModel
@@ -32,5 +35,26 @@ object Plugin : StartPlugin {
 
     override suspend fun startPlugin(koin: Koin) {
         super.startPlugin(koin)
+    }
+}
+
+/**
+ * Registers the platform renderer as the typed scaffold navigation factory.
+ *
+ * The singleton retains the existing lazy registration and forwards the original chain and config
+ * to the platform constructor without replacing either object.
+ *
+ * @param createView constructs the platform node for the supplied chain and scaffold config.
+ */
+internal fun Module.registerScaffoldFactory(
+    createView: (NavigationChain<ViewConfig>, ScaffoldViewConfig) -> NavigationNode<ScaffoldViewConfig, ViewConfig>,
+) {
+    singleWithRandomQualifier<NavigationNodeFactory<ViewConfig>> {
+        NavigationNodeFactory.Typed<ScaffoldViewConfig, ViewConfig> { chain, config ->
+            createView(
+                chain,
+                config,
+            )
+        }
     }
 }
