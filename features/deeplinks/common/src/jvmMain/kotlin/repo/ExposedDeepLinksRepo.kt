@@ -9,6 +9,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.Database
+import org.jetbrains.exposed.v1.jdbc.Query
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -68,10 +69,24 @@ class ExposedDeepLinksRepo private constructor(
         return consumed
     }
 
+    /** Orders by the full stored pair so duplicate keys remain distinguishable during scanning. */
+    private fun Query.orderByStoredPair(order: SortOrder): Query =
+        orderBy(
+            raw.keyColumn to order,
+            raw.valueColumn to order,
+        )
+
+    /** Preserves the undecoded value so malformed records still advance the cursor. */
+    private fun ResultRow.toStorageCursor(): DeepLinkStorageCursor =
+        DeepLinkStorageCursor(
+            DeepLinkId(this[raw.keyColumn]),
+            this[raw.valueColumn],
+        )
+
     /** Captures the same database ordering used by subsequent keyset pages. */
     override suspend fun scanUpperBound(): DeepLinkStorageCursor? = transaction(database) {
-        raw.selectAll().orderBy(raw.keyColumn to SortOrder.DESC, raw.valueColumn to SortOrder.DESC)
-            .limit(1).singleOrNull()?.let { DeepLinkStorageCursor(DeepLinkId(it[raw.keyColumn]), it[raw.valueColumn]) }
+        raw.selectAll().orderByStoredPair(SortOrder.DESC)
+            .limit(1).singleOrNull()?.toStorageCursor()
     }
 
     /** Queries one bounded page without OFFSET, decoding, or a long-lived sweep transaction. */
@@ -85,8 +100,8 @@ class ExposedDeepLinksRepo private constructor(
                     ((raw.keyColumn eq it.id.string) and (raw.valueColumn greater it.rawInfo)))
             } ?: upper
             DeepLinkStoragePage(raw.selectAll().where { predicate }
-                .orderBy(raw.keyColumn to SortOrder.ASC, raw.valueColumn to SortOrder.ASC).limit(limit)
-                .map { DeepLinkStorageRecord(DeepLinkStorageCursor(DeepLinkId(it[raw.keyColumn]), it[raw.valueColumn])) })
+                .orderByStoredPair(SortOrder.ASC).limit(limit)
+                .map { DeepLinkStorageRecord(it.toStorageCursor()) })
         }
     }
 }
