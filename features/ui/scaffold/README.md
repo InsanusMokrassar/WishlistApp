@@ -33,10 +33,10 @@ None — client-only UI feature, no server routes.
 - The feature has no `ViewInteractor` — navigation inside each slot is fully owned by
   whatever feature config is passed as `topConfig` / `leftConfig` / `mainConfig`.
 - JS platform renders the Calm Studio shell: a full-height left sidebar next to a `.main` column
-  that stacks the top bar over a scrolling `.content` area. The layout classes (`app`, `main`,
-  `content`) live in the global shell CSS (`client/.../css/calm-studio.css`), and each slot view
-  owns its own block class (sidebar → `.sidebar`, top bar → `.topbar`); the former
-  `ScaffoldViewStylesheet` is removed. JVM and Android use `Column`/`Row`/`Box` with `Modifier.weight`.
+  that stacks the top bar over a scrolling `.content` area. The layout classes live in the shared
+  Kotlin stylesheet. Each slot view owns its own block class. The shell also mounts the shared
+  `ToastHost`. JVM and Android use `Column`, `Row`, and `Box` with weighted remaining space.
+  [Shared stylesheet and components](../../common/README.md#architecture-notes)
 - **Stable slot chain ids (all platforms):** every slot's chain is created with a stable
   `NavigationChainId` — `TopNavigationChainId` / `LeftNavigationChainId` / `MainNavigationChainId` —
   so chains are addressable by slot (the top bar finds the main chain by id; a restored hierarchy can
@@ -50,3 +50,20 @@ None — client-only UI feature, no server routes.
 - The three slot chain ids live in `features/common/client` (`models/NavigationChainIds.kt`).
 - Register `JSPlugin` / `JVMPlugin` / `AndroidPlugin` in each platform's plugin list
   alongside other UI feature plugins.
+
+## Registration and verification
+
+The common plugin owns the polymorphic serializer registrations for `Any` and
+`ViewConfig` and the node-parameterized `ScaffoldViewModel` factory. Its internal
+`registerScaffoldFactory` helper registers a lazy, random-qualified typed navigation
+factory. Each platform plugin runs common setup first and supplies its own
+`ScaffoldView` constructor. The factory forwards the original chain and config
+objects to that constructor. Platform startup calls the superclass before the
+common plugin. The module depends on `features/common/client` for navigation
+contracts, slot IDs, and shared Web UI. [Common registration](src/commonMain/kotlin/Plugin.kt)
+
+The registered application hosts select the JS, JVM, or Android plugin for their
+platform. For repository verification, run the build and served browser gate using
+the documented fixtures. The browser smoke gate covers startup and registration.
+It does not by itself prove nested route restoration or native rendering.
+[Verification instructions](../../../README.md#verification-commands-and-evidence)
