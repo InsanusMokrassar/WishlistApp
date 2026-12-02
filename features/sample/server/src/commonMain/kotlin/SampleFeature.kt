@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.sample.server
 
-interface SampleFeature {
-    suspend fun getSampleText(): String
+/** Server-facing sample contract retained as a distinct dependency injection key. */
+interface SampleFeature : dev.inmo.wishlist.features.sample.common.SampleFeature {
+    /** Returns the sample text provided by the service. */
+    override suspend fun getSampleText(): String
 }

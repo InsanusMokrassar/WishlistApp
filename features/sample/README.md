@@ -6,23 +6,34 @@
 
 ## Overview
 
-Reference/demo feature. Demonstrates the full-stack feature scaffold: server route, client HTTP implementation, shared constants, plugin wiring. Used as a template when creating new features.
+Sample is the canonical reference for new feature scaffolding. It demonstrates a shared contract, a client HTTP implementation, a server route and plugin wiring. Its registered Sample UI is a reference view. Stock clients start the main scaffold, with the users list by default on Desktop and Android and the wishlists list on Web.
+
+The [common module](common/README.md) owns the contract and canonical route constants. The [client](client/README.md) and [server](server/README.md) retain their distinct nominal interfaces and dependency injection bindings.
 
 ## Routes
 
-> All paths below are served under the global `/api` prefix (e.g. `/api/sample/getSampleText`). The prefix is applied centrally by `features/common/server` (`InternalApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
+The server mounts the feature under the centrally configured `/api` prefix. The client HTTP configuration supplies the same prefix to its base URL.
 
-| Method | Path | Auth | Body / Response | Description |
-|--------|------|------|-----------------|-------------|
-| GET | `/sample/getSampleText` | Bearer | `→ String` | Returns a static sample text string |
+| Method | Path | Authentication | Response |
+|--------|------|----------------|----------|
+| GET | `/api/sample/getSampleText` | Bearer | Plain text generated when the server service singleton is created |
+
+The service returns the same text for repeated requests during that singleton's lifetime. The text contains a randomly generated unsigned integer.
 
 ## Models
 
-None. No domain models — the feature deals in plain `String`.
+The feature has no domain models or persistent data. It uses plain strings.
 
 ## Architecture Notes
 
-- `SampleFeature` interface declared in `server/commonMain` (not `common/commonMain`) because the client has its own copy in `client/commonMain`.
-- `SimpleSampleFeatureService` returns a hardcoded string; swap implementation for real logic.
-- Route is inside `authenticate {}` — requires a valid bearer token.
-- This feature is the canonical reference for new feature scaffolding. Do not remove it.
+The common module owns the shared contract and route constants. The client and server retain their nominal interfaces and DI keys. The route uses the existing authentication guard and the service generates its response when the singleton is created.
+
+## Verification
+
+From a fresh checkout, compile the client and server JVM modules and run the existing Sample UI JVM tests:
+
+```sh
+./gradlew :wishlist.features.sample.client:compileKotlinJvm :wishlist.features.sample.server:compileKotlinJvm :wishlist.features.ui.sample:jvmTest
+```
+
+The repository's [build and test guidance](../../README.md) describes the wider project checks. The route requires the server's authentication and Sample plugins to be configured.
