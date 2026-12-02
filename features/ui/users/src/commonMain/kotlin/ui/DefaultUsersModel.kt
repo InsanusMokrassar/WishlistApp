@@ -15,7 +15,7 @@ import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.users.common.models.EmailProfile
 import dev.inmo.wishlist.features.email.common.models.EmailVerificationRequestResult
 import dev.inmo.wishlist.features.files.client.FilesClientService
-import dev.inmo.wishlist.features.files.common.Constants as FilesConstants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.roles.client.RolesFeature
 import dev.inmo.wishlist.features.users.client.UsersFeature

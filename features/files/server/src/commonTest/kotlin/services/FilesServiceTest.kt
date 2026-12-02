@@ -8,7 +8,6 @@ import dev.inmo.micro_utils.repos.MapKeyValueRepo
 import dev.inmo.micro_utils.repos.set
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
 import dev.inmo.wishlist.features.files.common.models.RegisteredFileMetaInfo
 import dev.inmo.wishlist.features.files.common.models.asFilesFeatureMetaInfo
 import dev.inmo.wishlist.features.files.common.repo.FilesMetaInfoRepo
@@ -24,13 +23,34 @@ import kotlin.test.assertNull
 /** In-memory [FilesRepo] test double backed by a plain map (the production contract carries no CRUD/KeyValueRepo base). */
 internal class FakeFilesRepo : FilesRepo {
     private val map = mutableMapOf<FileId, ByteArray>()
-    override suspend fun put(id: FileId, bytes: ByteArray) { map[id] = bytes }
+    /** Number of file records written by this fixture. */
+    var writes = 0
+        private set
+    /** Stores [bytes] under [id] and counts the write for rejection assertions. */
+    override suspend fun put(
+        id: FileId,
+        bytes: ByteArray
+    ) {
+        writes++;
+        map[id] = bytes
+    }
     override suspend fun get(id: FileId): ByteArray? = map[id]
     override suspend fun remove(id: FileId) { map.remove(id) }
 }
 
 /** In-memory [FilesMetaInfoRepo] test double delegating entirely to [MapKeyValueRepo]. */
-internal class FakeFilesMetaInfoRepo : FilesMetaInfoRepo, KeyValueRepo<FileId, RegisteredFileMetaInfo> by MapKeyValueRepo()
+internal class FakeFilesMetaInfoRepo(
+    private val delegate: KeyValueRepo<FileId, RegisteredFileMetaInfo> = MapKeyValueRepo()
+) : FilesMetaInfoRepo, KeyValueRepo<FileId, RegisteredFileMetaInfo> by delegate {
+    /** Number of metadata records written by this fixture. */
+    var writes = 0
+        private set
+    /** Stores [toSet] and counts each metadata record for rejection assertions. */
+    override suspend fun set(toSet: Map<FileId, RegisteredFileMetaInfo>) {
+        writes += toSet.size
+        delegate.set(toSet)
+    }
+}
 
 /** In-memory [UserAvatarsRepo] test double delegating entirely to [MapKeyValueRepo]. */
 internal class FakeUserAvatarsRepo : UserAvatarsRepo, KeyValueRepo<UserId, FileId> by MapKeyValueRepo()
@@ -79,7 +99,9 @@ class FilesServiceTest {
         val service = buildService(temporalFiles)
 
         val result = service.finalize(
-            FinalizeFileRequest(temporalId, FileName("avatar.png"), "image/png"),
+            temporalId,
+            FileName("avatar.png"),
+            "image/png",
             uploaderId
         )
 
@@ -90,13 +112,15 @@ class FilesServiceTest {
         assertEquals(uploaderId, result.uploaderId)
     }
 
-    /** A [FinalizeFileRequest] referencing an unknown/expired temp file is rejected with `null`. */
+    /** A finalize request referencing an unknown/expired temp file is rejected with `null`. */
     @Test
     fun finalizeReturnsNullWhenTempFileMissing() = runTest {
         val service = buildService()
 
         val result = service.finalize(
-            FinalizeFileRequest(TemporalFileId("unknown"), FileName("avatar.png"), "image/png"),
+            TemporalFileId("unknown"),
+            FileName("avatar.png"),
+            "image/png",
             uploaderId
         )
 

@@ -1,9 +1,11 @@
 package dev.inmo.wishlist.features.files.client
 
-import dev.inmo.wishlist.features.files.common.Constants
+import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
+import dev.inmo.micro_utils.common.FileName
+import dev.inmo.micro_utils.ktor.common.TemporalFileId
+import dev.inmo.wishlist.features.files.common.models.requests.FinalizeFileRequest
 import dev.inmo.wishlist.features.users.common.models.UserId
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -16,7 +18,7 @@ import io.ktor.http.isSuccess
 /**
  * Ktor HTTP client implementation of [FilesFeature].
  *
- * Issues requests against the paths in [Constants] and relies on the shared [client]'s
+ * Issues requests against the paths in [FilesConstants] and relies on the shared [client]'s
  * `HttpClientConfigurator` chain for base URL and bearer auth. Performs no additional logic —
  * temporal upload and URL building are handled by [FilesClientService].
  *
@@ -25,25 +27,35 @@ import io.ktor.http.isSuccess
 class KtorFilesFeature(
     private val client: HttpClient
 ) : FilesFeature {
-    override suspend fun finalize(request: FinalizeFileRequest): FilesFeatureMetaInfo? {
-        val response = client.post("${Constants.filesPrefixPathPart}/${Constants.finalizePathPart}") {
-            setBody(request)
+    override suspend fun finalize(
+        temporalFileId: TemporalFileId,
+        fileName: FileName,
+        mimeType: String
+    ): FilesFeatureMetaInfo? {
+        val response = client.post(FilesConstants.finalizePath) {
+            setBody(
+                FinalizeFileRequest(
+                    temporalFileId,
+                    fileName,
+                    mimeType
+                )
+            )
         }
         return if (response.status.isSuccess()) response.body() else null
     }
 
     override suspend fun getMeta(id: FileId): FilesFeatureMetaInfo? {
-        val response = client.get("${Constants.filesPrefixPathPart}/${Constants.metaPathPart}/${id.string}")
+        val response = client.get(FilesConstants.metaPath(id.string))
         return if (response.status.isSuccess()) response.body() else null
     }
 
     override suspend fun getAvatar(userId: UserId): FileId? {
-        val response = client.get("${Constants.filesPrefixPathPart}/${Constants.avatarPathPart}/${userId.long}")
+        val response = client.get(FilesConstants.avatarPath(userId.long))
         return if (response.status.isSuccess()) response.body() else null
     }
 
     override suspend fun setAvatar(userId: UserId, fileId: FileId): Boolean {
-        val response = client.put("${Constants.filesPrefixPathPart}/${Constants.avatarPathPart}/${userId.long}") {
+        val response = client.put(FilesConstants.avatarPath(userId.long)) {
             setBody(fileId)
         }
         return response.status.isSuccess()

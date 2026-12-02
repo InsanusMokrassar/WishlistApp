@@ -5,7 +5,9 @@ import dev.inmo.micro_utils.ktor.server.TemporalFilesRoutingConfigurator
 import dev.inmo.micro_utils.repos.set
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.FilesFeatureMetaInfo
-import dev.inmo.wishlist.features.files.common.models.FinalizeFileRequest
+import dev.inmo.micro_utils.common.FileName
+import dev.inmo.micro_utils.ktor.common.TemporalFileId
+import dev.inmo.wishlist.features.files.server.FilesFeature
 import dev.inmo.wishlist.features.files.common.models.RegisteredFileMetaInfo
 import dev.inmo.wishlist.features.files.common.models.asFilesFeatureMetaInfo
 import dev.inmo.wishlist.features.files.common.repo.FilesMetaInfoRepo
@@ -20,8 +22,7 @@ import dev.inmo.wishlist.features.users.common.models.UserId
  * The temporal upload itself is handled by the shared MicroUtils [TemporalFilesRoutingConfigurator]
  * (`POST /temp_upload`); this service consumes the resulting temp file by id during [finalize].
  *
- * This is a server-only service (not bound to a client-facing interface) because [finalize] carries
- * an explicit caller [UserId] absent from the client contract — same convention as `WishlistItemService`.
+ * This server feature receives the verified caller separately from the transport request.
  *
  * @param temporalFiles Shared temporal-upload configurator holding pending temp files by id.
  * @param filesRepo Binary store for permanent payloads.
@@ -33,30 +34,40 @@ class FilesService(
     private val filesRepo: FilesRepo,
     private val metaInfoRepo: FilesMetaInfoRepo,
     private val userAvatarsRepo: UserAvatarsRepo
-) {
+) : FilesFeature {
     /**
-     * Moves the temp file referenced by [request] into permanent storage and records its metadata.
+     * Moves the temp file referenced by [temporalFileId] into permanent storage and records its metadata.
      *
      * Rejects (returns `null`) when the temp file is missing/expired or when the payload is not an
      * allowlisted raster image whose bytes match the declared type (see [isSupportedRasterImage]).
      * The temp file is always consumed (read then deleted) before validation so a rejected upload
      * leaves nothing behind.
      *
-     * @param request Reference to the temporal upload plus the metadata to persist.
-     * @param callerId Authenticated uploader, recorded as the file owner.
+     * @param temporalFileId Previously uploaded file identifier.
+     * @param fileName Original file name.
+     * @param mimeType Declared image MIME type.
+     * @param callerId Authenticated uploader recorded in the file metadata.
      * @return Persisted [FilesFeatureMetaInfo], or `null` on missing temp file or rejected payload.
      */
-    suspend fun finalize(request: FinalizeFileRequest, callerId: UserId): FilesFeatureMetaInfo? {
-        val tempFile = temporalFiles.getAndRemoveTemporalFile(request.temporalFileId) ?: return null
+    override suspend fun finalize(
+        temporalFileId: TemporalFileId,
+        fileName: FileName,
+        mimeType: String,
+        callerId: UserId
+    ): FilesFeatureMetaInfo? {
+        val tempFile = temporalFiles.getAndRemoveTemporalFile(temporalFileId) ?: return null
         val bytes = tempFile.readBytes()
         tempFile.delete()
-        if (!isSupportedRasterImage(request.mimeType, bytes)) return null
+        if (!isSupportedRasterImage(
+                mimeType,
+                bytes
+            )) return null
         val fileId = FileId(uuid4().toString())
         filesRepo.put(fileId, bytes)
         val meta = RegisteredFileMetaInfo(
             id = fileId,
-            fileName = request.fileName,
-            mimeType = request.mimeType,
+            fileName = fileName,
+            mimeType = mimeType,
             size = bytes.size.toLong(),
             uploaderId = callerId
         )
@@ -70,18 +81,21 @@ class FilesService(
      *
      * @param userId Identity whose avatar is requested.
      */
-    suspend fun getAvatar(userId: UserId): FileId? = userAvatarsRepo.get(userId)
+    override suspend fun getAvatar(userId: UserId): FileId? = userAvatarsRepo.get(userId)
 
     /**
      * Associates the already-finalized file [fileId] as the avatar of [userId], overwriting any
-     * previous association. Authorization (caller must be the user or root) is enforced by the route.
+     * previous association. Authorization (caller must be the user or have the avatar-change capability) is enforced by the route.
      *
      * @param userId Identity whose avatar is being set.
      * @param fileId Finalized file to use as the avatar.
      * @return `true` when [fileId] references an existing finalized file and the association was
      * stored; `false` when no such file exists.
      */
-    suspend fun setAvatar(userId: UserId, fileId: FileId): Boolean {
+    override suspend fun setAvatar(
+        userId: UserId,
+        fileId: FileId
+    ): Boolean {
         if (metaInfoRepo.get(fileId) == null) return false
         userAvatarsRepo.set(userId, fileId)
         return true
@@ -92,14 +106,14 @@ class FilesService(
      *
      * @param id File identifier.
      */
-    suspend fun getMeta(id: FileId): FilesFeatureMetaInfo? = metaInfoRepo.get(id)?.asFilesFeatureMetaInfo()
+    override suspend fun getMeta(id: FileId): FilesFeatureMetaInfo? = metaInfoRepo.get(id)?.asFilesFeatureMetaInfo()
 
     /**
      * Returns the raw payload stored for [id], or `null` when absent.
      *
      * @param id File identifier.
      */
-    suspend fun getBytes(id: FileId): ByteArray? = filesRepo.get(id)
+    override suspend fun getBytes(id: FileId): ByteArray? = filesRepo.get(id)
 
     /**
      * Validates that a finalized payload is a supported raster image whose declared [mimeType]

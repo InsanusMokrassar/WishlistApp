@@ -1,4 +1,4 @@
-package dev.inmo.wishlist.features.files.common.models
+package dev.inmo.wishlist.features.files.common.models.requests
 
 import dev.inmo.micro_utils.common.FileName
 import dev.inmo.micro_utils.ktor.common.TemporalFileId
