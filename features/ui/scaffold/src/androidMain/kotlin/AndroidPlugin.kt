@@ -1,9 +1,6 @@
 package dev.inmo.wishlist.features.ui.scaffold
 
-import dev.inmo.micro_utils.koin.singleWithRandomQualifier
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
-import dev.inmo.navigation.core.NavigationNodeFactory
-import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldView
 import dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldViewConfig
 import kotlinx.serialization.json.JsonObject
@@ -18,11 +15,14 @@ import org.koin.core.module.Module
  */
 object AndroidPlugin : StartPlugin {
     override fun Module.setupDI(config: JsonObject) {
-        with(Plugin) { setupDI(config) }
-        singleWithRandomQualifier<NavigationNodeFactory<ViewConfig>> {
-            NavigationNodeFactory.Typed<ScaffoldViewConfig, ViewConfig> { chain, config ->
-                ScaffoldView(chain, config)
-            }
+        with(Plugin) {
+            setupDI(config)
+        }
+        registerScaffoldFactory { chain, scaffoldConfig ->
+            ScaffoldView(
+                chain,
+                scaffoldConfig,
+            )
         }
     }
 

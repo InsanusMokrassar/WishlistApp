@@ -10,6 +10,7 @@ import dev.inmo.navigation.compose.InjectNavigationNode
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.ui.components.tintClass
 import dev.inmo.wishlist.features.ui.auth.ui.AuthViewConfig
 import dev.inmo.wishlist.features.ui.sidebar.SidebarStrings
 import org.jetbrains.compose.web.attributes.disabled
@@ -158,23 +159,5 @@ class SidebarView(
                 InjectNavigationChain<ViewConfig> { InjectNavigationNode(AuthViewConfig()) }
             }
         }
-    }
-
-    /**
-     * Deterministic tint class (`t0`..`t7`) for a swatch/avatar, keyed by [seed] so a given list or
-     * user keeps the same color across renders.
-     *
-     * @param seed Stable numeric id (wishlist or user).
-     * @return One of the `t0`..`t7` media-tint classes defined in [CalmStudioStyleSheet].
-     */
-    private fun tintClass(seed: Long): String = when (((seed % 8 + 8) % 8).toInt()) {
-        0 -> CalmStudioStyleSheet.t0
-        1 -> CalmStudioStyleSheet.t1
-        2 -> CalmStudioStyleSheet.t2
-        3 -> CalmStudioStyleSheet.t3
-        4 -> CalmStudioStyleSheet.t4
-        5 -> CalmStudioStyleSheet.t5
-        6 -> CalmStudioStyleSheet.t6
-        else -> CalmStudioStyleSheet.t7
     }
 }
