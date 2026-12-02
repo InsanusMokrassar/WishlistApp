@@ -6,11 +6,11 @@
 
 ## Overview
 
-The Sample UI is a registered reference view and MVVM scaffold. It displays text from the [Sample feature](../../sample/README.md) and server status from the common echo capability. Stock clients start the main scaffold: Desktop and Android default to users, while Web defaults to wishlists. Sample is not the startup root.
+The Sample UI is a registered MVVM reference view. It displays text from the Sample feature and server status from the common echo capability. Stock clients start the main scaffold. Desktop and Android open users by default, and Web opens wishlists. [Sample feature](../../sample/README.md)
 
 ## Routes
 
-This client-only module defines no server routes. The [Sample feature guide](../../sample/README.md#routes) owns the authenticated text endpoint.
+The client-only view fetches text from the Sample feature's authenticated endpoint. [Sample routes](../../sample/README.md#routes)
 
 ## Models
 
@@ -23,17 +23,11 @@ This client-only module defines no server routes. The [Sample feature guide](../
 ## Architecture Notes
 
 - The common plugin registers the configuration serializer for `Any` and `ViewConfig`, a node-parameterized ViewModel factory, and a `SampleModel` singleton backed by `DefaultSampleModel`. Platform plugins register typed view factories.
-- The ViewModel fetches the sample text once before collecting status. Until the first status emission it displays `Loading...`; a failed initial fetch leaves that state and does not start status collection. Each emission displays the fetched text followed by two newlines and ` - Server status answer: ` plus the status, including literal `null`. A private formatter owns this presentation string.
-- `DefaultSampleModel` delegates the text request to the Sample client and polls the common echo client immediately and then one second after each emission. An echo failure is logged and emits null; later polls continue.
-- Android, Desktop and Web render the collected state using Material 3 Text, Material Text and Compose DOM Text respectively. The Web view treats the result as text. No Sample-specific interactor is required.
-- The module depends on the common client and Sample client. The owning [Sample guide](../../sample/README.md) describes endpoint, authentication and startup context.
+- The ViewModel fetches the sample text once before collecting status. It displays `Loading...` until the first status emission and retains that state if the initial fetch fails. The private formatter combines the fetched text, two newlines, ` - Server status answer: ` and the status, including literal `null`.
+- `DefaultSampleModel` delegates the text request to the Sample client. It polls the common echo client immediately and again one second after each emission. It logs an echo failure, emits null and continues polling.
+- Android, Desktop and Web render the collected state using Material 3 Text, Material Text and Compose DOM Text respectively. The Web view displays the result as plain text. Data flows through the model and ViewModel to each renderer.
+- The module depends on the common client and Sample client. [Sample endpoint, authentication and startup guide](../../sample/README.md)
 
 ## Verification
 
-Run the focused model and ViewModel tests from the repository root:
-
-```sh
-./gradlew :wishlist.features.ui.sample:jvmTest
-```
-
-The [project verification guidance](../../../README.md#verification-commands-and-evidence) covers wider build and browser checks. The served browser smoke exercises stock startup, not direct Sample rendering.
+Run `./gradlew :wishlist.features.ui.sample:jvmTest` from the repository root for the focused model and ViewModel tests. The served Chromium smoke checks stock startup. The Android API 35 Robolectric fixture mounts the registered Sample view, recreates the activity and checks the text after remounting. [Project verification guide](../../../README.md#verification-commands-and-evidence)
