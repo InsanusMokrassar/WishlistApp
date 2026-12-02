@@ -6,7 +6,7 @@
 
 ## Overview
 
-Compact login/register widget rendered within the top navigation bar. When logged in, displays a "Log out" button. When logged out and collapsed, displays "Log in" (and "Register" when server has `enableRegistration=true`). When expanded, the credentials form appears in a modal dialog — on Web using Calm Studio modal and form components; on JVM/Android as a `androidx.compose.ui.window.Dialog` wrapping a Surface-based form with Cancel/Submit buttons. Registration adds an email field and validates it according to `requireEmailForRegistration`; login ignores the field. The native URL editor lives in `features/ui/serverUrl`. The auth client owns persistent address and credential storage.
+Compact login/register widget rendered within the top navigation bar and opened from the anonymous Web sidebar. When logged in, displays a "Log out" button. When logged out and collapsed, displays "Log in" (and "Register" when server has `enableRegistration=true`). When expanded, the credentials form appears in a modal dialog — on Web using Calm Studio modal and form components; on JVM/Android as a `androidx.compose.ui.window.Dialog` wrapping a Surface-based form with Cancel/Submit buttons. Registration adds an email field and validates it according to `requireEmailForRegistration`; login ignores the field. The native URL editor lives in `features/ui/serverUrl`. The auth client owns persistent address and credential storage.
 
 ## Routes
 
@@ -27,6 +27,7 @@ None. Client-only feature; no server component.
 - **View embedding:** `features/ui/topBar` embeds `AuthViewConfig` via `InjectNavigationChain<ViewConfig> { InjectNavigationNode(AuthViewConfig()) }`, replacing the old "auth overlay on root chain" pattern.
 - **Modal dialog behavior:** `AuthView` per platform (JS/JVM/Android) renders log in/register trigger buttons in the navbar. When `formExpandedState` is true, the credentials form renders inside a modal dialog (Calm Studio components on Web; `androidx.compose.ui.window.Dialog` + Surface on JVM/Android), dismissable via `onCancelForm`. The navbar buttons remain visible while the dialog is open.
 - **Model interface:** `AuthModel.userAuthorisedState: StateFlow<Boolean>` mirrors login state; `logout()` method clears credentials. `getServerAddress()`/`saveServerAddress()` removed — delegated to `features/ui/serverUrl`.
+- **Request lifecycle:** `onAuthorize()` and `onRegister()` validate before entering the private `withAuthRequest` helper. Both trim the username and retain the password as entered; registration parses its optional email. Invalid submissions leave the previous error and loading state unchanged. Valid requests set loading and clear the error; result handling and callbacks run inside the helper, which clears loading in `finally` on completion, exception or cancellation. The existing shared Boolean is not a concurrency guard: either overlapping request can clear loading while the other remains active. Logout uses its own loading lifecycle.
 - **ViewModel:** `loggedInState` derived from `model.userAuthorisedState`; `formExpandedState` tracks collapse/expand toggle; `onToggleForm()` toggles collapse state; `onLogout()` calls `model.logout()`.
 - `loginEnabledState` is a derived `StateFlow<Boolean>` from username, password, email, loading, register mode, and required-email policy. Login requires only username/password; registration permits a blank optional email, rejects malformed nonblank email, and requires a valid nonblank email when policy is enabled.
 - `registrationEnabledState` and `requireEmailForRegistrationState` are loaded asynchronously from `model.getConfig()` (both default to `false` until resolved).
@@ -36,3 +37,7 @@ None. Client-only feature; no server component.
 - `client/ClientPlugin` supplies `AuthViewInteractor` for app-level session callbacks. The widget reads the credential-backed authorization flow from its model.
 - `errorState` resets to `false` on any input change so stale error banners clear as the user types.
 - **Registration config:** `DefaultAuthModel.getConfig()` reads the server policy and uses default `AuthConfig()` on failure. See the [auth UI pattern](../../../agents/patterns/auth-ui.md) for routing, session and verification rules.
+
+## Verification
+
+Run `./gradlew :wishlist.features.ui.auth:jvmTest` for the common auth model and validation tests. The [auth UI pattern](../../../agents/patterns/auth-ui.md#server-address-and-verification) describes the broader platform and session checks; the [served Web gate](../../../README.md#served-web-browser-verification) describes its fixture. The [auth feature guide](../../auth/README.md) owns transport, credentials and session persistence; this module owns presentation state and delegates those operations through `AuthModel`.
