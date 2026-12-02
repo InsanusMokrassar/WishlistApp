@@ -77,12 +77,13 @@ The advisory clock constructor accepts DateTime directly; legacy Long-clock over
   scope. `isCurrentUserRootFlow` checks `adminPanelFunctionalityId`, while
   `canChangeAvatarForOthersFlow` checks `avatarChangeForOthersFunctionalityId`. Each starts as false,
   skips the lookup for an anonymous caller and cancels a superseded lookup when the caller changes.
-  Each retains its previous value while a replacement lookup is pending; an upstream failure terminates
+  Each retains its previous value while a replacement lookup is pending. An upstream failure terminates
   that sharing coroutine and follows the injected scope's exception handling. A private helper creates
   each flow separately. The profile and editor use the admin permission for administrative controls;
   avatar admission uses profile ownership or the separate avatar permission. The platform upload controls
-  use that state, and `onAvatarPicked` does nothing when admission is denied. Server authorization remains
-  independent. [Model implementation](src/commonMain/kotlin/ui/DefaultUsersModel.kt)
+  use that state, and `onAvatarPicked` does nothing when admission is denied. The server checks permission
+  on each administrative endpoint and checks ownership or the separate avatar permission on avatar `PUT`.
+  An authenticated caller who fails either check receives HTTP 403. [Model implementation](src/commonMain/kotlin/ui/DefaultUsersModel.kt) · [Admin routes](../../admin/server/src/commonMain/kotlin/configurators/AdminRoutingsConfigurator.kt) · [Avatar route](../../files/server/src/commonMain/kotlin/configurators/FilesRoutingsConfigurator.kt)
 - **My profile**: `UsersListViewModel` loads `currentUserIdState` (= `me.value?.id`); the header button is shown only when non-null and pushes `UserViewConfig(currentUserId)`.
 - **Profile edit gating** (`UserEditViewModel`):
   - `isRootState` gates the editable username/password fields, the delete button, and `canSaveState`. Non-root owners see read-only username + a "no editable fields" note + the avatar uploader.
