@@ -106,6 +106,188 @@ class AdminPanelViewModelTest {
         }
     }
 
+    /** Checks that anonymous triggers skip reads and authorization restores loading. */
+    @Test
+    fun anonymousTriggersDoNotReadAndAuthorizationRestoresAutomatically() = runTest {
+        withSilentPlatformLogs {
+            var calls = 0
+            val model = DashboardTestModel().apply {
+                authorisedState.value = false
+                usersHandler = {
+                    calls += 1
+                    listOf(alice)
+                }
+            }
+            val node = adminPanelTestNode()
+            val viewModel = AdminPanelViewModel(
+                node,
+                model,
+                RecordingDashboardInteractor(),
+                StandardTestDispatcher(testScheduler),
+            )
+            try {
+                advanceUntilIdle()
+                assertEquals(0, calls)
+                node.changeState(NavigationNodeState.RESUMED)
+                advanceUntilIdle()
+                assertEquals(0, calls)
+                viewModel.onRetryUsers()
+                advanceUntilIdle()
+                assertEquals(0, calls)
+                assertTrue(viewModel.usersState.value.isEmpty())
+                assertFalse(viewModel.usersLoadingState.value)
+                assertFalse(viewModel.usersLoadFailedState.value)
+
+                model.authorisedState.value = true
+                advanceUntilIdle()
+                assertEquals(1, calls)
+                assertEquals(listOf(alice), viewModel.usersState.value)
+                assertFalse(viewModel.usersLoadingState.value)
+                assertFalse(viewModel.usersLoadFailedState.value)
+            } finally {
+                viewModel.scope.cancel()
+            }
+        }
+    }
+
+    /** Checks that logout clears populated state even after a late response. */
+    @Test
+    fun populatedLogoutClearsStateBeforeAndAfterLateResponse() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val model = DashboardTestModel().apply {
+            usersHandler = {
+                listOf(alice)
+            }
+        }
+        val viewModel = AdminPanelViewModel(
+            adminPanelTestNode(),
+            model,
+            RecordingDashboardInteractor(),
+            StandardTestDispatcher(testScheduler),
+        )
+        try {
+            advanceUntilIdle()
+            assertEquals(listOf(alice), viewModel.usersState.value)
+            model.usersHandler = {
+                entered.complete(Unit)
+                withContext(NonCancellable) {
+                    release.await()
+                }
+                listOf(bob)
+            }
+            viewModel.onRetryUsers()
+            runCurrent()
+            assertTrue(entered.isCompleted)
+            assertTrue(viewModel.usersLoadingState.value)
+            model.authorisedState.value = false
+            runCurrent()
+            assertTrue(viewModel.usersState.value.isEmpty())
+            assertFalse(viewModel.usersLoadingState.value)
+            assertFalse(viewModel.usersLoadFailedState.value)
+            release.complete(Unit)
+            advanceUntilIdle()
+            assertTrue(viewModel.usersState.value.isEmpty())
+            assertFalse(viewModel.usersLoadingState.value)
+            assertFalse(viewModel.usersLoadFailedState.value)
+        } finally {
+            release.complete(Unit)
+            viewModel.scope.cancel()
+        }
+    }
+
+    /** Checks that stale failure and finalization cannot alter replacement loading. */
+    @Test
+    fun staleFailureAndFinalizationCannotChangeReplacementLoading() = runTest {
+        val oldEntered = CompletableDeferred<Unit>()
+        val releaseOld = CompletableDeferred<Unit>()
+        val newEntered = CompletableDeferred<Unit>()
+        val releaseNew = CompletableDeferred<Unit>()
+        val model = DashboardTestModel()
+        val viewModel = AdminPanelViewModel(
+            adminPanelTestNode(),
+            model,
+            RecordingDashboardInteractor(),
+            StandardTestDispatcher(testScheduler),
+        )
+        try {
+            advanceUntilIdle()
+            model.usersHandler = {
+                oldEntered.complete(Unit)
+                withContext(NonCancellable) {
+                    releaseOld.await()
+                    throw IllegalStateException("late failure")
+                }
+            }
+            viewModel.onRetryUsers()
+            runCurrent()
+            assertTrue(oldEntered.isCompleted)
+            model.usersHandler = {
+                newEntered.complete(Unit)
+                releaseNew.await()
+                listOf(bob)
+            }
+            viewModel.onRetryUsers()
+            runCurrent()
+            assertTrue(newEntered.isCompleted)
+            releaseOld.complete(Unit)
+            runCurrent()
+            assertTrue(viewModel.usersLoadingState.value)
+            assertFalse(viewModel.usersLoadFailedState.value)
+            assertTrue(viewModel.usersState.value.isEmpty())
+            releaseNew.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf(bob), viewModel.usersState.value)
+            assertFalse(viewModel.usersLoadingState.value)
+            assertFalse(viewModel.usersLoadFailedState.value)
+        } finally {
+            releaseOld.complete(Unit)
+            releaseNew.complete(Unit)
+            viewModel.scope.cancel()
+        }
+    }
+
+    /** Checks that lifecycle cancellation stops the request and prevents later reads. */
+    @Test
+    fun cancellingViewModelCancelsUsersRequestAndPreventsFurtherReads() = runTest {
+        withSilentPlatformLogs {
+            val entered = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            var calls = 0
+            val model = DashboardTestModel().apply {
+                usersHandler = {
+                    calls += 1
+                    entered.complete(Unit)
+                    try {
+                        CompletableDeferred<Unit>().await()
+                        emptyList()
+                    } finally {
+                        cancelled.complete(Unit)
+                    }
+                }
+            }
+            val viewModel = AdminPanelViewModel(
+                adminPanelTestNode(),
+                model,
+                RecordingDashboardInteractor(),
+                StandardTestDispatcher(testScheduler),
+            )
+            try {
+                runCurrent()
+                assertTrue(entered.isCompleted)
+                viewModel.scope.cancel()
+                runCurrent()
+                assertTrue(cancelled.isCompleted)
+                val callsAtCancellation = calls
+                viewModel.onRetryUsers()
+                advanceUntilIdle()
+                assertEquals(callsAtCancellation, calls)
+            } finally {
+                viewModel.scope.cancel()
+            }
+        }
+    }
+
     @Test
     fun resumeRefreshesChangedUsersAndEmptyResultIsNotLoadFailure() = runTest {
         withSilentPlatformLogs {
