@@ -34,21 +34,16 @@ None — client-only UI feature.
 
 - `TopBarView` per platform renders the auth widget via
   `InjectNavigationChain<ViewConfig> { InjectNavigationNode(AuthViewConfig()) }`.
-  The embedded chain runs the existing `AuthView` MVVM unmodified except for
-  its UI (the auth view is rewritten to render as an inline collapsed widget).
+  The embedded chain delegates authentication presentation and state to the existing auth feature. [Auth guide](../auth/README.md)
 - The "Change server URL" button is only rendered in the JVM and Android views.
 - The `TopBarViewInteractor` implementation lives in `client/ClientPlugin`
   and operates on the root `NavigationChain<ViewConfig>`.
-- Breadcrumb segments (all except the last/current) are clickable. `TopBarView` (JS) maps each
-  non-last `TopBarTitleProvider` to a `CrumbItem` with an `onClick` that calls
-  `viewModel.onCrumbSelected(provider)`, then passes the resulting list to the `Breadcrumb`
-  composable (Calm Studio standard component).
-- `TopBarViewModel.onCrumbSelected(provider)` casts the provider to
-  `NavigationNode<*, ViewConfig>` and pops the main chain's stack down to that node using a
-  sequential-await loop: one `chain.drop(top)` per iteration, each followed by
-  `chain.stackFlow.first { it.lastOrNull() !== top }` to await the channel's application of
-  that drop. This avoids the race in `NavigationChain.drop()` where a synchronous batch of
-  drops would all snapshot the pre-drop stack and overwrite each other.
-- `TopBarViewModel` caches the resolved main chain in `private var mainChain` (updated in the
-  same `init` subscription that refreshes `_titleProviders`) so `onCrumbSelected` can reference
-  it without re-resolving the subtree on each click.
+- The private Web `Breadcrumbs` composable reads each provider title during composition in stack order. It filters blank titles before choosing the last visible title as the static current crumb. When no titles remain, it omits the breadcrumb strip. Earlier titles retain their original providers in click callbacks and render through the shared `Breadcrumb` component. [Web view](src/jsMain/kotlin/ui/TopBarView.kt) · [Shared component](../../common/client/src/jsMain/kotlin/ui/components/CalmPage.kt)
+- `TopBarViewModel` observes root subtree changes, resolves the main chain and publishes its title providers in stack order. It caches the resolved chain alongside the provider update. A selection does nothing when the chain is unresolved, the provider is not a navigation node, the target is absent or the target is already current.
+- For a valid selection, the model computes the suffix above the identity-matched node once, including nodes without titles. It drops that suffix from the top down and waits for each node to leave the stack before issuing the next drop. `NavigationChain.drop` snapshots the current stack at call time. The wait gives each subsequent drop the updated stack and prevents stale snapshots from reintroducing a removed node. [ViewModel](src/commonMain/kotlin/ui/TopBarViewModel.kt)
+- The common plugin registers the config serializer and ViewModel factory. Platform plugins register their respective views. The module exposes common client and UI auth dependencies and is supplied to the scaffold top slot by the client. [Common plugin](src/commonMain/kotlin/Plugin.kt) · [Scaffold guide](../scaffold/README.md)
+- Desktop and Android render slash-separated titles with an application-title fallback for an empty provider list. Their platform views retain the server URL action and the embedded auth chain. [Desktop view](src/jvmMain/kotlin/ui/TopBarView.kt) · [Android view](src/androidMain/kotlin/ui/TopBarView.kt)
+
+## Verification
+
+Run the repository build and served browser gate using the documented fixture setup. The served browser checks cover the application journeys named in that guide, while focused breadcrumb checks should exercise blank filtering, literal labels, ordering and selection by provider identity. Native interaction and visual equivalence require separate checks. [Verification commands](../../../README.md#verification-commands-and-evidence) · [Served Web gate](../../../README.md#served-web-browser-verification)

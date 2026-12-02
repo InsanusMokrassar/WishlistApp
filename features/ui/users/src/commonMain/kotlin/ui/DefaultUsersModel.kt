@@ -18,6 +18,7 @@ import dev.inmo.wishlist.features.files.client.FilesClientService
 import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.roles.client.RolesFeature
+import dev.inmo.wishlist.features.roles.common.models.FunctionalityId
 import dev.inmo.wishlist.features.users.client.UsersFeature
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.users.common.models.Username
@@ -69,20 +70,25 @@ class DefaultUsersModel(
         meState.map { it?.id }.stateIn(scope, SharingStarted.Eagerly, meState.value?.id)
 
     /** Reactive permission to access the administrative panel. */
-    @OptIn(ExperimentalCoroutinesApi::class)
     override val isCurrentUserRootFlow: StateFlow<Boolean> =
-        meState
-            .mapLatest { me ->
-                me != null && rolesFeature.isFunctionalityAvailable(AdminConstants.adminPanelFunctionalityId)
-            }
-            .stateIn(scope, SharingStarted.Eagerly, false)
+        permissionState(AdminConstants.adminPanelFunctionalityId)
 
     /** Reactive permission to change another user's avatar. */
-    @OptIn(ExperimentalCoroutinesApi::class)
     override val canChangeAvatarForOthersFlow: StateFlow<Boolean> =
+        permissionState(FilesConstants.avatarChangeForOthersFunctionalityId)
+
+    /**
+     * Eagerly derives an independent permission state, cancelling a superseded caller lookup.
+     *
+     * Anonymous callers resolve to false without a lookup; failures follow the injected scope.
+     * @param functionalityId Permission to resolve for the current caller.
+     * @return State initially false and updated with the latest caller's permission.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun permissionState(functionalityId: FunctionalityId): StateFlow<Boolean> =
         meState
             .mapLatest { me ->
-                me != null && rolesFeature.isFunctionalityAvailable(FilesConstants.avatarChangeForOthersFunctionalityId)
+                me != null && rolesFeature.isFunctionalityAvailable(functionalityId)
             }
             .stateIn(scope, SharingStarted.Eagerly, false)
 
