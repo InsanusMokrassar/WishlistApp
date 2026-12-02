@@ -6,77 +6,34 @@
 
 ## Overview
 
-Calm Studio left sidebar for the **web client only**. Rendered in the scaffold's
-`leftConfig` slot (wired on JS in `client/ClientJSPlugin`). Provides the app's
-primary navigation and the signed-in caller's context:
+The sidebar provides primary navigation and caller context in the Web scaffold's left slot. The module targets JVM, JS and Android for common code and tests. Only the JS plugin registers a sidebar view. Android and Desktop use their own navigation chrome. [Module configuration](build.gradle) · [Web registration](src/jsMain/kotlin/JSPlugin.kt)
 
-- Primary items: **My Lists**, **Discover**, **Reserved** (with a live count), **Settings**, and
-  (root-only) **Admin Panel**.
-- The caller's own wishlists pinned below, plus a **New list** affordance.
-- A bottom profile row when signed in; the inline login widget (`features/ui/auth`) when anonymous.
-
-The Android and Desktop (Material 3) clients do **not** use this feature — they keep
-their own navigation chrome. The module ships `commonMain` + `jsMain` only.
+The primary items appear in order as My Lists, Discover, Reserved and Settings, followed by Admin for a root caller. Discover remains available to guests. The other regular items are disabled until sign-in. Reserved shows a badge only for a positive count. Signed-in callers with at least one wishlist see their lists in order and a New list action. The footer shows the profile for a signed-in caller and inline authentication for a guest. [Sidebar view](src/jsMain/kotlin/ui/SidebarView.kt)
 
 ## Routes
 
-None — client-only UI feature.
+The module defines no HTTP routes. Sidebar actions delegate to the application's main navigation chain.
 
 ## Models
 
-| Type | Description |
-|------|-------------|
-| `SidebarViewConfig` | Empty `@Serializable class` placed in the scaffold left slot |
-| `SidebarSection` | Enum of primary destinations used for the active-item highlight |
-| `SidebarModel` | Composes `WishlistsModel` + `BookingModel`: current user, my lists, reserved count, user name |
-| `SidebarViewModel` | Holds caller/lists/reserved-count/active-section state; delegates navigation to the interactor |
-| `SidebarViewInteractor` | Drives the scaffold **main** chain (My Lists / Discover / Reserved / Settings / wishlist / new list / profile / admin panel (root-only)) |
+| Type | Responsibility |
+|------|----------------|
+| `SidebarViewConfig` | Serializable configuration for the scaffold's left slot. |
+| `SidebarSection` | Primary destination or `None` for the active highlight. |
+| `SidebarModel` | Supplies caller identity, root capability, own wishlists, reserved count and display name. |
+| `SidebarViewModel` | Loads sidebar state, resolves the active section and delegates actions. |
+| `SidebarViewInteractor` | Defines the actions implemented by the application client. |
 
 ## Architecture Notes
 
-- The sidebar lives in its own navigation chain (the scaffold left slot) but every action
-  navigates the **main** chain, located by `MainNavigationChainId`. Every sidebar action
-  **resets** the main chain to a single node holding the target (via `resetToSingleNode`), so
-  however deep the user had navigated a click leaves exactly one node — a single top-bar
-  breadcrumb crumb. Clicking the already-active section is a no-op.
-- `SidebarViewInteractor` is implemented in the top-level `client/ClientPlugin` (it needs the
-  configs of destinations the feature itself cannot see). Section destinations:
-  My Lists → `WishlistsListViewConfig()`, Discover → `UsersListViewConfig()`,
-  Reserved → `MyPresentsBooksViewConfig()`, Settings → `UserEditViewConfig(me)`,
-  profile row → `UserViewConfig(me)`, New list → `WishlistEditViewConfig(null)`.
-- `DefaultSidebarModel` implements `SidebarModel` in the common UI package and is registered as an interface `single` in this feature's `Plugin`. Its constructor receives `WishlistsModel`, `BookingModel`, and `UsersModel`; the Plugin resolves those dependencies lazily without cross-feature `setupDI` delegation.
-- **Feature Interface Return Model Rule:** `SidebarModel.getMyWishlists(): List<WishlistsFeatureWishlist>`
-  (was `List<RegisteredWishlist>`) — this feature is a genuine V4 (`features/wishlist`) consumer via
-  `WishlistsModel.getMyWishlists()`, confirmed to have zero `RegisteredUser`/`meStateFlow`/`AuthFeature`
-  references (not a V1/auth consumer). `SidebarViewModel.myListsState` retyped to match.
-- `SidebarViewModel` reloads pinned lists, reserved count, and the active section on first show,
-  on login/logout (`currentUserIdFlow`), and on every navigation change (`changesInSubTreeFlow`).
-- Nav glyphs are inline [Lucide](https://lucide.dev) SVGs (`LucideIcons` / `LucideIcon`), injected
-  via a Compose-HTML `ref` because Compose-HTML has no SVG DOM builder. Class names match the
-  Calm Studio shell CSS (`.sidebar`, `.navsec`, `.navitem`, `.me`, …).
-- Register only `JSPlugin` (in `client/Main.kt` JS plugin list); there is no Android/JVM view.
-- Added a 5th primary item, **Admin** (root-only), gated by `SidebarModel.isCurrentUserRootFlow` →
-  `SidebarViewModel.isRootState`, which delegates to the already-existing
-  `UsersModel.isCurrentUserRootFlow` (`Username.string == "root"` check, same mechanism
-  `UserEditViewModel.isRootState` already uses) — no new `"root"` string literal, no new module
-  dependency needed for the root check itself (the feature already depended on `ui.users`).
-- Unlike the other primary items (which stay visible-but-disabled while signed out), the Admin item is
-  fully **absent** — not disabled — for non-root/anonymous callers, per the issue's wording ("If user is
-  root, left panel must include item").
-- `onSelectAdminPanel()` navigates to `AdminPanelViewConfig` via the existing `navigateSection` /
-  `resetToSingleNode` mechanism, same as the other four primary items — one click always leaves the main
-  chain with exactly one node.
-- `SidebarSection` gained an `Admin` case; `SidebarViewModel`'s active-section resolver logic was
-  extracted into a pure, package-internal `resolveActiveSectionForStack(configs: List<ViewConfig>):
-  SidebarSection` function (in `SidebarViewModel.kt`) specifically so it could be unit-tested without a
-  live `NavigationNode`/`NavigationChain` — the first test coverage in this module (and in any
-  `features/ui/*` module). See `features/ui/sidebar/src/commonTest/kotlin/ui/SidebarViewModelTest.kt`.
-- New dependency: `features/ui/sidebar/build.gradle` now also depends on `:wishlist.features.ui.adminPanel`
-  (needed for `AdminPanelViewConfig`, used both by the interactor call site in `ClientPlugin.kt` and by
-  the new `SidebarSection.Admin` mapping).
-- Security note: this only closes a UX/discoverability gap. Client-side hiding is not a new
-  authorization boundary — every admin-panel server call is still independently gated by
-  `AdminRoutingsConfigurator`'s server-side SuperAdmin-role check (via `roles.server`'s
-  `RolesFeature.isFunctionalityAvailable(callerId, adminPanelFunctionalityId)`, issue #68 — replaced the
-  previous inline `rootUsername` comparison), matching the pattern already relied on by
-  `UserEditViewModel.isRootState`.
+The common plugin registers the config serializer, the `SidebarModel` singleton and the node-parameterized ViewModel factory. The model composes the existing wishlist, booking and users UI models. The JS plugin registers the view factory. The Web client mounts `SidebarViewConfig` in the scaffold's left slot. [Common plugin](src/commonMain/kotlin/Plugin.kt) · [Model](src/commonMain/kotlin/ui/DefaultSidebarModel.kt) · [JS plugin](src/jsMain/kotlin/JSPlugin.kt) · [Web host](../../../client/src/jsMain/kotlin/ClientJSPlugin.kt)
+
+The application client owns the interactor because it can access the destination configs. Primary actions select My Lists, Discover, Reserved, Settings and Admin. Pinned lists open the selected wishlist, New list opens an empty wishlist editor and the profile opens the caller's user view. The interactor resets the main chain to the selected destination and preserves an already matching sole node. The active-section resolver scans from the topmost recognized main-chain entry. An explicit-owner wishlist listing does not count as My Lists. [Client interactor](../../../client/src/commonMain/kotlin/ClientPlugin.kt) · [ViewModel and resolver](src/commonMain/kotlin/ui/SidebarViewModel.kt)
+
+The ViewModel reloads caller data and resolves the active section on startup, caller changes and navigation changes. Anonymous reload clears caller-specific lists, name and reserved count. The Admin row and its action use the root capability supplied by `UsersModel`. Server authorization remains a separate boundary enforced by the admin routes. [ViewModel](src/commonMain/kotlin/ui/SidebarViewModel.kt) · [Users model](../users/src/commonMain/kotlin/ui/DefaultUsersModel.kt) · [Admin routes](../../admin/server/src/commonMain/kotlin/configurators/AdminRoutingsConfigurator.kt)
+
+The Web view uses the shared `tintClass` helper for wishlist swatches and the signed-in avatar. The helper maps each ID to one of the eight Calm Studio tint tokens. The common client owns the helper and stylesheet. The Web host registers the stylesheet at startup. [Shared helper](../../common/client/src/jsMain/kotlin/ui/components/CalmIcons.kt) · [Common feature guide](../../common/README.md#architecture-notes)
+
+## Verification
+
+The common sidebar tests cover model delegation and dependency injection, plus active-section resolution including topmost precedence and explicit-owner listings. The served Web smoke gate covers application startup and registration. Consult the project verification guide for commands and fixtures. [Sidebar tests](src/commonTest/kotlin/ui) · [Verification guide](../../../README.md#verification-commands-and-evidence) · [Served Web gate](../../../README.md#served-web-browser-verification)
