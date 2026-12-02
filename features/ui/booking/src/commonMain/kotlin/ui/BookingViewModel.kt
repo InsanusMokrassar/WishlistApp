@@ -63,33 +63,31 @@ class BookingViewModel(
         }
     }
 
-    /**
-     * Reserves the configured item for gifting on behalf of the caller, then refreshes [bookingState].
-     *
-     * Guarded by [loadingState]. The server rejects any disallowed attempt.
-     */
+    /** Reserves the configured item and refreshes after a normal response. */
     fun onBook() {
-        scope.launchLoggingDropExceptions {
-            _loadingState.value = true
-            try {
-                model.bookItem(node.config.itemId)
-            } finally {
-                _loadingState.value = false
-            }
-            reloadBookingState()
+        performBookingAction {
+            model.bookItem(node.config.itemId)
+        }
+    }
+
+    /** Cancels the caller's reservation and refreshes after a normal response. */
+    fun onCancelBooking() {
+        performBookingAction {
+            model.cancelBooking(node.config.itemId)
         }
     }
 
     /**
-     * Cancels the caller's own reservation of the configured item, then refreshes [bookingState].
-     *
-     * Guarded by [loadingState]. The server rejects any disallowed attempt.
+     * Runs one mutation and reloads after any normal return, including `false`.
+     * Loading clears between the mutation and reload and also clears if either fails.
+     * A thrown mutation skips the reload, and a failed reload leaves the previous state intact.
+     * Views disable their controls while loading, but dispatch itself remains unguarded.
      */
-    fun onCancelBooking() {
+    private fun performBookingAction(action: suspend () -> Boolean) {
         scope.launchLoggingDropExceptions {
             _loadingState.value = true
             try {
-                model.cancelBooking(node.config.itemId)
+                action()
             } finally {
                 _loadingState.value = false
             }

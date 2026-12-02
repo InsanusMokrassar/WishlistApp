@@ -24,10 +24,16 @@ Client-only UI scenario for gift booking, extracted from `features/ui/wishlist` 
 
 > `BookingViewInteractor` was REMOVED: view A is embedded inline with no back navigation, so `BookingViewModel` takes only `(node, model)` and the `client/ClientPlugin` binding is gone.
 
+## Action behavior and verification
+
+`BookingViewModel` reads the configured item on initial subscription and on resume. `onBook` and `onCancelBooking` call their respective `BookingModel` mutations through one private action sequence. Each mutation and subsequent read has its own loading interval. Any normal mutation return, including `false`, triggers a refresh. A thrown or cancelled mutation clears loading and skips the refresh. A failed refresh clears loading and retains the previous state. The views disable their action controls while loading. The ViewModel accepts each dispatch, and the Web view shows its toast immediately after dispatch.
+
+Run `./gradlew :wishlist.features.ui.booking:jvmTest` from the repository root to exercise action ordering, item IDs, loading, failures, cancellation, resume and hidden state. The project browser smoke covers application startup and authentication. A separate Robolectric fixture checks the registered Android booking control and remounts the selected item after recreating the test activity. [ViewModel tests](src/commonTest/kotlin/ui/BookingViewModelTest.kt) · [Project verification guide](../../../README.md#verification-commands-and-evidence)
+
 ## Architecture Notes
 
 - View A (`BookingView`) is compact and embedded inline — renders `.btn` / `.pill` as `.actbar` flex siblings; owns NO top-bar title and NO back button. View B (`MyPresentsBooksView`) is now a primary sidebar section; renders `.content-inner` + `.pagehead` shell + `.grid` card layout (web-only Calm Studio).
-- All booking business rules stay server-side in `features/booking`; views only render `BookingState` and forward user intents.
+- The server booking feature owns authorization, privacy, persistence and other booking business rules. The views render `BookingState` and forward user intents. The wishlist UI owns the inline provider and host. [Booking feature](../../booking/README.md#architecture-notes) · [Wishlist UI](../wishlist/README.md#architecture-notes)
 - View A self-gates: when server hides booking state (owner / anonymous) `bookingState` is `null` and view renders nothing (defense-in-depth on top of server gate).
 - `BookingViewModel` / `MyPresentsBooksViewModel` are Koin `factory` registrations; both views registered as `NavigationNodeFactory.Typed` in each platform plugin (`JSPlugin`, `JVMPlugin`, `AndroidPlugin`).
 - Web (JS) views use Calm Studio markup (`.btn`, `.pill`, `.card`, `.reserved-flag`, `.content-inner`, `.grid`). JVM and Android views unchanged; Material v2 and Material3 copy untouched.
