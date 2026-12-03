@@ -79,6 +79,34 @@ class WishlistsListViewModelTest {
         assertFalse(viewModel.loadingState.value)
     }
 
+    /** The published own-list state preserves the order returned by the model. */
+    @Test
+    fun loadedWishlistsKeepModelOrder() = runViewModelTest { model, viewModel ->
+        val second = WishlistsFeatureWishlist(
+            WishlistId(11L),
+            caller,
+            "Second",
+            "EUR",
+        )
+        model.myHandler = {
+            listOf(
+                second,
+                callerWishlist,
+            )
+        }
+        model.currentUserId.value = caller
+        model.authorised.value = true
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                second,
+                callerWishlist,
+            ),
+            viewModel.wishlistsState.value,
+        )
+    }
+
     /** A late noncooperative authorized response cannot restore private rows after logout. */
     @Test
     fun logoutPreventsLateProtectedLoadPublication() = runTest {
