@@ -127,17 +127,39 @@ class WishlistsListViewModel(
             } else {
                 model.getUserWishlists(configuredUserId)
             }
-            if (!canPublish(generation, configuredUserId)) return
-            _wishlistsState.value = wishlists
-            val profileUserId = configuredUserId ?: model.currentUserIdFlow.value
-            if (!canPublish(generation, configuredUserId)) return
-            _profileUserIdState.value = profileUserId
-            val userName = profileUserId?.let { model.getUserName(it) }
-            if (!canPublish(generation, configuredUserId)) return
-            _userNameState.value = userName
+            publishWishlists(
+                wishlists,
+                generation,
+                configuredUserId,
+            )
         } finally {
             if (generation == loadGeneration) _loadingState.value = false
         }
+    }
+
+    /**
+     * Publishes rows, profile and name in order while the load remains current and authorized.
+     * Rows and profile remain published if the subsequent name lookup fails.
+     *
+     * @param wishlists Fetched rows in their original order.
+     * @param generation Token identifying the load that fetched the rows.
+     * @param configuredUserId Explicit public owner, or `null` for the authenticated caller.
+     */
+    private suspend fun publishWishlists(
+        wishlists: List<WishlistsFeatureWishlist>,
+        generation: Long,
+        configuredUserId: UserId?,
+    ) {
+        if (!canPublish(generation, configuredUserId)) return
+        _wishlistsState.value = wishlists
+        val profileUserId = configuredUserId ?: model.currentUserIdFlow.value
+        if (!canPublish(generation, configuredUserId)) return
+        _profileUserIdState.value = profileUserId
+        val userName = profileUserId?.let {
+            model.getUserName(it)
+        }
+        if (!canPublish(generation, configuredUserId)) return
+        _userNameState.value = userName
     }
 
     /** Clears caller-derived state immediately after logout or anonymous own-list startup. */
