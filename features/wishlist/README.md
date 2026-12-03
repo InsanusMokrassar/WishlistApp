@@ -18,7 +18,7 @@ Full-stack wishlist management. Users create wishlists and add items to them. Al
 |--------|------|------|-----------------|-------------|
 | GET | `/wishlist/getByUserId/{userId}` | None | `→ List<WishlistsFeatureWishlist> \| 400` | All wishlists owned by `userId`; public |
 | GET | `/wishlist/getById/{id}` | None | `→ WishlistsFeatureWishlist \| 400 \| 404` | Single wishlist by id; public |
-| GET | `/wishlist/getMy` | Bearer | `→ List<WishlistsFeatureWishlist>` | All wishlists owned by the authenticated caller |
+| GET | `/wishlist/getMy` | Bearer | `→ List<WishlistsFeatureWishlist> \| 401` | All wishlists owned by the authenticated caller |
 | POST | `/wishlist/create` | Bearer | `NewWishlistInFeature → WishlistsFeatureWishlist \| 500` | Create wishlist; owner resolved from bearer token |
 | POST | `/wishlist/copy` | Bearer | `CopyWishlistRequest → 202 \| 500` | Enqueue a background deep-copy of any wishlist into the caller's profile (recipient = caller) |
 | PUT | `/wishlist/update/{id}` | Bearer | `NewWishlistInFeature → 200 \| 400 \| 403 \| 404` | Replace wishlist data if caller is owner |
@@ -38,6 +38,7 @@ Full-stack wishlist management. Users create wishlists and add items to them. Al
 
 HTTP status semantics:
 - `200` — success
+- `401` — missing or invalid bearer credentials on protected routes
 - `400` — path parameter not a valid Long
 - `403` — resource exists, caller is not the owner
 - `404` — resource not found
@@ -89,6 +90,7 @@ Note: item `create` maps both "parent not found" and "caller not owner" to `null
 
 ## Architecture Notes
 
+- The public owner read takes the owner ID from the path. The protected own-list read takes the caller ID from the bearer principal. `WishlistService.getMyWishlists` delegates to `getByUserId` with that caller ID. Both perform one owner-scoped repository lookup and project `id`, `userId`, `title`, and `defaultPriceUnits` in the order returned by the repository. They return an empty list when the owner has zero rows and propagate repository failures. [Routes](server/src/commonMain/kotlin/configurators/WishlistRoutingsConfigurator.kt) · [Service](server/src/commonMain/kotlin/services/WishlistService.kt) · [Server module guide](server/README.md)
 - `WishlistService` and `WishlistItemService` are **not** bound to `WishlistsFeature` / `WishlistsItemsFeature` in Koin because their mutation methods carry an explicit `callerId: UserId` parameter absent from the client interfaces. Routing configurators inject the services directly.
 - **Feature Interface Return Model Rule:** `WishlistService.getById`/`getByUserId`/`getMyWishlists`/`create` return `WishlistsFeatureWishlist`; `WishlistItemService.getByWishlistId`/`create`/`copyItem` return `WishlistsFeatureItem` — both replace the raw `RegisteredWishlist`/`RegisteredWishlistItem` persistence entities per `agents/CODING.md`'s Feature Interface Return Model Rule. `update`/`delete` on both services are unaffected (still `Boolean?`). `WishlistCopyService` was confirmed NOT in scope — its only public method never returns `RegisteredWishlistItem`. `features/admin` consumes `WishlistsFeatureWishlist` too: `AdminRoutingsConfigurator`'s three `WishlistService`-routed wishlist routes map it onward to `AdminWishlist` via a second `WishlistsFeatureWishlist`-sourced mapper overload (see `features/admin/README.md`).
 - Ownership check for wishlists: `WishlistService.update`/`delete` fetch the entity from the repo, compare `userId == callerId`; `null` = not found, `false` = not owner.

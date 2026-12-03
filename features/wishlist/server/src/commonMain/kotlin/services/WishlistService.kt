@@ -51,7 +51,7 @@ class WishlistService(
      * @return Matching wishlists; empty list when none found.
      */
     suspend fun getMyWishlists(callerId: UserId): List<WishlistsFeatureWishlist> =
-        wishlistRepo.getByUserId(callerId).map { it.asWishlistsFeatureWishlist() }
+        getByUserId(callerId)
 
     /**
      * Creates a wishlist owned by [userId] from the client-supplied [newWishlist] payload.

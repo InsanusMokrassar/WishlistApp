@@ -19,6 +19,9 @@ internal class FakeWishlistRepo(
     initialWishlists: Map<WishlistId, RegisteredWishlist> = emptyMap()
 ) : WishlistRepo, MapCRUDRepo<RegisteredWishlist, WishlistId, NewWishlist>(initialWishlists.toMutableMap()) {
 
+    /** Owner IDs passed to the owner-scoped lookup, in call order. */
+    val queriedOwners = mutableListOf<UserId>()
+
     private var nextId: Long = (initialWishlists.keys.maxOfOrNull { it.long } ?: 0L) + 1L
 
     override suspend fun updateObject(newValue: NewWishlist, id: WishlistId, old: RegisteredWishlist): RegisteredWishlist =
@@ -29,8 +32,13 @@ internal class FakeWishlistRepo(
         return id to RegisteredWishlist(id, newValue.userId, newValue.title, newValue.defaultPriceUnits)
     }
 
-    override suspend fun getByUserId(userId: UserId): List<RegisteredWishlist> =
-        getAll().values.filter { it.userId == userId }
+    /** Records the requested owner and returns matching rows in fixture order. */
+    override suspend fun getByUserId(userId: UserId): List<RegisteredWishlist> {
+        queriedOwners.add(userId)
+        return getAll().values.filter {
+            it.userId == userId
+        }
+    }
 }
 
 /**
@@ -84,6 +92,88 @@ class WishlistServiceTest {
         val service = WishlistService(seededRepo())
 
         assertEquals(listOf(wishlistB1.asWishlistsFeatureWishlist()), service.getMyWishlists(ownerB))
+    }
+
+    /** Both owner reads preserve repository order, fields, owner selection and empty results. */
+    @Test
+    fun ownerReadsPreserveOrderedProjectionAndLookup() = runTest {
+        val first = RegisteredWishlist(
+            WishlistId(41L),
+            ownerA,
+            "Birthday",
+            "",
+        )
+        val second = RegisteredWishlist(
+            WishlistId(19L),
+            ownerA,
+            "Travel",
+            "EUR",
+        )
+        val other = RegisteredWishlist(
+            WishlistId(33L),
+            ownerB,
+            "Other",
+            "USD",
+        )
+        val repo = FakeWishlistRepo(
+            linkedMapOf(
+                first.id to first,
+                other.id to other,
+                second.id to second,
+            )
+        )
+        val service = WishlistService(repo)
+        val expected = listOf(
+            WishlistsFeatureWishlist(
+                WishlistId(41L),
+                ownerA,
+                "Birthday",
+                "",
+            ),
+            WishlistsFeatureWishlist(
+                WishlistId(19L),
+                ownerA,
+                "Travel",
+                "EUR",
+            ),
+        )
+        val emptyOwner = UserId(3L)
+
+        assertEquals(
+            expected,
+            service.getByUserId(ownerA),
+        )
+        assertEquals(
+            listOf(ownerA),
+            repo.queriedOwners,
+        )
+        repo.queriedOwners.clear()
+        assertEquals(
+            expected,
+            service.getMyWishlists(ownerA),
+        )
+        assertEquals(
+            listOf(ownerA),
+            repo.queriedOwners,
+        )
+        repo.queriedOwners.clear()
+        assertEquals(
+            emptyList(),
+            service.getByUserId(emptyOwner),
+        )
+        assertEquals(
+            listOf(emptyOwner),
+            repo.queriedOwners,
+        )
+        repo.queriedOwners.clear()
+        assertEquals(
+            emptyList(),
+            service.getMyWishlists(emptyOwner),
+        )
+        assertEquals(
+            listOf(emptyOwner),
+            repo.queriedOwners,
+        )
     }
 
     /** [WishlistService.create] persists and returns the new wishlist as a [WishlistsFeatureWishlist]. */
