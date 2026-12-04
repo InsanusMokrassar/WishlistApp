@@ -36,13 +36,13 @@ Each configurator type has its own `Element` fun interface:
 | `StatusPagesConfigurator` | (from microutils) | Error handlers |
 | `ApplicationCachingHeadersConfigurator` | (from microutils) | Cache headers |
 
-Register collected elements with `singleWithRandomQualifier<ConfiguratorType.Element>` in `setupDI`.
+Register configurator elements with `singleWithRandomQualifier<ConfiguratorType.Element>` in `setupDI`. Discuss any exceptional binding by concrete type with the operator before introducing it.
 
 ## Static assets at the site root
 
-Implement root asset routes as `ApplicationRoutingConfigurator.Element` classes. Bind the concrete element in the common JVM plugin and supply it to the site-root `ApplicationRoutingConfigurator`.
+Implement site-root assets in the common JVM server as `SiteRootRoutingElement` instances. Register them with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The common JVM plugin mounts these elements at the site root and mounts feature elements under `/api`.
 
-Serve files and classpath resources with Ktor's `staticFiles` and `staticResources` routing extensions, respectively. Scope single-file mounts to the designated asset URL. [Ktor static content](https://ktor.io/docs/server-static-content.html)
+Use Ktor's `staticFiles` and `staticResources` for directory mounts. Use a literal `GET` route to serve a single asset from its configured file or bundled resource. Select the source independently of request parameters. [Ktor static content](https://ktor.io/docs/server-static-content.html)
 
 ## Roles requirements handling
 

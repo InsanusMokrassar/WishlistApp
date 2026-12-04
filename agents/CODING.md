@@ -20,6 +20,7 @@ Apply the rules here and in the topics that govern the task. Read the applicable
 | JVM launcher, application configuration or database startup | [Server runtime](patterns/server-runtime.md) |
 | UI scenario, view or native host | [MVVM scenarios](patterns/mvvm.md) |
 | HTTP routes or server configurators | [Server routes](patterns/server-routes.md) |
+| Application logging | [Logging](patterns/logging.md) |
 | Persistent repository or Exposed table | [Repositories and cache](patterns/crud-repo.md) |
 | Authentication, provisioning, credential storage or bearer refresh | [Bearer authentication](patterns/bearer-auth.md) |
 | Login, registration, auth modals or session-driven UI and navigation | [Authentication UI](patterns/auth-ui.md) |

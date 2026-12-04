@@ -28,12 +28,17 @@ class ServedWebSmokeTest {
     }
 
     /** Verifies that Compose mounts meaningful UI instead of merely serving an HTML shell. */
-    @Test @Order(1) fun rendersApplication() = withPage("renders-application") { _, page, errors ->
+    @Test @Order(1) fun rendersApplication() = withPage("renders-application") { context, page, errors ->
         page.navigate(fixture.baseUrl)
         page.locator(".app").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         page.locator(".topbar").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         assertTrue(page.getByRole(com.microsoft.playwright.options.AriaRole.HEADING, Page.GetByRoleOptions().setName("My Wishlists").setExact(true)).isVisible)
         assertEquals(0, errors.protectedOwnListRequests(), "Anonymous startup must not call GET /api/wishlist/getMy")
+
+        val favicon = context.request().get("${fixture.baseUrl}/favicon.ico")
+        assertEquals(200, favicon.status())
+        assertEquals("image/vnd.microsoft.icon", favicon.headers()["content-type"])
+        assertEquals(404, context.request().get("${fixture.baseUrl}/api/favicon.ico").status())
     }
 
     /** Registers an isolated account and confirms the authenticated wishlist action is rendered. */

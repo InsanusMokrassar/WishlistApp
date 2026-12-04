@@ -52,6 +52,7 @@ import org.slf4j.event.Level
 import dev.inmo.wishlist.features.common.server.configurators.ApplicationAuthenticationConfigurator
 import dev.inmo.wishlist.features.common.server.configurators.ContentNegotiationKtorApplicationConfigurator
 import dev.inmo.wishlist.features.common.server.configurators.InternalApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.SiteRootRoutingElement
 import dev.inmo.wishlist.features.common.server.models.Config
 import dev.inmo.wishlist.features.common.server.models.KtorConfig
 import dev.inmo.wishlist.features.common.server.utils.installSanitizedUnhandledErrorBoundary
@@ -97,7 +98,6 @@ object JVMPlugin : StartPlugin {
                 )
             )
         }
-        single { InternalApplicationRoutingConfigurator(getAllDistinct()) }
         singleWithRandomQualifier<StatusPagesConfigurator.Element> {
             StatusPagesConfigurator.Element {
                 installSanitizedUnhandledErrorBoundary()
@@ -109,7 +109,7 @@ object JVMPlugin : StartPlugin {
         singleWithRandomQualifier<KtorApplicationConfigurator> { ApplicationAuthenticationConfigurator(getAllDistinct()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { ContentNegotiationKtorApplicationConfigurator(get()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { GZipConfigurator() }
-        single {
+        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
             FaviconConfigurator(get<Config>(configJsonQualifier).faviconPath)
         }
         single<EmbeddedServer<*, *>> {
@@ -136,10 +136,13 @@ object JVMPlugin : StartPlugin {
                                 configure()
                             }
                         }
-                        getOrNull<InternalApplicationRoutingConfigurator>() ?.let {
-                            with(it) {
-                                configure()
-                            }
+                        val (siteRootElements, apiElements) = getAllDistinct<ApplicationRoutingConfigurator.Element>()
+                            .partition { it is SiteRootRoutingElement }
+                        with(ApplicationRoutingConfigurator(siteRootElements)) {
+                            configure()
+                        }
+                        with(InternalApplicationRoutingConfigurator(apiElements)) {
+                            configure()
                         }
                         fun RoutingNode.print() {
                             KSLog.d(this)
@@ -170,23 +173,16 @@ object JVMPlugin : StartPlugin {
             }
         }
 
-        singleWithRandomQualifier<KtorApplicationConfigurator> {
+        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
             val config = get<Config>(configJsonQualifier)
-            ApplicationRoutingConfigurator(
-                listOf(
-                    get<FaviconConfigurator>(),
-                    ApplicationRoutingConfigurator.Element {
-                        config.staticFolders.forEach { (path, folderPath) ->
-                            val file = File(folderPath)
-                            staticFiles(path, file) {
-                                // SPA fallback: any sub-path under the mount (e.g. `/users`) with no
-                                // matching file serves the web client shell so client-side routing works.
-                                default("index.html")
-                            }
-                        }
+            SiteRootRoutingElement {
+                config.staticFolders.forEach { (path, folderPath) ->
+                    staticFiles(path, File(folderPath)) {
+                        // The web client handles SPA paths that have no matching static file.
+                        default("index.html")
                     }
-                )
-            )
+                }
+            }
         }
     }
 
