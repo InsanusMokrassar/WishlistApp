@@ -64,7 +64,7 @@ The Web editor presents profile controls alongside separate owner-only email and
 
 The footer follows the editor grid. Administrators receive Save, Back, and Delete in that order, with the existing save and loading guards. Other users receive Back. The wrapping row keeps actions reachable at narrow widths. Back retains the existing dirty-edit confirmation behavior.
 
-At widths of 760 CSS pixels or less, the editor-local stylesheet uses `.app:has(...)` to adjust only the shell containing the editor. This depends on the Calm `app`, `main`, and `content` roles supplied by Scaffold and the `sidebar` role supplied by Sidebar, as well as browser support for `:has()`. Changes to those shell classes or markup must preserve the scoped layout. The shell stacks, the sidebar scrolls, and the content and panels use compact padding. When the editor leaves the DOM, the ordinary shell layout returns.
+At widths of 760 CSS pixels or less, the editor grid stacks using the shared compact breakpoint and its panels use compact padding. The shared shell provides scrolling content and bottom navigation. [Scaffold shell](../scaffold/README.md#architecture-notes)
 
 Pinned Chromium 136 served checks covered 320 × 800 and 375 × 812 CSS-pixel viewports, stacked panels, reachable controls, no horizontal overflow, and restoration after leaving Settings for My Wishlists. The final candidate also passed the served editor matrix and the paired keyboard comparison. The comparison confirmed the existing confirmation path. Detailed evidence stays with task progress. See the [browser gate guide](../../../README.md#served-web-browser-verification) for the general verification setup.
 

@@ -30,7 +30,6 @@ import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.css.StyleSheet
 import org.jetbrains.compose.web.css.media as cssMedia
 import org.jetbrains.compose.web.css.mediaMaxWidth
-import org.jetbrains.compose.web.css.px
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.Input
@@ -94,7 +93,7 @@ object UserEditViewStylesheet : StyleSheet() {
             "align-items",
             "start",
         )
-        cssMedia(mediaMaxWidth(760.px)) {
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
             self style {
                 property(
                     "grid-template-columns",
@@ -213,50 +212,7 @@ object UserEditViewStylesheet : StyleSheet() {
     }
 
     init {
-        // Only the shell containing this editor stacks its navigation on narrow screens.
-        cssMedia(mediaMaxWidth(760.px)) {
-            val editorShell = ".${CalmStudioStyleSheet.app}:has(.$layout)"
-
-            editorShell style {
-                property(
-                    "flex-direction",
-                    "column",
-                )
-            }
-            "$editorShell .${CalmStudioStyleSheet.sidebar}" style {
-                property(
-                    "width",
-                    "100%",
-                )
-                property(
-                    "max-height",
-                    "30vh",
-                )
-                property(
-                    "overflow-y",
-                    "auto",
-                )
-                property(
-                    "border-right",
-                    "0",
-                )
-                property(
-                    "border-bottom",
-                    "1px solid var(--cs-line)",
-                )
-            }
-            "$editorShell .${CalmStudioStyleSheet.main}" style {
-                property(
-                    "min-height",
-                    "0",
-                )
-            }
-            "$editorShell .${CalmStudioStyleSheet.content}" style {
-                property(
-                    "padding",
-                    "16px 12px 32px",
-                )
-            }
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
             className(panel) style {
                 property(
                     "padding",

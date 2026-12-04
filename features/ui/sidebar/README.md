@@ -34,6 +34,13 @@ None — client-only UI feature.
 
 ## Architecture Notes
 
+- At widths up to and including 760 CSS pixels, Home, Browse and Saved reuse
+  My Lists, Discover and Reserved actions; More opens the remaining controls in
+  a bounded scrolling panel above the bar. Choosing a destination closes More.
+  Settings, root-only Admin, pinned lists, profile and anonymous login retain
+  their existing guards and destinations. Above 760 pixels the sidebar is shown.
+  [Shared shell](../scaffold/README.md#architecture-notes)
+
 - The sidebar lives in its own navigation chain (the scaffold left slot) but every action
   navigates the **main** chain, located by `MainNavigationChainId`. Every sidebar action
   **resets** the main chain to a single node holding the target (via `resetToSingleNode`), so

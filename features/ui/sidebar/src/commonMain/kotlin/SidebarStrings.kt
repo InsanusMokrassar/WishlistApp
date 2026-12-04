@@ -25,6 +25,22 @@ object SidebarStrings {
         IetfLang.Russian("Брони")
     }
 
+    val home = buildStringResource("Home") {
+        IetfLang.Russian("Главная")
+    }
+
+    val browse = buildStringResource("Browse") {
+        IetfLang.Russian("Обзор")
+    }
+
+    val saved = buildStringResource("Saved") {
+        IetfLang.Russian("Брони")
+    }
+
+    val more = buildStringResource("More") {
+        IetfLang.Russian("Ещё")
+    }
+
     /** Primary item: account settings. */
     val settings = buildStringResource("Settings") {
         IetfLang.Russian("Настройки")

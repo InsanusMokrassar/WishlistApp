@@ -5,6 +5,7 @@ import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.BrowserType
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.Tracing
 import com.microsoft.playwright.options.ScreenshotType
 import java.nio.file.Files
@@ -21,6 +22,10 @@ internal class BrowserFixture {
 
     /** Creates a fresh unauthenticated context for one test. */
     fun newContext(): BrowserContext = browser.newContext().also {
+        // Use the application's fallback font so the served gate needs no external CDN.
+        it.route("https://fonts.googleapis.com/css2?**") { route ->
+            route.fulfill(Route.FulfillOptions().setContentType("text/css").setBody(""))
+        }
         it.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(true))
     }
 

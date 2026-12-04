@@ -32,11 +32,15 @@ None — client-only UI feature, no server routes.
   dispatches to the correct concrete serializer via the runtime `SerializersModule`.
 - The feature has no `ViewInteractor` — navigation inside each slot is fully owned by
   whatever feature config is passed as `topConfig` / `leftConfig` / `mainConfig`.
-- JS platform renders the Calm Studio shell: a full-height left sidebar next to a `.main` column
-  that stacks the top bar over a scrolling `.content` area. The layout classes live in the shared
-  Kotlin stylesheet. Each slot view owns its own block class. The shell also mounts the shared
-  `ToastHost`. JVM and Android use `Column`, `Row`, and `Box` with weighted remaining space.
-  [Shared stylesheet and components](../../common/README.md#architecture-notes)
+- The Web shell wraps the left slot in `.navigationSlot`. At widths up to and including
+  760 CSS pixels, the navigation slot sits below the main column as a bottom bar. Above
+  that width it sits to the left and can scroll when its controls exceed the available height.
+  The shell fits the dynamic viewport. The main column stacks the top bar and breadcrumbs
+  over the scrolling `.content` pane. The shell also mounts the shared `ToastHost`.
+  [Shared stylesheet and components](../../common/README.md#architecture-notes) · [Responsive navigation](../sidebar/README.md#architecture-notes)
+- Downstream Web views can use `CalmStudioStyleSheet.compactMaxWidth` for view-local
+  reflow and let `.content` handle page scrolling. JVM and Android use `Column`,
+  `Row`, and `Box` with weighted remaining space.
 - **Stable slot chain ids (all platforms):** every slot's chain is created with a stable
   `NavigationChainId` — `TopNavigationChainId` / `LeftNavigationChainId` / `MainNavigationChainId` —
   so chains are addressable by slot (the top bar finds the main chain by id; a restored hierarchy can
@@ -68,4 +72,7 @@ the documented fixtures. The browser smoke gate covers startup and registration.
 The paired served probe opens and reloads a public wishlist and follows its
 parent breadcrumb. The Android API 35 fixture checks the three slot chain IDs
 before and after recreating the test activity.
+The responsive served fixture checks the breakpoint, shell geometry, reload,
+Settings and Back at compact and desktop widths. See `SCAF-144-WEB` and
+`SCAF-144-SLOTS` in task progress for the execution scope and status.
 [Verification instructions](../../../README.md#verification-commands-and-evidence)

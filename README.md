@@ -297,6 +297,10 @@ inspect its failure artifacts.
 
 ## Served Web browser verification
 
+The Web entry page uses the device viewport width. The shell shows bottom
+navigation through 760 CSS pixels and a sidebar above that width. The main
+content scrolls below the top bar. [Scaffold guide](features/ui/scaffold/README.md#architecture-notes) · [Navigation guide](features/ui/sidebar/README.md#architecture-notes)
+
 Run the real-browser smoke suite with the Gradle wrapper:
 
 ```bash
@@ -305,10 +309,13 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs eight JUnit
-tests: two served Chromium smoke tests and six focused browser-response classifier
-tests. The smoke tests check the rendered application, then register a unique
-disposable account and check authenticated wishlist controls.
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs three
+served Chromium smoke tests and six focused browser-response classifier tests. The served
+tests check startup and registration and exercise the responsive shell, direct
+reload, Settings and Back at 320, 375 and 1280 CSS pixels, plus the 760/761
+breakpoint. The responsive fixture creates a disposable account, avatar and list.
+The fixture intercepts the external font stylesheet and uses the application's
+fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
 the run locally.
 
