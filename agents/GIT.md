@@ -9,3 +9,7 @@ Start a delivery branch from the repository’s configured target branch, synchr
 After acceptance and [final documentation](ORCHESTRATOR.md#final-documentation), the default destination is **operator review**. Provide the code/diff, updated documentation, evidence, scores and any approved limitations. When the operator requests delivery without a pull request, hand off in the conversation or the channel they specified. For an authorized GitHub PR workflow, publish the task branch and leave the PR open for the operator. A passing score, an unattended run, or a choice of issue tracker does not authorize a merge.
 
 Only an explicit operator instruction to work without the operator **and their review** enables delivery into the target branch after acceptance. Record the instruction with the task. Honor branch protection, required checks and the actual reviewed revision. If delivery is unavailable, report the accepted revision and the pending delivery action. A request to open a PR or run autonomously still uses operator review unless the instruction explicitly dispenses with it.
+
+## Screenshots for visual changes
+
+Every pull request for a task that changes the application's appearance must include screenshots of the result. Capture the changed appearance at the revision under review. Include the screenshots in the pull request description or link to screenshots that reviewers can open from that description.
