@@ -109,7 +109,7 @@ object JVMPlugin : StartPlugin {
         singleWithRandomQualifier<KtorApplicationConfigurator> { ApplicationAuthenticationConfigurator(getAllDistinct()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { ContentNegotiationKtorApplicationConfigurator(get()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { GZipConfigurator() }
-        singleWithRandomQualifier<KtorApplicationConfigurator> {
+        single {
             FaviconConfigurator(get<Config>(configJsonQualifier).faviconPath)
         }
         single<EmbeddedServer<*, *>> {
@@ -174,6 +174,7 @@ object JVMPlugin : StartPlugin {
             val config = get<Config>(configJsonQualifier)
             ApplicationRoutingConfigurator(
                 listOf(
+                    get<FaviconConfigurator>(),
                     ApplicationRoutingConfigurator.Element {
                         config.staticFolders.forEach { (path, folderPath) ->
                             val file = File(folderPath)

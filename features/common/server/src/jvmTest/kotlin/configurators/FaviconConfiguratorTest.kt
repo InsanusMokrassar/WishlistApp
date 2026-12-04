@@ -1,9 +1,9 @@
 package dev.inmo.wishlist.features.common.server.configurators
 
+import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.http.content.staticFiles
 import io.ktor.server.netty.Netty
-import io.ktor.server.routing.routing
 import kotlinx.coroutines.runBlocking
 import java.net.HttpURLConnection
 import java.net.URI
@@ -39,19 +39,18 @@ class FaviconConfiguratorTest {
     /** A configured ICO is served byte for byte. */
     @Test
     fun servesConfiguredIconAsProvided() {
-        val file = Files.createTempFile(
-            "custom-favicon",
-            ".ico",
-        ).toFile()
+        val directory = Files.createTempDirectory("custom-favicon").toFile()
         try {
+            val file = directory.resolve("branding.ico")
             val expected = bundledIcon + byteArrayOf(1)
             file.writeBytes(expected)
+            directory.resolve("neighbor.txt").writeText("neighboring file")
             assertFavicon(
                 file.absolutePath,
                 expected,
             )
         } finally {
-            file.delete()
+            directory.deleteRecursively()
         }
     }
 
@@ -67,16 +66,13 @@ class FaviconConfiguratorTest {
             Netty,
             port = 0,
         ) {
-            with(FaviconConfigurator(path)) {
-                configure()
-            }
-            routing {
-                staticFiles(
-                    "/",
-                    directory,
-                ) {
+            val staticFolder = ApplicationRoutingConfigurator.Element {
+                staticFiles("/", directory) {
                     default("index.html")
                 }
+            }
+            with(ApplicationRoutingConfigurator(listOf(FaviconConfigurator(path), staticFolder))) {
+                configure()
             }
         }.start(wait = false)
         try {
@@ -101,6 +97,10 @@ class FaviconConfiguratorTest {
             assertEquals(
                 "shell",
                 URI("http://127.0.0.1:$port/users").toURL().readText(),
+            )
+            assertEquals(
+                "shell",
+                URI("http://127.0.0.1:$port/favicon.ico/neighbor.txt").toURL().readText(),
             )
         } finally {
             server.stop(

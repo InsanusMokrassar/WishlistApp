@@ -18,6 +18,10 @@ The [framework overview](agents/FRAMEWORK.md) explains the roles, rounds, eviden
 
 Write new and updated project documentation, agent instructions, code comments and repository-facing reports in English. Use English for authored commit messages and pull request text. Preserve original quoted inputs, archived task records and intentional user-facing translations.
 
+## Application logging
+
+Use KSLog (`dev.inmo.kslog.common`) for application logging on all platforms.
+
 ## Communication Protocol Precedence
 
 When communication rules conflict, the higher rule wins:

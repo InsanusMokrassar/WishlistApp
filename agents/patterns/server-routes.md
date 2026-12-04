@@ -30,13 +30,19 @@ Each configurator type has its own `Element` fun interface:
 
 | Configurator | Element interface | What it configures |
 |---|---|---|
-| `ApplicationRoutingConfigurator` | `Routing.() -> Unit` | HTTP routes |
+| `ApplicationRoutingConfigurator` | `Route.() -> Unit` | HTTP routes |
 | `ApplicationAuthenticationConfigurator` | `AuthenticationConfig.() -> Unit` | Auth providers |
 | `ApplicationSessionsConfigurator` | (from microutils) | Session types |
 | `StatusPagesConfigurator` | (from microutils) | Error handlers |
 | `ApplicationCachingHeadersConfigurator` | (from microutils) | Cache headers |
 
-Register elements with `singleWithRandomQualifier<ConfiguratorType.Element>` in `setupDI`.
+Register collected elements with `singleWithRandomQualifier<ConfiguratorType.Element>` in `setupDI`.
+
+## Static assets at the site root
+
+Implement root asset routes as `ApplicationRoutingConfigurator.Element` classes. Bind the concrete element in the common JVM plugin and supply it to the site-root `ApplicationRoutingConfigurator`.
+
+Serve files and classpath resources with Ktor's `staticFiles` and `staticResources` routing extensions, respectively. Scope single-file mounts to the designated asset URL. [Ktor static content](https://ktor.io/docs/server-static-content.html)
 
 ## Roles requirements handling
 
