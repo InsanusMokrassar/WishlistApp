@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.sample.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import io.ktor.server.auth.authenticate
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -16,7 +16,7 @@ import dev.inmo.wishlist.features.sample.server.SampleFeature
  */
 class SampleRoutingsConfigurator(
     private val sampleFeature: SampleFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     /** Installs the route beneath the enclosing API prefix. */
     override fun Route.invoke() {
         authenticate {

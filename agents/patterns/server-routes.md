@@ -2,11 +2,11 @@
 
 Follow the [feature boundaries](full-stack-feature.md#access--layering-rule-full-stack-feature) and [server startup flow](server-runtime.md#startup-flow).
 
-Feature plugins register `ApplicationRoutingConfigurator.Element` instances in Koin with `singleWithRandomQualifier`. The shared `InternalApplicationRoutingConfigurator` mounts them under `/api`. The default client URL configurator applies that prefix to feature paths. Check the configured deployment URL and apply each prefix once. Name both the client and the server route in an integration check.
+Implement every API route configurator as `APIApplicationRoutingConfigurator.Element`. Feature plugins register these elements in Koin with `singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element>`. The shared `APIApplicationRoutingConfigurator` mounts them under `/api`. The default client URL configurator applies that prefix to feature paths. Check the configured deployment URL and apply each prefix once. Name both the client and the server route in an integration check.
 
 ```kotlin
 // In the feature server's configurators package
-class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationRoutingConfigurator.Element {
+class EntryRoutingConfigurator(private val feature: EntryFeature) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         get(EntryConstants.readPath) {
             call.respondText(feature.getEntryText())
@@ -15,7 +15,7 @@ class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationR
 }
 
 // In the server plugin's setupDI
-singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
     EntryRoutingConfigurator(get())
 }
 ```
@@ -24,13 +24,14 @@ singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
 
 ## Server Configurator Extension Points
 
-Place route implementations in the owning server module's `configurators` package. Use `server/src/commonMain/kotlin` for portable Ktor handlers and `server/src/jvmMain/kotlin` when the handler requires JVM APIs. Register the `ApplicationRoutingConfigurator.Element` in the plugin loaded by the launcher, directly or through its shared delegate. Follow the [shared API endpoint rules](../roles/api-endpoints.md) and keep wire models in the common module.
+Place route implementations in the owning server module's `configurators` package. Use `server/src/commonMain/kotlin` for portable Ktor handlers and `server/src/jvmMain/kotlin` when the handler requires JVM APIs. Register each element in the plugin loaded by the launcher, directly or through its shared delegate. Follow the [shared API endpoint rules](../roles/api-endpoints.md) and keep wire models in the common module.
 
 Each configurator type has its own `Element` fun interface:
 
 | Configurator | Element interface | What it configures |
 |---|---|---|
-| `ApplicationRoutingConfigurator` | `Route.() -> Unit` | HTTP routes |
+| `ApplicationRoutingConfigurator` | `Route.() -> Unit` | Site-root HTTP routes and the API mount |
+| `APIApplicationRoutingConfigurator` | `Route.() -> Unit` | Feature routes under `/api` |
 | `ApplicationAuthenticationConfigurator` | `AuthenticationConfig.() -> Unit` | Auth providers |
 | `ApplicationSessionsConfigurator` | (from microutils) | Session types |
 | `StatusPagesConfigurator` | (from microutils) | Error handlers |
@@ -38,9 +39,9 @@ Each configurator type has its own `Element` fun interface:
 
 Register configurator elements with `singleWithRandomQualifier<ConfiguratorType.Element>` in `setupDI`. Discuss any exceptional binding by concrete type with the operator before introducing it.
 
-## Static assets at the site root
+## Site-root routing
 
-Implement site-root assets in the common JVM server as `SiteRootRoutingElement` instances. Register them with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The common JVM plugin mounts these elements at the site root and mounts feature elements under `/api`.
+Implement every site-root route configurator as `ApplicationRoutingConfigurator.Element` and register it with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The common JVM plugin registers `APIApplicationRoutingConfigurator` in this collection and registers `ApplicationRoutingConfigurator` as a `KtorApplicationConfigurator`. The standard configurator installs all site-root elements, including the API mount.
 
 Use Ktor's `staticFiles` and `staticResources` for directory mounts. Use a literal `GET` route to serve a single asset from its configured file or bundled resource. Select the source independently of request parameters. [Ktor static content](https://ktor.io/docs/server-static-content.html)
 

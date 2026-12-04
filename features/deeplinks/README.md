@@ -27,7 +27,7 @@ with every other feature and compiles.
 
 | Method | Path | Auth | Body / Response | Description |
 |--------|------|------|-----------------|-------------|
-| GET | `/api/links/{deeplink_uuid}` | none | empty `200` for common handling; `302 Location` for redirects; `404` not-found or unhandled; `400` matched blank id; sanitized `500` on lookup or handler failure | User-clickable deeplink, served under the standard `/api` prefix via a normal `ApplicationRoutingConfigurator.Element`, auto-wrapped by `InternalApplicationRoutingConfigurator`. Matched outcomes set `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; an omitted segment is an unmatched `404`. |
+| GET | `/api/links/{deeplink_uuid}` | none | empty `200` for common handling; `302 Location` for redirects; `404` not-found or unhandled; `400` matched blank id; sanitized `500` on lookup or handler failure | User-clickable deeplink, served under the standard `/api` prefix via a normal `APIApplicationRoutingConfigurator.Element`, auto-wrapped by `APIApplicationRoutingConfigurator`. Matched outcomes set `Cache-Control: no-store` and `Referrer-Policy: no-referrer`; an omitted segment is an unmatched `404`. |
 
 There is **no HTTP create endpoint**. Creating a deeplink is the in-process
 `DeepLinksService.createDeepLink(handlerId, value)` API, called by other server features (avoids
@@ -72,8 +72,8 @@ Key data types:
   Unregistered value types fail fast with `SerializationException`.
 - **Duplicate handler ids throw at service construction.** Registering two handlers under the same `DeepLinkHandlerId`
   causes startup failure (fail-fast during Koin `single{}` build); handler ids MUST be globally unique.
-- **Standard `Element` under `/api`.** The route is a normal `ApplicationRoutingConfigurator.Element`,
-  auto-wrapped under `/api` by `InternalApplicationRoutingConfigurator`, so the full path is
+- **Standard `Element` under `/api`.** The route is a normal `APIApplicationRoutingConfigurator.Element`,
+  auto-wrapped under `/api` by `APIApplicationRoutingConfigurator`, so the full path is
   `/api/links/{deeplink_uuid}`. No exception or special routing — deeplinks follow the same pattern as
   every other feature.
 - **Plain `KeyValueRepo`, no cache.** Deeplinks are write-once (mint) and read-rarely (only when a

@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.email.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
 import dev.inmo.wishlist.features.email.common.EmailConstants
 import dev.inmo.wishlist.features.email.server.EmailFeature
@@ -24,7 +24,7 @@ import io.ktor.server.routing.route
  * Ktor routing configurator for the email feature.
  *
  * Registers five endpoints under the `/email` path prefix (auto-prefixed to `/api/email` by the
- * server's `InternalApplicationRoutingConfigurator`):
+ * server's `APIApplicationRoutingConfigurator`):
  *
  * - `GET  /email/enabled`   — public; returns whether SMTP delivery is configured.
  * - `POST /email/sendTest`  — bearer; the caller identity is passed to [feature] which enforces
@@ -45,7 +45,7 @@ import io.ktor.server.routing.route
  */
 class EmailRoutingsConfigurator(
     private val feature: EmailFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
 
     override fun Route.invoke() {
         route(EmailConstants.prefixPathPart) {

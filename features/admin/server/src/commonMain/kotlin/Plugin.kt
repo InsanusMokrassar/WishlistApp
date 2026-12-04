@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.admin.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.admin.common.Constants
 import dev.inmo.wishlist.features.admin.server.configurators.AdminRoutingsConfigurator
@@ -36,7 +36,7 @@ object Plugin : StartPlugin {
             FeatureRolesRegistry.Requirement(Constants.adminPanelFunctionalityId, SuperAdminRole)
         }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             AdminRoutingsConfigurator(
                 adminFeature = get(),
                 usersRepo = get<UsersRepo>(),

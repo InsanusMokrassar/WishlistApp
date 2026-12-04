@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.currency.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.currency.common.CurrencyConstants
 import dev.inmo.wishlist.features.currency.common.CurrencyFeature
 import io.ktor.http.HttpStatusCode
@@ -21,7 +21,7 @@ import io.ktor.server.routing.route
  */
 class CurrencyRoutingsConfigurator(
     private val feature: CurrencyFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         route(CurrencyConstants.prefixPathPart) {
             get(CurrencyConstants.enabledPathPart) {

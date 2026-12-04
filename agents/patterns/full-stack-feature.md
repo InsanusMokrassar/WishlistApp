@@ -86,7 +86,7 @@ Keep each routing element in the server module's `configurators` package and bin
 A class under `configurators` installs routes using the shared path. It decodes the request, resolves any caller identity, invokes the typed server feature and translates its result into the existing HTTP response. A service implementing that feature handles the domain operation and requests a repository where storage is involved. The repository keeps its transaction boundaries, cache policy and Exposed queries. Follow the [repository layout](../roles/feature-layout.md#package-layout) for database implementations.
 
 ```kotlin
-class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationRoutingConfigurator.Element {
+class EntryRoutingConfigurator(private val feature: EntryFeature) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         get(EntryConstants.readPath) {
             call.respondText(feature.getEntryText())
@@ -95,7 +95,7 @@ class EntryRoutingConfigurator(private val feature: EntryFeature) : ApplicationR
 }
 ```
 
-In the server plugin, bind the service to its feature interface and register the configurator with `singleWithRandomQualifier<ApplicationRoutingConfigurator.Element>`. The shared server configurator installs feature routes below `/api`. [Server routing](server-routes.md) · [Repository pattern](crud-repo.md)
+In the server plugin, bind the service to its feature interface and register the configurator with `singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element>`. `APIApplicationRoutingConfigurator` installs feature routes below `/api`. [Server routing](server-routes.md) · [Repository pattern](crud-repo.md)
 
 ## Client
 

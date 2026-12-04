@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.auth.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.common.AuthConstants
 import dev.inmo.wishlist.features.auth.common.models.CompletePasswordChangeRequest
 import dev.inmo.wishlist.features.auth.common.models.PasswordChangeEmailRequest
@@ -29,7 +29,7 @@ import kotlinx.coroutines.CancellationException
  */
 class PasswordChangeRoutingsConfigurator(
     private val feature: ServerPasswordChangeFeature?,
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     /** Installs authenticated issuance and anonymous approval-completion routes. */
     override fun Route.invoke() {
         route(AuthConstants.prefixPathPart) {

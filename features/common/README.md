@@ -10,7 +10,7 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 ## Routes
 
-> The echo path below is served under the global `/api` prefix (e.g. `/api/echo/echo`). The prefix is applied centrally by `features/common/server` (`InternalApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
+> The echo path below is served under the global `/api` prefix (e.g. `/api/echo/echo`). The prefix is applied centrally by `features/common/server` (`APIApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
 
 | Method | Path | Auth | Body / Response | Description |
 |--------|------|------|-----------------|-------------|

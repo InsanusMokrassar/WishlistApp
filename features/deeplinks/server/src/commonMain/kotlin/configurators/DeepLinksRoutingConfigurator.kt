@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.deeplinks.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.deeplinks.common.DeepLinksConstants
 import dev.inmo.wishlist.features.deeplinks.common.models.DeepLinkId
 import dev.inmo.wishlist.features.deeplinks.common.models.HandleResult
@@ -16,8 +16,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Registers the user-facing deeplink route `GET {id}` under [DeepLinksConstants.linksPrefixPathPart],
- * resolving to `/api/links/{deeplink_uuid}` once `InternalApplicationRoutingConfigurator` wraps every
- * [ApplicationRoutingConfigurator.Element] under the global `/api` prefix.
+ * resolving to `/api/links/{deeplink_uuid}` once `APIApplicationRoutingConfigurator` wraps every
+ * [APIApplicationRoutingConfigurator.Element] under the global `/api` prefix.
  *
  * Status mapping: blank/missing id -> 400; [HandleResult.NotFound]/[HandleResult.Unhandled] -> 404;
  * [HandleResult.Handled.Common] -> 200; [HandleResult.Handled.Redirect] -> 302. A present-but-bogus id is a normal lookup miss (404), since
@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
  */
 class DeepLinksRoutingConfigurator(
     private val service: DeepLinksService
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     /** Installs the public read-only deeplink resolution route. */
     override fun Route.invoke() {
         route(DeepLinksConstants.linksPrefixPathPart) {

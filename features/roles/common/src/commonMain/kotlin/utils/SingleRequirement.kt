@@ -9,7 +9,7 @@ import org.koin.core.module.Module
  * Registers one [dev.inmo.wishlist.features.roles.common.FeatureRolesRegistry.Requirement] into the Koin module so [dev.inmo.wishlist.features.roles.common.MapFeatureRolesRegistry]
  * collects it via `getAllDistinct`. Uses a random qualifier under the hood, so any number of
  * requirements may be contributed — from any feature's `setupDI` — without qualifier collisions,
- * mirroring how `ApplicationRoutingConfigurator.Element`s are contributed with
+ * mirroring how `APIApplicationRoutingConfigurator.Element`s are contributed with
  * `singleWithRandomQualifier` and aggregated with `getAllDistinct` in `features/common/server`.
  *
  * @param createdAtStart Whether the requirement is instantiated eagerly at Koin start (default `false`).

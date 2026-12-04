@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.sample.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import kotlinx.serialization.json.JsonObject
 import org.koin.core.Koin
@@ -21,7 +21,7 @@ object Plugin : StartPlugin {
 
         single<SampleFeature> { get<SimpleSampleFeatureService>() }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             SampleRoutingsConfigurator(get())
         }
     }

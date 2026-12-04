@@ -32,11 +32,11 @@ MainKt (microutils launcher)
             │    ├─ Sessions (extensible)
             │    ├─ StatusPages (extensible)
             │    ├─ CachingHeaders (extensible)
-            │    ├─ Echo routing element
-            │    └─ Static file serving at site root `/` (from config.staticFolders)
+            │    └─ ApplicationRoutingConfigurator (site-root routes)
+            │         ├─ APIApplicationRoutingConfigurator (feature routes under /api)
+            │         └─ Static file serving at site root `/` (from config.staticFolders)
             ├─ creates EmbeddedServer<Netty> with 32-thread pool
-            │    └─ installs all KtorApplicationConfigurator instances
-            │    └─ mounts the collected feature route elements under the shared /api prefix
+            │    ├─ installs application plugins before ApplicationRoutingConfigurator
             │    └─ installs CallLogging (TRACE in debug, WARN in prod)
             └─ starts server (blocking)
 ```

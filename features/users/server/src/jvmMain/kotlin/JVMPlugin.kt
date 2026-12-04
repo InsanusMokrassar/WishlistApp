@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.users.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.users.server.configurators.UsersRoutingsConfigurator
 import kotlinx.serialization.json.JsonObject
@@ -19,7 +19,7 @@ object JVMPlugin : StartPlugin {
         with(dev.inmo.wishlist.features.users.common.JVMPlugin) { setupDI(config) }
         with(Plugin) { setupDI(config) }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             UsersRoutingsConfigurator(get())
         }
     }

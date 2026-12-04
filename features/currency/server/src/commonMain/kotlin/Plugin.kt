@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.currency.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.currency.common.CurrencyFeature
 import dev.inmo.wishlist.features.currency.server.configurators.CurrencyRoutingsConfigurator
@@ -52,7 +52,7 @@ object Plugin : StartPlugin {
         }
         single<CurrencyFeature> { get<OpenExchangeRatesService>() }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             CurrencyRoutingsConfigurator(get())
         }
     }

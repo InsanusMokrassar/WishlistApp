@@ -4,7 +4,7 @@ import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigur
 import dev.inmo.micro_utils.repos.set
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.files.common.models.RegisteredFileMetaInfo
-import dev.inmo.wishlist.features.common.server.configurators.InternalApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.files.common.repo.FilesMetaInfoRepo
 import dev.inmo.wishlist.features.files.common.repo.FilesRepo
 import dev.inmo.wishlist.features.files.common.repo.UserAvatarsRepo
@@ -89,7 +89,7 @@ class FilesRoutesTest {
                 }
             }
         )
-        val elements = app.koin.getAll<ApplicationRoutingConfigurator.Element>()
+        val api = APIApplicationRoutingConfigurator(app.koin.getAll<APIApplicationRoutingConfigurator.Element>())
         application {
             install(ContentNegotiation) {
                 json()
@@ -101,7 +101,7 @@ class FilesRoutesTest {
                     }
                 }
             }
-            with(InternalApplicationRoutingConfigurator(elements)) {
+            with(ApplicationRoutingConfigurator(listOf(api))) {
                 configure()
             }
         }

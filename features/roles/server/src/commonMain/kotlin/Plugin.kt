@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.roles.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.roles.server.configurators.RolesRoutingsConfigurator
 import dev.inmo.wishlist.features.roles.server.services.RolesFeatureService
@@ -16,7 +16,7 @@ import org.koin.core.module.Module
  *
  * Registers [RolesFeatureService] bound to [RolesFeature] (consulting `FeatureRolesRegistry` +
  * `ReadRolesRepo`, both wired by `roles/common`), and [RolesRoutingsConfigurator] as an
- * [ApplicationRoutingConfigurator.Element] so the `/roles/isFunctionalityAvailable/{...}` endpoint is
+ * [APIApplicationRoutingConfigurator.Element] so the `/roles/isFunctionalityAvailable/{...}` endpoint is
  * served.
  */
 object Plugin : StartPlugin {
@@ -24,7 +24,7 @@ object Plugin : StartPlugin {
         single<RegistrationRoleLifecycle> { RolesRegistrationRoleLifecycle(get()) }
         single<UserRoleAuthorization> { RolesUserRoleAuthorization(get()) }
         single<RolesFeature> { RolesFeatureService(get(), get()) }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             RolesRoutingsConfigurator(get())
         }
     }
