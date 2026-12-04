@@ -58,6 +58,16 @@ email storage, and verification request), `features/admin/client` (root-only use
 
 ## Architecture Notes
 
+### Web profile editor layout
+
+The Web editor presents profile controls alongside separate owner-only email and password sections. The email section groups verification actions and the editable address. The password section offers the existing password-email action. The verification row wraps its outlined Resend and neutral Refresh controls. The email save action is primary. Both private sections render only when owner eligibility and both the collected and immediate navigation targets match the bound user. Avatar and administrator controls retain their independent permissions.
+
+The footer follows the editor grid. Administrators receive Save, Back, and Delete in that order, with the existing save and loading guards. Other users receive Back. The wrapping row keeps actions reachable at narrow widths. Back retains the existing dirty-edit confirmation behavior.
+
+At widths of 760 CSS pixels or less, the editor-local stylesheet uses `.app:has(...)` to adjust only the shell containing the editor. This depends on the Calm `app`, `main`, and `content` roles supplied by Scaffold and the `sidebar` role supplied by Sidebar, as well as browser support for `:has()`. Changes to those shell classes or markup must preserve the scoped layout. The shell stacks, the sidebar scrolls, and the content and panels use compact padding. When the editor leaves the DOM, the ordinary shell layout returns.
+
+Pinned Chromium 136 served checks covered 320 × 800 and 375 × 812 CSS-pixel viewports, stacked panels, reachable controls, no horizontal overflow, and restoration after leaving Settings for My Wishlists. The final candidate also passed the served editor matrix and the paired keyboard comparison. The comparison confirmed the existing confirmation path. Detailed evidence stays with task progress. See the [browser gate guide](../../../README.md#served-web-browser-verification) for the general verification setup.
+
 The advisory clock constructor accepts DateTime directly; legacy Long-clock overloads are not supported.
 
 - **Email timestamps:** Owner-email snapshots, cooldown restriction state, and the advisory clock use
