@@ -34,7 +34,7 @@ After an interrupted request, re-read the task. Repeat the action with the same 
 
 ## Publish and close
 
-Follow [Git delivery](GIT.md) for permission to push, open a PR or merge. Create or reuse a single PR from the branch reported by `locate`, targeting the configured repository's default branch. The PR description owns the backlink on a dedicated line with the form `OpenProject https://op.inmodev.ru/projects/wishlists/work_packages/ID`. Keep review notes and other authored PR text. An imported task can own an existing branch through this backlink.
+Follow [Git delivery](GIT.md) for permission to push, open a PR or merge. Create or reuse a single PR from the branch reported by `locate`, targeting the configured repository's default branch. Include the [required screenshots](GIT.md#screenshots-for-visual-changes) for appearance changes. The PR description owns the backlink on a dedicated line with the form `OpenProject https://op.inmodev.ru/projects/wishlists/work_packages/ID`. Keep review notes and other authored PR text. An imported task can own an existing branch through this backlink.
 
 When a verified revision is available in the authorized PR, run `python3 scripts/work_package.py link ID --report REPORT.md` from that revision's worktree. The helper checks the backlink, target repository, base branch and equality of the local commit, remote branch and PR head. It appends the PR link and revision to the card. Use the existing [GitHub review commands](SHORTCUTS.md#operator-feedback) for follow-up feedback.
 
