@@ -1,6 +1,7 @@
 """Exercise the public round commands on task records in a disposable directory."""
 
 import json
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 import sys
@@ -70,6 +71,23 @@ class TaskScoresTest(unittest.TestCase):
         second = json.loads(subprocess.check_output(command))
         self.assertEqual((8.5, 8.5, "ready_for_delivery"),
                          (second["mean_quality"], second["weighted_target"], second["decision"]))
+
+    def test_mean_quality_tolerance_uses_the_exact_relative_boundary(self):
+        for security, expected in [(6.675, "ready_for_delivery"), (7, "ready_for_delivery"),
+                                   (6.674999, "next_round")]:
+            with self.subTest(security=security):
+                result = self.review(9, security)
+                self.assertEqual(expected, result["decision"])
+                self.assertEqual(Fraction(33, 4), result["weighted_target"])
+                self.assertEqual(Fraction(627, 80), result["minimum_mean_quality"])
+
+    def test_mean_quality_tolerance_still_requires_verified_items_and_individual_targets(self):
+        blocked = self.review(9, 7, ["CK-Unverified"])
+        self.assertEqual(["CK-Unverified"], blocked["unresolved"])
+        self.assertEqual("next_round", blocked["decision"])
+        below_target = self.review(8.999, 7)
+        self.assertEqual(["architect"], below_target["below_target"])
+        self.assertEqual("next_round", below_target["decision"])
 
     def test_unrounded_complexity_boundaries(self):
         self.targets["designer"] = {"weight": 2, "target": 8}
