@@ -14,13 +14,12 @@ jobs:
         uses: actions/setup-java@v1
         with:
           java-version: 17
-      - name: Configure Gradle memory
-        run: |
-          printf "\norg.gradle.jvmargs=-Xmx1g -Xms500m\nkotlin.daemon.jvmargs=-Xmx1g -Xms500m\norg.gradle.daemon=false" >> gradle.properties
       - name: Log into registry
         uses: docker/login-action@28218f9b04b4f3f62068d7b6ce6ca5b26e35336c
         with:
           username: ${{ secrets.DOCKER_LOGIN }}
           password: ${{ secrets.DOCKER_PASSWORD }}
       - name: Deploy
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
         run: cd ./server && ./nonsudo.deploy.sh

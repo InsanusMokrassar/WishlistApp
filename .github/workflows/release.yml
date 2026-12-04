@@ -45,7 +45,7 @@ jobs:
       - name: Generate release notes
         run: |
           chmod +x ./changelog_info_retriever
-          ./changelog_info_retriever 0.1.0 CHANGELOG.md > release_body.md
+          ./changelog_info_retriever "${GITHUB_REF_NAME#v}" CHANGELOG.md > release_body.md
           cat release_body.md
 
       - name: Create release and upload Linux artifacts

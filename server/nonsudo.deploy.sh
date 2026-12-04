@@ -14,8 +14,13 @@ function assert_success() {
 }
 
 app=wishlists
-version=0.0.2
+version=$(sed -n 's/^version=//p' ../gradle.properties)
 server=insanusmokrassar
+
+if [ -z "$version" ]; then
+    send_notification "Missing project version in gradle.properties"
+    exit 1
+fi
 
 assert_success ../gradlew clean
 assert_success ../gradlew build
