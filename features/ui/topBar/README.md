@@ -32,6 +32,9 @@ None — client-only UI feature.
 
 ## Architecture Notes
 
+- On Web the top bar stays in the scaffold's main column while content scrolls;
+  compact breadcrumbs wrap as needed. [Shell layout](../scaffold/README.md#architecture-notes)
+
 - `TopBarView` per platform renders the auth widget via
   `InjectNavigationChain<ViewConfig> { InjectNavigationNode(AuthViewConfig()) }`.
   The embedded chain delegates authentication presentation and state to the existing auth feature. [Auth guide](../auth/README.md)

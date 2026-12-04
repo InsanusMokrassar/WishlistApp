@@ -182,18 +182,47 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
     /** `.new` — "new list" call-to-action modifier (styled by `.listcard.new`). */
     val new by style {}
 
+    /** Inclusive viewport width for the compact Web shell and layouts that follow it. */
+    val compactMaxWidth = 760.px
+
+    val secondaryNavOpen by style { }
+    val moreNav by style { }
+    val compactNavLabel by style { property("display", "none") }
+    val desktopNavLabel by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("display", "none") }
+        }
+    }
+
     // ---- component classes ----
 
     /** `.app` — full-height flex shell holding the sidebar and main column. */
     val app by style {
-        property("display", "flex"); property("height", "100vh"); property("overflow", "hidden")
+        property("display", "flex"); property("height", "100vh"); property("height", "100dvh")
+        property("overflow", "hidden")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("flex-direction", "column") }
+        }
+    }
+
+    val navigationSlot by style {
+        property("order", "-1"); property("flex-shrink", "0"); property("display", "flex")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("order", "0") }
+        }
     }
 
     /** `.sidebar` — fixed-width left navigation column (with its `.spacer` push). */
     val sidebar by style {
         property("width", "var(--cs-sidebar-w)"); property("flex-shrink", "0"); property("background", "var(--cs-surface)")
         property("border-right", "1px solid var(--cs-line)"); property("display", "flex"); property("flex-direction", "column")
-        property("padding", "16px 12px")
+        property("padding", "16px 12px"); property("overflow-y", "auto")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("width", "100%"); property("padding", "0"); property("border-right", "0")
+                property("border-top", "1px solid var(--cs-line)"); property("overflow", "visible")
+            }
+        }
         className(spacer) style { property("flex", "1") }
     }
 
@@ -201,6 +230,9 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
     val logo by style {
         property("display", "flex"); property("align-items", "center"); property("gap", "9px"); property("font-weight", "800"); property("font-size", "16px")
         property("letter-spacing", "-.01em"); property("padding", "6px 8px 16px")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("display", "none") }
+        }
         className(mk) style {
             property("width", "22px"); property("height", "22px"); property("border-radius", "7px"); property("background", "var(--cs-accent)")
             property("display", "grid"); property("place-items", "center"); property("flex-shrink", "0")
@@ -241,6 +273,40 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         }
     }
 
+    val primaryNav by style {
+        className(navitem) + className(moreNav) style { property("display", "none") }
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("display", "grid"); property("grid-template-columns", "repeat(4, minmax(0, 1fr))")
+                property("gap", "2px"); property("padding", "4px 4px calc(4px + env(safe-area-inset-bottom))")
+            }
+            className(navitem) + className(moreNav) style { property("display", "flex") }
+            className(navitem) style {
+                property("position", "relative"); property("display", "flex"); property("flex-direction", "column")
+                property("justify-content", "center"); property("gap", "3px"); property("min-height", "48px")
+                property("padding", "4px"); property("font-size", "12px"); property("text-align", "center")
+                className(compactNavLabel) style { property("display", "inline") }
+                className(count) style {
+                    property("position", "absolute"); property("top", "2px"); property("right", "4px")
+                    property("padding", "0 4px")
+                }
+            }
+        }
+    }
+
+    val secondaryNav by style {
+        property("display", "flex"); property("flex-direction", "column"); property("flex", "1")
+        property("overflow-wrap", "anywhere")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("display", "none") }
+            self + className(secondaryNavOpen) style {
+                property("display", "block"); property("order", "-1"); property("overflow-y", "auto")
+                property("overscroll-behavior", "contain"); property("max-height", "min(40dvh, 320px)")
+                property("padding", "8px 12px"); property("border-bottom", "1px solid var(--cs-line)")
+            }
+        }
+    }
+
     /** `.me` — bottom profile row (hover, `.av` avatar, `.nm` name with its `small` caption). */
     val me by style {
         property("display", "flex"); property("align-items", "center"); property("gap", "10px"); property("padding", "9px 8px"); property("border-top", "1px solid var(--cs-line)")
@@ -255,13 +321,18 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
 
     /** `.main` — the column right of the sidebar (top bar over scrolling content). */
     val main by style {
-        property("flex", "1"); property("display", "flex"); property("flex-direction", "column"); property("min-width", "0")
+        property("flex", "1"); property("display", "flex"); property("flex-direction", "column"); property("min-width", "0"); property("min-height", "0")
     }
 
     /** `.topbar` — top action bar (with its `.sp` spacer and `.kbd` shortcut chip). */
     val topbar by style {
         property("height", "var(--cs-topbar-h)"); property("flex-shrink", "0"); property("display", "flex"); property("align-items", "center"); property("gap", "14px")
         property("padding", "0 24px"); property("border-bottom", "1px solid var(--cs-line)"); property("background", "var(--cs-surface)")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("padding", "0 12px"); property("gap", "8px") }
+            className(sp) style { property("display", "none") }
+            className(kbd) style { property("display", "none") }
+        }
         className(sp) style { property("flex", "1") }
         className(kbd) style {
             property("font-size", "11px"); property("color", "var(--cs-faint)"); property("border", "1px solid var(--cs-line-2)"); property("border-radius", "5px")
@@ -271,19 +342,23 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
 
     /** `.search` — top-bar search field (with its `svg` glyph and bare `input`). */
     val search by style {
-        property("flex", "1"); property("max-width", "380px"); property("display", "flex"); property("align-items", "center"); property("gap", "9px")
+        property("flex", "1"); property("min-width", "0"); property("max-width", "380px"); property("display", "flex"); property("align-items", "center"); property("gap", "9px")
         property("background", "var(--cs-bg)"); property("border", "1px solid var(--cs-line-2)"); property("border-radius", "9px"); property("padding", "8px 12px")
         property("color", "var(--cs-faint)"); property("font-size", "13.5px"); property("cursor", "text")
         "svg" style { property("width", "15px"); property("height", "15px"); property("flex-shrink", "0") }
         "input" style {
             property("border", "none"); property("background", "none"); property("outline", "none"); property("font-family", "inherit"); property("font-size", "13.5px")
-            property("color", "var(--cs-ink)"); property("flex", "1"); property("padding", "0")
+            property("color", "var(--cs-ink)"); property("min-width", "0"); property("flex", "1"); property("padding", "0")
         }
     }
 
     /** `.content` — the scrolling content area below the top bar. */
     val content by style {
-        property("flex", "1"); property("overflow-y", "auto"); property("padding", "26px 28px 60px")
+        property("flex", "1"); property("min-height", "0"); property("overflow", "auto")
+        property("padding", "26px 28px 60px")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("padding", "16px 12px 32px") }
+        }
     }
 
     /** `.crumb` — breadcrumb row (links `a`, current `b`, `.sep` separators). */
@@ -301,6 +376,10 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
     val crumbbar by style {
         property("padding", "14px 28px 0")
         className(crumb) style { property("margin-bottom", "0") }
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("padding", "10px 12px 0"); property("overflow-wrap", "anywhere") }
+            className(crumb) style { property("flex-wrap", "wrap") }
+        }
     }
 
     /** `.btn` — action button: base + `.primary`/`.ghost`/`.danger` variants, `.sm`/`.block` modifiers, hover, disabled. */
@@ -345,6 +424,10 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         property("display", "flex"); property("justify-content", "space-between"); property("align-items", "flex-start"); property("gap", "20px"); property("margin-bottom", "4px")
         "h1" style { property("font-size", "var(--cs-h1)"); property("font-weight", "800"); property("letter-spacing", "-.02em"); property("margin", "0") }
         className(acts) style { property("display", "flex"); property("gap", "8px"); property("flex-shrink", "0") }
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("flex-wrap", "wrap"); property("gap", "10px"); property("overflow-wrap", "anywhere") }
+            className(acts) style { property("flex-wrap", "wrap"); property("max-width", "100%") }
+        }
     }
 
     /** `.subline` — muted secondary line under a page title. */
@@ -510,7 +593,7 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
             self + lastChild style { property("border-bottom", "none") }
         }
         className(actbar) style { property("display", "flex"); property("align-items", "center"); property("gap", "9px"); property("margin", "22px 0 26px") }
-        cssMedia(mediaMaxWidth(760.px)) {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
             self style { property("grid-template-columns", "1fr"); property("gap", "20px") }
         }
     }
@@ -550,6 +633,9 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         property("background", "var(--cs-ink)"); property("color", "#fff"); property("font-size", "13.5px"); property("font-weight", "600"); property("padding", "12px 18px")
         property("border-radius", "11px"); property("box-shadow", "var(--cs-shadow-lg)"); property("opacity", "0"); property("pointer-events", "none"); property("transition", ".25s")
         property("display", "flex"); property("align-items", "center"); property("gap", "10px"); property("z-index", "200")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("bottom", "calc(72px + env(safe-area-inset-bottom))") }
+        }
         self + className(show) style { property("opacity", "1"); property("transform", "translateX(-50%) translateY(0)") }
         className(ok) style {
             property("color", "#6ee7a8"); property("display", "grid"); property("place-items", "center")

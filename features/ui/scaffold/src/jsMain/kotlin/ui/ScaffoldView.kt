@@ -21,10 +21,8 @@ import org.koin.core.parameter.parametersOf
 /**
  * JS Compose-HTML view for the scaffold layout.
  *
- * Renders up to three navigation sub-chains laid out as:
- * - top slot: full-width row at the top
- * - left slot: fixed left column below the top slot
- * - main slot: flexible area filling remaining width and height
+ * The top and main slots share a column. The navigation slot sits beside the column on
+ * desktop and below it on compact screens.
  *
  * A slot is only rendered when the corresponding config in [ScaffoldViewConfig] is non-null.
  *
@@ -75,14 +73,7 @@ class ScaffoldView(
         super.onDraw()
         val cfg = viewModel.config
 
-        // Calm Studio shell: a full-height left sidebar next to a main column that stacks the top
-        // bar over a scrolling content area. Class names (`app`, `main`, `content`) come from the
-        // Calm Studio stylesheet (`CalmStudioStyleSheet` in `features/common/client`); each slot view
-        // owns its own block class (the sidebar renders `.sidebar`, the top bar renders `.topbar`).
         Div({ classes(CalmStudioStyleSheet.app) }) {
-            cfg.leftConfig?.let { leftConfig ->
-                ScaffoldSlot(LeftNavigationChainId, leftConfig)
-            }
             Div({ classes(CalmStudioStyleSheet.main) }) {
                 cfg.topConfig?.let { topConfig ->
                     ScaffoldSlot(TopNavigationChainId, topConfig)
@@ -91,6 +82,11 @@ class ScaffoldView(
                     cfg.mainConfig?.let { mainConfig ->
                         ScaffoldSlot(MainNavigationChainId, mainConfig)
                     }
+                }
+            }
+            cfg.leftConfig?.let { leftConfig ->
+                Div({ classes(CalmStudioStyleSheet.navigationSlot) }) {
+                    ScaffoldSlot(LeftNavigationChainId, leftConfig)
                 }
             }
             // Single app-wide toast host (position: fixed, so DOM placement is cosmetic).
