@@ -355,4 +355,19 @@ object UsersListStrings {
     val avatarPlaceholderAlt = buildStringResource("User avatar placeholder") {
         IetfLang.Russian("Заполнитель аватара пользователя")
     }
+
+    /** Heading for the profile details panel. */
+    val profileSectionLabel = buildStringResource("Profile") {
+        IetfLang.Russian("Профиль")
+    }
+
+    /** Heading for the password request panel. */
+    val passwordSectionLabel = buildStringResource("Password") {
+        IetfLang.Russian("Пароль")
+    }
+
+    /** Heading for the email settings panel. */
+    val emailSectionLabel = buildStringResource("Email") {
+        IetfLang.Russian("Электронная почта")
+    }
 }

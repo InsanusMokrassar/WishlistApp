@@ -14,11 +14,15 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.promise
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.compose.web.renderComposable
 import org.koin.core.context.startKoin
 import org.koin.dsl.module
 import org.w3c.dom.HTMLButtonElement
+import org.w3c.dom.HTMLInputElement
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -54,7 +58,9 @@ class UserEditViewBrowserTest {
         JSPlugin.startPlugin(application.koin)
         val chain = NavigationChain<ViewConfig>(
             parentNode = null,
-            nodeFactory = NavigationNodeFactory { navigationChain, config ->
+            nodeFactory = NavigationNodeFactory {
+                navigationChain,
+                config ->
                 val edit = config as? UserEditViewConfig
                 if (edit == null) NavigationNode.Empty(navigationChain, config)
                 else UserEditView(navigationChain, edit)
@@ -90,7 +96,12 @@ class UserEditViewBrowserTest {
         val response = CompletableDeferred<PasswordChangeEmailRequestResult?>()
         val model = UserEditTestUsersModel(
             initialUserId = ownerId,
-            initialProfile = EmailProfile(ownerId.long, email, emailApproved = true),
+            initialProfile = EmailProfile(
+                ownerId.long,
+                email,
+                emailApproved = true,
+                pendingEmail = Email("pending@example.com"),
+            ),
         ).apply {
             passwordChangeRequestHandler = { response.await() }
         }
@@ -105,7 +116,9 @@ class UserEditViewBrowserTest {
         JSPlugin.startPlugin(application.koin)
         val chain = NavigationChain<ViewConfig>(
             parentNode = null,
-            nodeFactory = NavigationNodeFactory { navigationChain, config ->
+            nodeFactory = NavigationNodeFactory {
+                navigationChain,
+                config ->
                 val edit = config as? UserEditViewConfig
                 if (edit == null) NavigationNode.Empty(navigationChain, config)
                 else UserEditView(navigationChain, edit)
@@ -121,6 +134,41 @@ class UserEditViewBrowserTest {
             val requestButton = requireNotNull(fixture.passwordChangeRequestButton())
             assertNotNull(fixture.host.querySelector(".fieldset > .fieldset > #settings-email"))
             fixture.awaitRenderedState("enabled owner password-change action") { !requestButton.disabled }
+            val orderedControls = fixture.host.querySelectorAll("#settings-email-pending, #settings-email, button")
+            val controls = (0 until orderedControls.length).mapNotNull {
+                orderedControls.item(it)
+            }
+            val resend = controls.filterIsInstance<HTMLButtonElement>().first {
+                it.textContent == "Resend verification"
+            }
+            val refresh = controls.filterIsInstance<HTMLButtonElement>().first {
+                it.textContent == "Refresh email status"
+            }
+            val save = controls.filterIsInstance<HTMLButtonElement>().first {
+                it.textContent == "Save and send verification"
+            }
+            val pending = requireNotNull(fixture.host.querySelector("#settings-email-pending"))
+            val draft = requireNotNull(fixture.host.querySelector("#settings-email"))
+            assertEquals(
+                resend.parentElement?.parentElement,
+                refresh.parentElement,
+            )
+            assertTrue(controls.indexOf(pending) < controls.indexOf(resend))
+            assertTrue(controls.indexOf(resend) < controls.indexOf(refresh))
+            assertTrue(controls.indexOf(refresh) < controls.indexOf(draft))
+            assertTrue(controls.indexOf(draft) < controls.indexOf(save))
+            assertEquals(
+                listOf(
+                    "button",
+                    "button",
+                    "button",
+                ),
+                listOf(
+                    resend.type,
+                    refresh.type,
+                    save.type,
+                ),
+            )
             assertFalse(requestButton.disabled)
 
             requestButton.click()
@@ -241,7 +289,8 @@ class UserEditViewBrowserTest {
             ownerId,
             privateEmailMustBeHidden = false,
             settled = { model.profileReads > 0 },
-            afterInitialRender = { fixture ->
+            afterInitialRender = {
+                fixture ->
                 assertNotNull(fixture.passwordChangeRequestButton())
                 holdRefresh = true
                 val buttons = fixture.host.querySelectorAll("button")
@@ -280,7 +329,9 @@ class UserEditViewBrowserTest {
         JSPlugin.startPlugin(application.koin)
         val chain = NavigationChain<ViewConfig>(
             parentNode = null,
-            nodeFactory = NavigationNodeFactory { navigationChain, config ->
+            nodeFactory = NavigationNodeFactory {
+                navigationChain,
+                config ->
                 val edit = config as? UserEditViewConfig
                 if (edit == null) NavigationNode.Empty(navigationChain, config)
                 else UserEditView(navigationChain, edit)
@@ -316,6 +367,293 @@ class UserEditViewBrowserTest {
         } finally {
             composition?.let { fixture.dispose(it, view, chain, chainJob, application) }
                 ?: fixture.disposeUncomposed(view, chain, chainJob, application)
+        }
+    }
+
+    /** Exercises independent admin and avatar permissions through the production renderer. */
+    @Test
+    fun permissionBranchesRemainIndependent() = MainScope().promise {
+        val ownerId = UserId(7L)
+        for (self in listOf(
+            true,
+            false,
+        )) {
+            val model = UserEditTestUsersModel(
+                if (self) ownerId else UserId(8L),
+                EmailProfile(
+                    ownerId.long,
+                    Email("owner@example.com"),
+                    emailApproved = true,
+                ),
+            ).apply {
+                rootState.value = self
+                avatarForOthersState.value = !self
+            }
+            val fixture = BrowserViewTestFixture.create()
+            val application = startKoin {
+                modules(
+                    module {
+                        with(JSPlugin) {
+                            setupDI(JsonObject(emptyMap()))
+                        }
+                    },
+                    module {
+                        single<UsersModel> {
+                            model
+                        }
+                    },
+                    module {
+                        single<UserEditViewInteractor> {
+                            RecordingUserEditInteractor()
+                        }
+                    },
+                )
+            }
+            JSPlugin.startPlugin(application.koin)
+            val chain = NavigationChain<ViewConfig>(
+                parentNode = null,
+                nodeFactory = NavigationNodeFactory {
+                    navigationChain,
+                    config ->
+                    val edit = config as? UserEditViewConfig
+                    if (edit == null) NavigationNode.Empty(
+                        navigationChain,
+                        config,
+                    )
+                    else UserEditView(
+                        navigationChain,
+                        edit,
+                    )
+                },
+            )
+            val chainJob = chain.start(this)
+            val view = checkNotNull(chain.push(UserEditViewConfig(ownerId)) as? UserEditView)
+            var composition: Composition? = null
+            try {
+                composition = renderComposable(fixture.host) {
+                    view.onDraw()
+                }
+                fixture.awaitRenderedState("avatar permission") {
+                    fixture.host.textContent.orEmpty().contains("Upload photo")
+                }
+                if (self) {
+                    fixture.awaitRenderedState("admin and owner controls") {
+                        fixture.host.querySelector("#settings-password") != null &&
+                            fixture.host.querySelector("#settings-email") != null
+                    }
+                    assertNotNull(fixture.passwordChangeRequestButton())
+                } else {
+                    assertEquals(
+                        null,
+                        fixture.host.querySelector("#settings-password"),
+                    )
+                    assertEquals(
+                        null,
+                        fixture.host.querySelector("#settings-email"),
+                    )
+                    assertEquals(
+                        null,
+                        fixture.passwordChangeRequestButton(),
+                    )
+                    assertFalse(fixture.host.textContent.orEmpty().contains("owner@example.com"))
+                }
+                assertEquals(
+                    self,
+                    model.rootState.value,
+                )
+                assertEquals(
+                    !self,
+                    model.avatarForOthersState.value,
+                )
+            } finally {
+                composition?.let {
+                    fixture.dispose(
+                        it,
+                        view,
+                        chain,
+                        chainJob,
+                        application,
+                    )
+                }
+                    ?: fixture.disposeUncomposed(
+                        view,
+                        chain,
+                        chainJob,
+                        application,
+                    )
+            }
+        }
+    }
+
+    /** Removes all private content when a live editor is retargeted. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun liveRetargetRemovesPrivateContentAndFeedback() = MainScope().promise {
+        val scheduler = TestCoroutineScheduler()
+        val dispatcher = StandardTestDispatcher(scheduler)
+        val ownerId = UserId(7L)
+        val model = UserEditTestUsersModel(
+            ownerId,
+            EmailProfile(
+                ownerId.long,
+                Email("owner@example.com"),
+                emailApproved = true,
+                pendingEmail = Email("pending@example.com"),
+            ),
+        ).apply {
+            passwordChangeRequestResult = PasswordChangeEmailRequestResult.DeliveryFailed
+        }
+        lateinit var capturedViewModel: UserEditViewModel
+        val fixture = BrowserViewTestFixture.create()
+        val application = startKoin {
+            modules(
+                module {
+                    with(JSPlugin) {
+                        setupDI(JsonObject(emptyMap()))
+                    }
+                },
+                module {
+                    single<UsersModel> {
+                        model
+                    }
+                },
+                module {
+                    single<UserEditViewInteractor> {
+                        RecordingUserEditInteractor()
+                    }
+                    factory {
+                        parameters ->
+                        UserEditViewModel(
+                            parameters.get(),
+                            get(),
+                            get(),
+                            dispatcher,
+                        ).also {
+                            capturedViewModel = it
+                        }
+                    }
+                },
+            )
+        }
+        JSPlugin.startPlugin(application.koin)
+        val chain = NavigationChain<ViewConfig>(
+            parentNode = null,
+            nodeFactory = NavigationNodeFactory {
+                navigationChain,
+                config ->
+                val edit = config as? UserEditViewConfig
+                if (edit == null) NavigationNode.Empty(
+                    navigationChain,
+                    config,
+                )
+                else UserEditView(
+                    navigationChain,
+                    edit,
+                )
+            },
+        )
+        val chainJob = chain.start(this)
+        val view = checkNotNull(chain.push(UserEditViewConfig(ownerId)) as? UserEditView)
+        var composition: Composition? = null
+        try {
+            composition = renderComposable(fixture.host) {
+                view.onDraw()
+            }
+            scheduler.advanceUntilIdle()
+            fixture.awaitRenderedState("owner controls") {
+                fixture.passwordChangeRequestButton()?.disabled == false
+            }
+            capturedViewModel.onEmailChanged("draft@example.com")
+            requireNotNull(fixture.passwordChangeRequestButton()).click()
+            scheduler.advanceUntilIdle()
+            fixture.awaitRenderedState("private feedback") {
+                fixture.host.textContent.orEmpty().contains("Could not send the password-change email.")
+            }
+            fixture.awaitRenderedState("private draft") {
+                (fixture.host.querySelector("#settings-email") as? HTMLInputElement)?.value == "draft@example.com"
+            }
+            assertEquals(
+                "owner@example.com",
+                (fixture.host.querySelector("#settings-email-saved") as HTMLInputElement).value,
+            )
+            assertEquals(
+                "pending@example.com",
+                (fixture.host.querySelector("#settings-email-pending") as HTMLInputElement).value,
+            )
+            fun assertPrivateContentAbsent() {
+                val text = fixture.host.textContent.orEmpty()
+                for (id in listOf(
+                    "settings-email-saved",
+                    "settings-email-pending",
+                    "settings-email",
+                )) {
+                    assertEquals(
+                        null,
+                        fixture.host.querySelector("#$id"),
+                    )
+                }
+                for (label in listOf(
+                    "Password",
+                    "Email",
+                    "Resend verification",
+                    "Refresh email status",
+                    "Save and send verification",
+                    "Could not send the password-change email.",
+                    "owner@example.com",
+                    "pending@example.com",
+                    "draft@example.com",
+                )) {
+                    assertFalse(
+                        text.contains(label),
+                        label,
+                    )
+                }
+                assertEquals(
+                    null,
+                    fixture.passwordChangeRequestButton(),
+                )
+            }
+            view.config = UserEditViewConfig(UserId(8L))
+            assertTrue(capturedViewModel.canManageOwnEmailState.value)
+            assertEquals(
+                Email("owner@example.com"),
+                capturedViewModel.ownEmailProfileState.value?.email,
+            )
+            assertEquals(
+                Email("pending@example.com"),
+                capturedViewModel.ownEmailProfileState.value?.pendingEmail,
+            )
+            assertEquals(
+                "draft@example.com",
+                capturedViewModel.emailInputState.value,
+            )
+            assertEquals(
+                PasswordChangeEmailRequestResult.DeliveryFailed,
+                capturedViewModel.passwordChangeEmailResultState.value,
+            )
+            fixture.awaitRender()
+            assertPrivateContentAbsent()
+            scheduler.advanceUntilIdle()
+            repeat(4) {
+                fixture.awaitRender()
+                assertPrivateContentAbsent()
+            }
+        } finally {
+            composition?.let {
+                fixture.dispose(
+                    it,
+                    view,
+                    chain,
+                    chainJob,
+                    application,
+                )
+            }
+                ?: fixture.disposeUncomposed(
+                    view,
+                    chain,
+                    chainJob,
+                    application,
+                )
         }
     }
 
