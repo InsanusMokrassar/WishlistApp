@@ -10,11 +10,12 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 ## Routes
 
-> All paths below are served under the global `/api` prefix (e.g. `/api/echo/echo`). The prefix is applied centrally by `features/common/server` (`InternalApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
+> The echo path below is served under the global `/api` prefix (e.g. `/api/echo/echo`). The prefix is applied centrally by `features/common/server` (`APIApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
 
 | Method | Path | Auth | Body / Response | Description |
 |--------|------|------|-----------------|-------------|
 | GET | `/echo/echo` | None | `→ String` | Server health/status ping; returns a static echo string |
+| GET | `/favicon.ico` | None | ICO bytes (`image/vnd.microsoft.icon`) | Browser icon at the site root |
 
 ## Models
 
@@ -63,3 +64,18 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 - **Logout-exit helper (`utils/SubscribeOnLoggedOut.kt`, issue #53):** `fun StateFlow<Boolean>.subscribeOnLoggedOut(scope, action)` runs `action` exactly once per genuine logged-in→logged-out transition of a login-state flow. Chain: `distinctUntilChanged().drop(1).filter { !it }.subscribeLoggingDropExceptions(scope) { action() }`. `drop(1)` discards the StateFlow's replayed current value so neither a cold start that begins logged-out nor the initial replay fires `action` — only a `true→false` change after subscription does. The helper stays generic over `StateFlow<Boolean>` (common/client has no dependency on `auth.client`); callers pass `AuthCredentialsStorage.userAuthorised`. Consumed by all six edit ViewModels (`ui/wishlist`, `ui/users`, `ui/adminPanel`) to exit an open editor to its read view on logout.
 - **Web toaster (`ui/components/Toaster.kt`):** `Toaster.show(String)` preserves the shared string publisher, while `Toaster.show(ToastNotification(message, timeout))` accepts composable text with a millisecond timeout (default `2600L`; negative values are rejected). A private `MutableSharedFlow` uses one replay/pending slot and `DROP_OLDEST`: before host mounting only the newest notification is retained, while active-host overflow drops the oldest pending notification. The single scaffold `ToastHost` consumes values sequentially, clears replay immediately after dequeue and before suspension, then displays and hides each notification; an acknowledged displayed notification is not replayed after host remount.
 - **Web design system (Calm Studio)** — the JS client's design is delivered as Kotlin, not CSS. `common/client/src/jsMain/kotlin/ui/CalmStudioStyleSheet.kt` (`object CalmStudioStyleSheet : StyleSheet(usePrefix = false)`) is the single web stylesheet. Each Calm Studio class is a root-level `val name by style { }` delegate; with `usePrefix = false` the property name is the emitted class name verbatim (`val btn` → `.btn`, `` val `content-inner` `` → `.content-inner`). A class styled only in context (e.g. `.count` via `.navitem .count`) still gets an empty **token** delegate (`val count by style {}`, declared before its users). Compound/state/descendant rules nest inside the base delegate via `self` / `self + className(primary)` / `self + hover` / `className(count) style {}` (the Style DSL "inheritance"). **No raw class strings anywhere:** every call site (`classes(CalmStudioStyleSheet.btn)`) and every nested rule references the typed `val` (hyphenated/keyword via backticks, e.g. `` CalmStudioStyleSheet.`reserved-flag` ``, `` CalmStudioStyleSheet.`val` ``). The only raw exceptions are `empty` and `right` (clash with `SelectorsScope` members) plus dead Bootstrap utility classes on the avatar views (`rounded`, `rounded-circle`, `flex-shrink-0`). Non-class selectors (`:root` `--cs-*` tokens, element reset, `::selection`, the grouped input rule, the `.empty` family) stay raw in `init`. The `t0`..`t7` tints and the one `max-width: 760px` media query are included. It self-registers via `StyleSheetsAggregator.addStyleSheet(this)` in its `init`, and is force-loaded once by `CalmStudioStyleSheet.ensureRegistered()` in `client/.../ClientJSPlugin.startPlugin`. The former `client/src/jsMain/resources/css/calm-studio.css` and its `<link>` in `index.html` were removed (only the Manrope web font link remains). Alongside it, `ui/components/` holds a `@Composable` per Calm Studio design component — actions (`CalmButton`, `IconButton`), data display (`ItemCard`, `ItemRow`, `ListCard`, `NewListCard`, `PersonCard`, `CalmPill`/`PriorityPill`, `CardBadge`, `ReservedFlag`, and the `ItemGrid`/`RowsList`/`ListCardsGrid`/`PeopleGrid` containers), layout/nav (`ContentColumn`, `PageHead`, `Subline`, `Breadcrumb`, `Toolbar`, `SegmentedControl`), forms (`CalmForm`, `FieldSet`, `CalmTextField`, `CalmTextArea`, `FormRow`, `FormHint`, `PriorityOptions`), detail (`DetailLayout`, `DetailMedia`, `DetailField`, `PriceTag`, `LinkRow`, `ActionBar`), feedback (`EmptyState`, `CalmModal` + `ModalHeader`/`ModalBody`/`ModalFooter`/`ModalTabs`, `ConfirmModal`), toast (`ToastHost`/`Toaster`), and icons (`CalmIcon`/`CalmIcons`). See the "Design System Rule (web — Calm Studio)" in `agents/CODING.md`.
+
+## Favicon
+
+The common server owns the anonymous `/favicon.ico` route and the bundled ICO.
+The Web shell requests the icon at that route, which takes precedence over the
+static mount's SPA fallback. The DI-bound `FaviconConfigurator` serves a ready
+ICO file from `faviconPath` or the bundled resource. Relative paths resolve
+against the process working directory. At startup, the server uses the bundled
+icon if `faviconPath` is omitted, `null`, or points to a missing or unreadable
+file. Restart the server after changing the setting. See the [container mount example](../../README.md#production-deployment).
+
+Run `./gradlew :wishlist.features.common.server:jvmTest browserTest --offline
+--console=plain` to check favicon delivery and the served Web application. The
+common server tests verify response bytes and media type for both icon sources
+and confirm that deep links still use the SPA fallback.

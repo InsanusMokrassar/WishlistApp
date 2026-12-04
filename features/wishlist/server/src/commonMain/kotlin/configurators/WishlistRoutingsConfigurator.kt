@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.wishlist.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.wishlist.common.Constants
@@ -46,7 +46,7 @@ import io.ktor.server.routing.route
 class WishlistRoutingsConfigurator(
     private val wishlistService: WishlistService,
     private val wishlistCopyService: WishlistCopyService
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         route(Constants.wishlistPrefixPathPart) {
             get("${Constants.wishlistGetByUserIdPathPart}/{userId}") {

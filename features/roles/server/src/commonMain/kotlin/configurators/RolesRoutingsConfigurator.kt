@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.roles.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
 import dev.inmo.wishlist.features.roles.common.models.FunctionalityId
 import dev.inmo.wishlist.features.roles.common.RolesConstants
@@ -16,7 +16,7 @@ import io.ktor.server.routing.route
  * Ktor routing configurator for the `roles` feature.
  *
  * Registers a single bearer-authenticated endpoint under `/roles` (auto-prefixed to `/api/roles` by
- * the server's `InternalApplicationRoutingConfigurator`):
+ * the server's `APIApplicationRoutingConfigurator`):
  *
  * - `GET /roles/isFunctionalityAvailable/{functionalityId}` — resolves the caller from the bearer
  *   token and returns whether that caller may access the given functionality, via [feature]. `401`
@@ -26,7 +26,7 @@ import io.ktor.server.routing.route
  */
 class RolesRoutingsConfigurator(
     private val feature: RolesFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         authenticate {
             route(RolesConstants.prefixPathPart) {

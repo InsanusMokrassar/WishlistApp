@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.booking.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.booking.server.configurators.BookingRoutingsConfigurator
 import dev.inmo.wishlist.features.booking.server.services.BookingService
@@ -14,7 +14,7 @@ import org.koin.core.module.Module
  *
  * Registers in Koin:
  * - [BookingService] — enforces booking visibility/authorization rules (owner-hidden, single-booking).
- * - [BookingRoutingsConfigurator] as [ApplicationRoutingConfigurator.Element].
+ * - [BookingRoutingsConfigurator] as [APIApplicationRoutingConfigurator.Element].
  *
  * [BookingService] depends on the booking [dev.inmo.wishlist.features.booking.common.repo.BookingRepo]
  * (provided by the booking common JVM plugin) and on the wishlist read repos
@@ -26,7 +26,7 @@ object Plugin : StartPlugin {
     override fun Module.setupDI(config: JsonObject) {
         single { BookingService(get(), get(), get()) }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             BookingRoutingsConfigurator(get())
         }
     }

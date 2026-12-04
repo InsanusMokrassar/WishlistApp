@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.wishlist.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.wishlist.server.configurators.WishlistItemRoutingsConfigurator
 import dev.inmo.wishlist.features.wishlist.server.configurators.WishlistRoutingsConfigurator
@@ -19,8 +19,8 @@ import org.koin.core.module.Module
  * - [WishlistService] — enforces caller ownership on mutable wishlist operations
  * - [WishlistItemService] — enforces parent-wishlist ownership on mutable item operations
  * - [WishlistCopyService] — persistent background queue worker for whole-wishlist deep copies
- * - [WishlistRoutingsConfigurator] as [ApplicationRoutingConfigurator.Element]
- * - [WishlistItemRoutingsConfigurator] as [ApplicationRoutingConfigurator.Element]
+ * - [WishlistRoutingsConfigurator] as [APIApplicationRoutingConfigurator.Element]
+ * - [WishlistItemRoutingsConfigurator] as [APIApplicationRoutingConfigurator.Element]
  *
  * [WishlistCopyService] depends on JVM-only repo bindings; its worker is started from
  * [JVMPlugin.startPlugin] (after the common JVM repo plugin has registered them).
@@ -42,10 +42,10 @@ object Plugin : StartPlugin {
 
         single { WishlistCopyService(get(), get(), get(), get()) }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             WishlistRoutingsConfigurator(get(), get())
         }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             WishlistItemRoutingsConfigurator(get())
         }
     }

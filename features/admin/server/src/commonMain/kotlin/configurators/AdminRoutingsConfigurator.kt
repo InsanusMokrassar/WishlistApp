@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.admin.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.repos.deleteById
 import dev.inmo.wishlist.features.admin.common.Constants
 import dev.inmo.wishlist.features.admin.common.models.NewUserWithPassword
@@ -61,7 +61,7 @@ class AdminRoutingsConfigurator(
     private val wishlistRepo: WishlistRepo,
     private val wishlistItemRepo: WishlistItemRepo,
     private val rolesFeature: RolesFeature,
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
 
     /**
      * Resolves the authenticated caller and checks the admin panel capability.

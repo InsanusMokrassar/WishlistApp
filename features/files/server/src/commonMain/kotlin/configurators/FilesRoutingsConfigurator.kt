@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.files.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
 import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.common.models.FileId
@@ -50,7 +50,7 @@ import io.ktor.server.routing.put
 class FilesRoutingsConfigurator(
     private val filesService: FilesFeature,
     private val rolesFeature: RolesFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         get(FilesConstants.metaPathTemplate) {
             val id = call.parameters[FilesConstants.fileIdParameter]?.let(::FileId) ?: run {

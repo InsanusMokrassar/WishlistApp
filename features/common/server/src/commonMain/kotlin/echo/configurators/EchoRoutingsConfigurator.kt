@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.common.server.echo.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
@@ -10,7 +10,7 @@ import dev.inmo.wishlist.features.common.server.echo.EchoFeature
 
 class EchoRoutingsConfigurator(
     private val echoFeature: EchoFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         route(EchoConstants.prefixPathPart) {
             get(EchoConstants.getEchoPathPart) {

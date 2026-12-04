@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.auth.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.parseAuthorizationHeader
@@ -19,7 +19,7 @@ import dev.inmo.wishlist.features.auth.server.ServerAuthFeature
 
 class AuthRoutingsConfigurator(
     private val authFeature: ServerAuthFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         route(AuthConstants.prefixPathPart) {
             get(AuthConstants.configPathPart) {

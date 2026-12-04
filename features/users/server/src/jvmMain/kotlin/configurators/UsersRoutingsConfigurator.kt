@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.users.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.users.common.Constants
 import dev.inmo.wishlist.features.users.server.UsersFeature
 import io.ktor.server.response.respond
@@ -17,7 +17,7 @@ import io.ktor.server.routing.route
  */
 class UsersRoutingsConfigurator(
     private val feature: UsersFeature
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         route(Constants.usersPrefixPathPart) {
             get(Constants.usersGetAllPathPart) {

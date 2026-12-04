@@ -31,7 +31,7 @@ Root user bootstrapping is handled by `features/auth/server/src/jvmMain/kotlin/J
 
 ## Routes
 
-> All paths below are served under the global `/api` prefix (e.g. `/api/admin/users/getAll`). The prefix is applied centrally by `features/common/server` (`InternalApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
+> All paths below are served under the global `/api` prefix (e.g. `/api/admin/users/getAll`). The prefix is applied centrally by `features/common/server` (`APIApplicationRoutingConfigurator`) and added on the client by `DefaultUrlHttpClientConfigurator`, which appends `/api` to the configured server base URL.
 
 All routes are under `/admin` and require bearer authentication and the `admin.panel` capability. Missing authentication yields `401`. A caller without the capability receives `403`. A non-numeric or overflowing ID on a matched route yields an empty `400`. An omitted required path segment leaves the route unmatched and yields `404`. Successful status-only operations return an empty `200`.
 
@@ -141,7 +141,7 @@ data class NewWishlist(
   - On a matched route, the shared parameter parser returns an empty `400` for a non-numeric or overflowing ID. An omitted required segment leaves the route unmatched and yields `404`. User mutations map true, false and null to empty `200`, `500` and `404` respectively. Individual handlers retain their specific conflict, cooldown and entity response mappings.
 - **Role requirement (issue #68):** this feature owns the `admin.panel` gate. `Constants.adminPanelFunctionalityId` (`admin/common`) declares the `FunctionalityId`, and `admin/server` `Plugin.setupDI` registers `FeatureRolesRegistry.Requirement(adminPanelFunctionalityId, SuperAdminRole)` via `singleRequirement` — a gate's requirement lives in the feature it gates. `admin/common` therefore `api`-depends on `roles/common`. The actual `requireAdmin()` enforcement uses `RolesFeature.isFunctionalityAvailable` with the same functionality id, so registration and enforcement both use the same mechanism.
 - **Duplicate username/email → 409:** The create, username update and full user update handlers catch `DuplicateUserFieldException` and return `409 Conflict` before their normal response mapping. The exception originates in the users repository and propagates through `UsersManagementFeature`. See the duplicate-key convention in the [users guide](../users/README.md). Full updates also map `EmailChangeCooldownException` to typed `429` with `emailChangeAllowedAt` after authorization.
-- `Plugin` — registers `UsersManagementFeature`, `AdminFeature`, and `AdminRoutingsConfigurator` as `ApplicationRoutingConfigurator.Element`.
+- `Plugin` — registers `UsersManagementFeature`, `AdminFeature`, and `AdminRoutingsConfigurator` as `APIApplicationRoutingConfigurator.Element`.
 - `JVMPlugin` — delegates to `Plugin`.
 - **Identity versus owner lifecycle:** AdminUser carries ordinary user identity, current email, and current-email approval. Pending replacement, requested-at, and cooldown deadline belong to the private external users-feature EmailProfile and are not returned by admin user reads. Root full updates still enter the shared coordinator and lifecycle-aware repository, while username-only changes preserve lifecycle state. The owner-only email read remains the existing route; no admin pending-profile endpoint is added.
 

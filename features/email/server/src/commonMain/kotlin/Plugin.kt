@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.email.server
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
 import dev.inmo.kroles.repos.RolesRepo
@@ -127,7 +127,7 @@ object Plugin : StartPlugin {
         singleRequirement {
             FeatureRolesRegistry.Requirement(EmailConstants.sendTestFunctionalityId, SuperAdminRole)
         }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             EmailRoutingsConfigurator(get())
         }
     }

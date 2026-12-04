@@ -1,6 +1,6 @@
 package dev.inmo.wishlist.features.booking.server.configurators
 
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.auth.server.utils.getCallerUserIdOrAnswerUnauthorized
 import dev.inmo.wishlist.features.booking.common.Constants
 import dev.inmo.wishlist.features.booking.common.models.BookResult
@@ -43,7 +43,7 @@ import io.ktor.server.routing.route
  */
 class BookingRoutingsConfigurator(
     private val bookingService: BookingService
-) : ApplicationRoutingConfigurator.Element {
+) : APIApplicationRoutingConfigurator.Element {
     override fun Route.invoke() {
         authenticate {
             route(Constants.bookingPrefixPathPart) {

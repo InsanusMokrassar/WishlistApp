@@ -2,7 +2,7 @@ package dev.inmo.wishlist.features.files.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
 import dev.inmo.micro_utils.ktor.server.TemporalFilesRoutingConfigurator
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.wishlist.features.files.common.FilesConstants
 import dev.inmo.wishlist.features.files.server.configurators.FilesRoutingsConfigurator
@@ -20,11 +20,11 @@ import org.koin.core.module.Module
  * Platform-agnostic startup plugin for the files server module.
  *
  * Registers in Koin:
- * - the shared MicroUtils [TemporalFilesRoutingConfigurator] as both a singleton (so [FilesService]
- *   can consume pending temp files) and an [ApplicationRoutingConfigurator.Element] (so it installs
- *   the single `POST /temp_upload` endpoint reusable by any feature)
+ * - the shared MicroUtils [TemporalFilesRoutingConfigurator] singleton, used by [FilesService]
+ *   to consume pending temp files and by an [APIApplicationRoutingConfigurator.Element] to install
+ *   `POST /api/temp_upload`
  * - [FilesService] — promotes temporal uploads into permanent storage
- * - [FilesRoutingsConfigurator] as [ApplicationRoutingConfigurator.Element] — `/files` routes
+ * - [FilesRoutingsConfigurator] as [APIApplicationRoutingConfigurator.Element] — `/files` routes
  *
  * The binary [dev.inmo.wishlist.features.files.common.repo.FilesRepo] and
  * [dev.inmo.wishlist.features.files.common.repo.FilesMetaInfoRepo] bindings are added by [JVMPlugin].
@@ -42,8 +42,11 @@ object Plugin : StartPlugin {
                 )
             )
         }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
-            get<TemporalFilesRoutingConfigurator>()
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
+            val temporalFiles = get<TemporalFilesRoutingConfigurator>()
+            APIApplicationRoutingConfigurator.Element {
+                with(temporalFiles) { invoke() }
+            }
         }
 
         single<FilesFeature> {
@@ -60,7 +63,7 @@ object Plugin : StartPlugin {
                 SuperAdminRole
             )
         }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             FilesRoutingsConfigurator(get(), get<RolesFeature>())
         }
     }

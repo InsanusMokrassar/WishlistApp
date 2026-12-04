@@ -2,7 +2,7 @@ package dev.inmo.wishlist.features.email.server
 
 import dev.inmo.kroles.repos.RolesRepo
 import dev.inmo.micro_utils.koin.getAllDistinct
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.repos.set
 import dev.inmo.wishlist.features.auth.server.Plugin as AuthServerPlugin
 import dev.inmo.wishlist.features.auth.server.ServerPasswordChangeFeature
@@ -216,7 +216,7 @@ class PasswordChangePluginTest {
                 links.handle(approvalId),
             )
 
-            val routes = koin.getAllDistinct<ApplicationRoutingConfigurator.Element>()
+            val routes = koin.getAllDistinct<APIApplicationRoutingConfigurator.Element>()
             assertEquals(1, routes.filterIsInstance<AuthRoutingsConfigurator>().size)
             assertEquals(1, routes.filterIsInstance<PasswordChangeRoutingsConfigurator>().size)
             assertEquals(1, routes.filterIsInstance<DeepLinksRoutingConfigurator>().size)
@@ -286,7 +286,7 @@ class PasswordChangePluginTest {
         try {
             val koin = graph.application.koin
             assertNull(koin.getOrNull<ServerPasswordChangeFeature>())
-            assertEquals(1, koin.getAllDistinct<ApplicationRoutingConfigurator.Element>()
+            assertEquals(1, koin.getAllDistinct<APIApplicationRoutingConfigurator.Element>()
                 .filterIsInstance<PasswordChangeRoutingsConfigurator>().size)
         } finally {
             graph.close()

@@ -1,7 +1,7 @@
 package dev.inmo.wishlist.features.auth.server
 
 import dev.inmo.micro_utils.koin.singleWithRandomQualifier
-import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -39,10 +39,10 @@ object Plugin : StartPlugin {
         single<ServerAuthFeature> { get<AuthFeatureService>() }
         single<AuthFeature> { get<AuthFeatureService>() }
 
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             AuthRoutingsConfigurator(get())
         }
-        singleWithRandomQualifier<ApplicationRoutingConfigurator.Element> {
+        singleWithRandomQualifier<APIApplicationRoutingConfigurator.Element> {
             PasswordChangeRoutingsConfigurator(getOrNull())
         }
         singleWithRandomQualifier<ApplicationAuthenticationConfigurator.Element> {

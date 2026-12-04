@@ -1,9 +1,10 @@
 package dev.inmo.wishlist.features.booking.server.configurators
 
+import dev.inmo.micro_utils.ktor.server.configurators.ApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.booking.common.models.*
 import dev.inmo.wishlist.features.booking.common.repo.BookingRepo
 import dev.inmo.wishlist.features.booking.server.services.*
-import dev.inmo.wishlist.features.common.server.configurators.InternalApplicationRoutingConfigurator
+import dev.inmo.wishlist.features.common.server.configurators.APIApplicationRoutingConfigurator
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.wishlist.common.models.*
 import dev.inmo.wishlist.features.wishlist.common.repo.WishlistItemRepo
@@ -107,8 +108,8 @@ class BookingRoutingsConfiguratorTest {
             observedItems,
             wishlists,
         )
-        val mount = InternalApplicationRoutingConfigurator(listOf(BookingRoutingsConfigurator(service)))
-        with(mount) {
+        val api = APIApplicationRoutingConfigurator(listOf(BookingRoutingsConfigurator(service)))
+        with(ApplicationRoutingConfigurator(listOf(api))) {
             configure()
         }
     }
