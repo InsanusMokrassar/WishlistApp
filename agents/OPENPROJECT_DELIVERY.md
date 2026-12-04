@@ -6,7 +6,7 @@ OpenProject holds the WishlistApp work queue. GitHub hosts the source, pull requ
 
 [Task source](task-source.json) names the trusted HTTPS OpenProject origin, project identifier and GitHub repository. The main session supplies `OPENPROJECT_TOKEN` through its environment or its host-specific `~/.codex/<host>.env` file. Use the configured host's credential and keep credentials out of the repository, task reports, command arguments and worker inputs. GitHub access uses the existing `gh` authentication.
 
-The OpenProject account needs access to the project and permission to read tasks and dependencies, update task status and add notes. The `Task` type uses `New`, `In progress`, `Review` and `Closed`. A card transitioning to another stage must have that transition available to the account's project role.
+The OpenProject account needs access to the project and permission to read work packages and dependencies, update status and add notes. The queue uses the `Task` and `Feature` types with `New`, `In progress`, `Review` and `Closed` statuses. A card transitioning to another stage must have that transition available to the account's project role.
 
 ## Intake and reservation
 

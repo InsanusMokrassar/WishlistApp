@@ -35,7 +35,7 @@ class WorkPackageTest(unittest.TestCase):
         tracker = work_package.OpenProject.__new__(work_package.OpenProject)
         tracker.project = PROJECT
         tracker.collection = Mock(side_effect=[
-            [card(1, "Review"), card(2), card(3), card(4, project="/api/v3/workspaces/3"),
+            [card(1, "Review"), card(2), card(3, kind="Feature"), card(4, project="/api/v3/workspaces/3"),
              card(5, kind="Summary task"), card(6, "Closed")],
             [{"type": "blocks", "_links": {"to": {"href": "/api/v3/work_packages/2"},
                                             "from": {"href": "/api/v3/work_packages/1"}}},
@@ -48,8 +48,12 @@ class WorkPackageTest(unittest.TestCase):
         for payload in (card(project="/api/v3/workspaces/3"), card(kind="Summary task")):
             with self.subTest(payload=payload):
                 self.tracker.call.return_value = payload
-                with self.assertRaisesRegex(work_package.DeliveryError, "outside the configured Task queue"):
+                with self.assertRaisesRegex(work_package.DeliveryError, "outside the configured work queue"):
                     work_package.WorkPackage(self.tracker, 138)
+
+    def test_accepts_an_explicit_feature_card(self):
+        self.tracker.call.return_value = card(kind="Feature")
+        self.assertEqual(138, work_package.WorkPackage(self.tracker, 138).number)
 
     def test_stage_claim_uses_lock_version_and_retry_reuses_note(self):
         self.tracker.call.return_value = card()

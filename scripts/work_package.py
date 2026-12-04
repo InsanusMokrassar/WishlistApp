@@ -23,6 +23,7 @@ IN_PROGRESS = "In progress"
 REVIEW = "Review"
 CLOSED = "Closed"
 ACTIVE = {IN_PROGRESS, REVIEW}
+WORK_TYPES = {"Task", "Feature"}
 
 
 class DeliveryError(Exception):
@@ -135,7 +136,7 @@ class OpenProject:
         query = urlencode({"sortBy": json.dumps([["priority", "desc"], ["id", "asc"]]), "pageSize": 100})
         cards = [card for card in self.collection(f"{self.project}/work_packages?{query}")
                  if card["_links"]["project"]["href"] == self.project
-                 and card["_links"]["type"]["title"] == "Task"]
+                 and card["_links"]["type"]["title"] in WORK_TYPES]
         statuses = {card["_links"]["self"]["href"]: card["_links"]["status"]["title"] for card in cards}
         blockers = self.blockers([card["id"] for card in cards if card["_links"]["status"]["title"] == NEW], statuses)
         return [card_summary(card) for card in cards
@@ -157,8 +158,8 @@ class WorkPackage:
         self.branch = f"op/{number}"
         self.card = tracker.call(self.path)
         if (self.card["id"] != number or self.card["_links"]["project"]["href"] != tracker.project
-                or self.card["_links"]["type"]["title"] != "Task"):
-            raise DeliveryError(f"Work package {number} is outside the configured Task queue")
+                or self.card["_links"]["type"]["title"] not in WORK_TYPES):
+            raise DeliveryError(f"Work package {number} is outside the configured work queue")
 
     @property
     def status(self):
