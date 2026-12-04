@@ -77,11 +77,15 @@ class WorkPackageTest(unittest.TestCase):
         self.assertIn("Accepted the task.", notes[0]["comment"]["raw"])
 
     def test_locate_reuses_imported_branch_and_rejects_multiple_prs(self):
-        self.tracker.call.return_value = card(status="In progress")
+        self.tracker.call.return_value = {**card(status="In progress"), "description": {
+            "raw": f"GitHub issue https://github.com/{CONFIG.repository}/issues/72"}}
         task = work_package.WorkPackage(self.tracker, 138)
         reviewed = pull()
+        abandoned = pull(number=69, body="Earlier attempt for #72")
+        reference = pull(number=138, body=f"| Source task | [#138]({TASK_URL}) |")
+        reference["head"]["ref"] = "chore/openproject-workflow"
         with patch.object(work_package.GitHub, "get", side_effect=[{"default_branch": "master"},
-                                                                  [[reviewed]], reviewed,
+                                                                  [[reference, abandoned, reviewed]], reviewed,
                                                                   [{"ref": "refs/heads/fix/issue-72-detekt-conventions",
                                                                     "object": {"sha": "published"}}],
                                                                   [[reviewed], [pull(number=76)]]]):
@@ -111,13 +115,15 @@ class WorkPackageTest(unittest.TestCase):
         self.assertEqual({TASK_URL}, work_package.pull_backlinks(pull(body=f"{body}\n\nOpenProject {TASK_URL}")))
 
     def test_locate_flags_an_ambiguous_reference_before_a_new_delivery(self):
-        self.tracker.call.return_value = card()
+        self.tracker.call.return_value = {**card(), "description": {
+            "raw": f"GitHub issue https://github.com/{CONFIG.repository}/issues/72"}}
         task = work_package.WorkPackage(self.tracker, 138)
-        legacy = pull(body=f"Earlier delivery for {TASK_URL}")
-        with patch.object(work_package.GitHub, "get", side_effect=[{"default_branch": "master"}, [[legacy]]]):
-            forge = work_package.GitHub(CONFIG)
-            with self.assertRaisesRegex(work_package.DeliveryError, "Reconcile the existing OpenProject reference"):
-                forge.locate(task)
+        for legacy in (pull(body="Closes #72"), pull(repository="fork/WishlistApp")):
+            with self.subTest(legacy=legacy):
+                with patch.object(work_package.GitHub, "get", side_effect=[{"default_branch": "master"}, [[legacy]]]):
+                    forge = work_package.GitHub(CONFIG)
+                    with self.assertRaisesRegex(work_package.DeliveryError, "Reconcile the existing OpenProject delivery"):
+                        forge.locate(task)
 
     def test_locate_checks_backlink_again_on_fresh_legacy_pr_detail(self):
         self.tracker.call.return_value = card(status="In progress")

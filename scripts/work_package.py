@@ -236,19 +236,33 @@ class GitHub:
 
     def locate(self, task):
         matches = []
+        ambiguous = []
         legacy_url = f"{task.tracker.config.origin}/work_packages/{task.number}"
-        reference = re.compile(rf"(?:{re.escape(task.url)}|{re.escape(legacy_url)})(?![\w-])")
+        reference = re.compile(rf"^(?:OpenProject )?(?:{re.escape(task.url)}|{re.escape(legacy_url)})/?[ \t]*$",
+                               flags=re.MULTILINE)
+        description = (task.card.get("description") or {}).get("raw", "")
+        imported_issues = set(re.findall(rf"^GitHub issue https://github\.com/{re.escape(self.repository)}/issues/([0-9]+)[ \t]*$",
+                                         description, flags=re.MULTILINE))
         pages = self.get(f"{self.root}/pulls?state=all&per_page=100", paginate=True)
         for page in pages:
             for pull in page:
                 links = pull_backlinks(pull)
-                if task.url in links or (self.owns(pull) and pull["head"]["ref"] == task.branch):
+                if not self.owns(pull):
+                    if task.url in links:
+                        ambiguous.append(pull["html_url"])
+                    continue
+                branch = pull["head"]["ref"]
+                if task.url in links or branch == task.branch:
                     matches.append(pull)
-                elif not links and reference.search(pull_text(pull)):
-                    raise DeliveryError(f"Reconcile the existing OpenProject reference in {pull['html_url']}")
+                    continue
+                legacy_issue = re.match(r"^(?:fix|refactor)/issue-([0-9]+)(?:[-/]|$)", branch)
+                if (legacy_issue and legacy_issue[1] in imported_issues) or reference.search(pull_text(pull)):
+                    ambiguous.append(pull["html_url"])
         if len(matches) > 1:
             raise DeliveryError(f"Multiple pull requests match work package {task.number}. Reconcile them before publishing.")
         if not matches:
+            if ambiguous:
+                raise DeliveryError(f"Reconcile the existing OpenProject delivery in {', '.join(ambiguous)}")
             return None
         pull = self.get(f"{self.root}/pulls/{matches[0]['number']}")
         self.check_target(task, pull)
