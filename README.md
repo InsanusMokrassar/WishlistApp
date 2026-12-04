@@ -410,10 +410,10 @@ template (see [Production deployment](#production-deployment)). Key fields:
 | `openExchangeRatesRefreshTTLMillis` | currency-rates cache lifetime in milliseconds |
 | `email` | Nested SMTP config object (`{ smtp: { host, port, username?, password?, from, useTls, useSsl } }`) that enables the email feature's SMTP test-email delivery; omit the key (or set it to JSON `null`) to disable SMTP while per-user email-address storage (`PUT /email/myEmail`) keeps working |
 
-For a custom browser icon, set `"faviconPath": "/path/to/favicon.ico"` in the
-server JSON. Restart the server after changing the setting or file. The server
-selects the icon at startup. Missing, unreadable, or invalid ICO files fall back to the
-bundled icon. The server logs a fallback warning without the configured path.
+For a custom browser icon, point `"faviconPath"` to a ready ICO file such as
+`/path/to/favicon.ico` in the server JSON. Restart the server after changing
+the setting. At startup, the server uses the bundled icon if the configured
+file is missing or unreadable.
 
 ## Production deployment
 
@@ -434,8 +434,7 @@ never commit the result.
 
 To use a custom icon in Docker Compose, add `./favicon.ico:/branding/favicon.ico:ro`
 to the server service's volumes and set `"faviconPath": "/branding/favicon.ico"`
-in the mounted `config.json`. Restart the server container after replacing the
-file or changing the setting.
+in the mounted `config.json`. Restart the server container after changing the setting.
 
 Hardening notes for production:
 

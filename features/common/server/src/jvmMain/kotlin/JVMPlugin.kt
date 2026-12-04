@@ -1,7 +1,6 @@
 package dev.inmo.wishlist.features.common.server
 
-import dev.inmo.wishlist.features.common.server.configurators.installFavicon
-import dev.inmo.wishlist.features.common.server.configurators.loadFavicon
+import dev.inmo.wishlist.features.common.server.configurators.FaviconConfigurator
 import dev.inmo.wishlist.features.common.server.configurators.GZipConfigurator
 import dev.inmo.wishlist.features.common.server.configurators.WebSocketsConfiguration
 import dev.inmo.kslog.common.KSLog
@@ -110,6 +109,9 @@ object JVMPlugin : StartPlugin {
         singleWithRandomQualifier<KtorApplicationConfigurator> { ApplicationAuthenticationConfigurator(getAllDistinct()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { ContentNegotiationKtorApplicationConfigurator(get()) }
         singleWithRandomQualifier<KtorApplicationConfigurator> { GZipConfigurator() }
+        singleWithRandomQualifier<KtorApplicationConfigurator> {
+            FaviconConfigurator(get<Config>(configJsonQualifier).faviconPath)
+        }
         single<EmbeddedServer<*, *>> {
 
             val serverConfig = serverConfig(
@@ -170,11 +172,9 @@ object JVMPlugin : StartPlugin {
 
         singleWithRandomQualifier<KtorApplicationConfigurator> {
             val config = get<Config>(configJsonQualifier)
-            val favicon = loadFavicon(config.faviconPath)
             ApplicationRoutingConfigurator(
                 listOf(
                     ApplicationRoutingConfigurator.Element {
-                        installFavicon(favicon)
                         config.staticFolders.forEach { (path, folderPath) ->
                             val file = File(folderPath)
                             staticFiles(path, file) {

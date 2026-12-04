@@ -69,16 +69,13 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 The common server owns the anonymous `/favicon.ico` route and the bundled ICO.
 The Web shell requests the icon at that route, which takes precedence over the
-static mount's SPA fallback. `faviconPath` optionally selects a local
-ICO at server startup. Relative paths resolve against the process working
-directory. The server validates ICO entries, including PNG decoding and supported
-DIB data, and serves valid selected bytes unchanged. An absent or `null` setting
-uses the bundled icon. An unavailable, unreadable, or invalid file also uses the
-bundled icon and produces a warning without the path. Restart the server after
-changing the file or configuration. See the [container mount example](../../README.md#production-deployment).
+static mount's SPA fallback. The DI-bound `FaviconConfigurator` serves a ready
+ICO file from `faviconPath` or the bundled resource. Relative paths resolve
+against the process working directory. At startup, the server uses the bundled
+icon if `faviconPath` is omitted, `null`, or points to a missing or unreadable
+file. Restart the server after changing the setting. See the [container mount example](../../README.md#production-deployment).
 
-The accepted revision passed `./gradlew :wishlist.features.common.server:jvmTest
-browserTest --offline --console=plain`, with eight tests in each suite. The
-launcher checks covered default, custom, missing and invalid icons, HTTP bytes
-and MIME, SPA and registered API routing, and light and dark Chromium tabs.
-The POSIX unreadable-file test ran with permissions enforced.
+Run `./gradlew :wishlist.features.common.server:jvmTest browserTest --offline
+--console=plain` to check favicon delivery and the served Web application. The
+common server tests verify response bytes and media type for both icon sources
+and confirm that deep links still use the SPA fallback.

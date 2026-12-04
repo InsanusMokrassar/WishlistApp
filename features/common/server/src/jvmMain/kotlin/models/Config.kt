@@ -27,7 +27,7 @@ const val defaultWebClientSubPath = ""
  * @property staticFolders Map of URL path prefix to local directory served as static content. When
  * absent, falls back to mounting [staticFolder] under [defaultWebClientSubPath] (or an empty map).
  * @property faviconPath Optional local ICO path relative to the process working directory. The
- * bundled icon is used when this path is absent or invalid.
+ * bundled icon is used when this path is absent or unavailable.
  */
 @Serializable
 data class Config(
