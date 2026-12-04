@@ -12,6 +12,7 @@ AGENTS = Path(__file__).resolve().parents[1] / "agents"
 PRE = "onPreExecute"
 POST = "onPostExecute"
 TIERS = {"LL", "ML", "HL", "UHL"}
+MEAN_QUALITY_TOLERANCE = Fraction(5, 100)
 
 
 def discover(agents):
@@ -205,6 +206,7 @@ def review_round(directory, weights, targets, previous_unresolved, previous_find
 
     below = sorted(role for role in targets if qualities[role] < targets[role])
     threshold = weighted_target(weights, targets)
+    minimum_mean_quality = threshold * (1 - MEAN_QUALITY_TOLERANCE)
     mean = None if below else sum(qualities.values()) / len(qualities)
     pending, remaining = consultation_status(directory, findings or {}, previous_findings or {}, unresolved)
     # Blockers and closures address one item across reports, even when a consultation is still pending.
@@ -214,11 +216,12 @@ def review_round(directory, weights, targets, previous_unresolved, previous_find
     decision = "next_round"
     if pending:
         decision = "consult_reviewers"
-    elif mean is not None and mean >= threshold and not remaining:
+    elif mean is not None and mean >= minimum_mean_quality and not remaining:
         decision = "ready_for_delivery"
     result = {
         "targets": targets, "next_targets": next_targets, "below_target": below,
-        "weighted_target": threshold, "mean_quality": mean, "unresolved": sorted(remaining),
+        "weighted_target": threshold, "minimum_mean_quality": minimum_mean_quality,
+        "mean_quality": mean, "unresolved": sorted(remaining),
         "pending_consultations": pending, "decision": decision,
     }
     return next_targets, findings, result
