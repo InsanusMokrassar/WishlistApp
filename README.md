@@ -398,6 +398,7 @@ template (see [Production deployment](#production-deployment)). Key fields:
 | `publicHost` | host advertised to clients |
 | `publicHttpOrigin` | complete externally reachable HTTP(S) origin used in invite links; defaults to `http://{publicHost}:{port}` for compatibility; set an explicit reverse-proxy origin such as `https://wishlist.example` in production |
 | `staticFolders` | static content roots (serves the web client bundle) |
+| `faviconPath` | Optional local ICO file. Omit the field or set it to `null` to use the bundled icon. Relative paths resolve against the server process working directory. See [favicon behavior](features/common/README.md#favicon). |
 | `database` | JDBC `url`, `username`, `password` for PostgreSQL |
 | `plugins` | fully-qualified server feature plugins loaded by reflection |
 | `filesFolder` | directory for uploaded item images |
@@ -408,6 +409,11 @@ template (see [Production deployment](#production-deployment)). Key fields:
 | `openExchangeRatesAppId` | Open Exchange Rates App ID enabling the currency feature (`null` disables it) |
 | `openExchangeRatesRefreshTTLMillis` | currency-rates cache lifetime in milliseconds |
 | `email` | Nested SMTP config object (`{ smtp: { host, port, username?, password?, from, useTls, useSsl } }`) that enables the email feature's SMTP test-email delivery; omit the key (or set it to JSON `null`) to disable SMTP while per-user email-address storage (`PUT /email/myEmail`) keeps working |
+
+For a custom browser icon, set `"faviconPath": "/path/to/favicon.ico"` in the
+server JSON. Restart the server after changing the setting or file. The server
+selects the icon at startup. Missing, unreadable, or invalid ICO files fall back to the
+bundled icon. The server logs a fallback warning without the configured path.
 
 ## Production deployment
 
@@ -425,6 +431,11 @@ never commit the result.
 | `server/sample.docker-compose.yml` | Production Docker Compose template. Runs the published `insanusmokrassar/wishlists` image plus a PostgreSQL service, mounts `./config.json:/config.json:ro` and `./data/uploaded_files/`, and publishes port `8196`. | Copy to `docker-compose.yml`, replace the `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` placeholders (match them to your config's `database` block), and provide your filled-in `config.json` next to it. |
 | `server/Dockerfile` | Builds the server image (`amazoncorretto:21`). Unpacks the web production bundle into `/static` and the server distribution, and runs the entrypoint against `/config.json`. | Usually unchanged; used by `deploy.sh`. |
 | `server/deploy.sh` | Build-and-publish script: packs the web `productionExecutable` bundle, then builds, tags, and pushes the Docker image to the registry. | Set `app` / `version` / `server` (registry account) to your own. Build the client (`./gradlew :wishlist.client:jsBrowserDistribution`) and server distribution tar first. |
+
+To use a custom icon in Docker Compose, add `./favicon.ico:/branding/favicon.ico:ro`
+to the server service's volumes and set `"faviconPath": "/branding/favicon.ico"`
+in the mounted `config.json`. Restart the server container after replacing the
+file or changing the setting.
 
 Hardening notes for production:
 
