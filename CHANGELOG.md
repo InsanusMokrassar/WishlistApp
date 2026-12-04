@@ -8,6 +8,14 @@
 - Web visitors can browse a selected user's public wishlists without signing in. The Web client clears account-specific wishlist data on sign-out and recovers from failed list loads.
 - Wishlist item prices retain their sign and decimal precision after saving.
 
+### Migration from 0.2.0
+
+1. Prepare the 0.3.0 configuration from your current one and keep the existing database and upload storage. To require a wait after email verification, set the top-level `emailChangeCooldown` to an ISO 8601 duration such as `P1D`. Leaving it unset or setting it to `PT0S` disables new cooldowns. For email verification and password changes by email, check `email.smtp` and set `publicHttpOrigin` to the externally reachable origin.
+2. Rehearse the upgrade and restore process on a copy of your data. If an intermediate build has already stored email change timestamps, run the timestamp preflight on the rehearsal database after schema initialization and verify that all three counts are zero before deploying. [Email rollout and recovery](https://github.com/InsanusMokrassar/WishlistApp/blob/bd5e62a1d8a3d7d17ee08af678b846010485641c/features/email/README.md#rollout-and-recovery)
+3. Stop all existing server instances, take a consistent backup of the database, uploads, and active configuration, and retain the exact build or image digest for rollback. For Docker deployments, use `insanusmokrassar/wishlists:0.3.0` once the image is available. Start the 0.3.0 server with database permissions to apply the additive schema changes for email state and item prices. Deploy the matching clients and invalidate cached Web assets.
+4. Check that existing accounts can sign in and that wishlists, prices, and uploads load. Review old prices with negative values or leading fractional zeroes and correct any values that 0.2.0 stored incorrectly. Addresses stored by 0.2.0 remain on the account and start as unverified. With SMTP enabled, verify a test account's address from the profile editor, then request a password-change email and complete the change using its link.
+5. To roll back, stop 0.3.0, restore the pre-upgrade database, uploads, and configuration together, and redeploy the previous server and clients. Restoring the backup discards changes made after it was taken.
+
 ### Development
 
 #### Repository and agent workflow
