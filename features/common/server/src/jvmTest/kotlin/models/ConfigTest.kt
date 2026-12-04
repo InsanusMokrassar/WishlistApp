@@ -5,8 +5,25 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Verifies backward-compatible and explicit public HTTP origin configuration. */
+/** Verifies the server configuration defaults and explicit overrides. */
 class ConfigTest {
+    /** Favicon configuration remains optional and preserves an explicit local path. */
+    @Test
+    fun faviconPathIsOptionalAndDecoded() {
+        assertEquals(null, Json.decodeFromString<Config>("{}").faviconPath)
+        assertEquals(null, Json.decodeFromString<Config>("""{"faviconPath":null}""").faviconPath)
+        assertEquals("branding/custom.ico", Json.decodeFromString<Config>("""{"faviconPath":"branding/custom.ico"}""").faviconPath)
+    }
+
+    /** Existing callers can still pass the static directory in its original position. */
+    @Test
+    fun positionalStaticDirectoryRetainsItsMeaning() {
+        val config = Config("127.0.0.1", 8196, DatabaseConfig(), false, "127.0.0.1", "http://127.0.0.1:8196", "web")
+
+        assertEquals(mapOf(defaultWebClientSubPath to "web"), config.staticFolders)
+        assertEquals(null, config.faviconPath)
+    }
+
     /** Omission derives the compatibility development origin from public host and bind port. */
     @Test
     fun omittedPublicHttpOriginUsesCompatibilityDefault() {

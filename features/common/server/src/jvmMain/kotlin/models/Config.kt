@@ -26,6 +26,8 @@ const val defaultWebClientSubPath = ""
  * [staticFolders] is not explicitly provided, the directory is mounted under [defaultWebClientSubPath].
  * @property staticFolders Map of URL path prefix to local directory served as static content. When
  * absent, falls back to mounting [staticFolder] under [defaultWebClientSubPath] (or an empty map).
+ * @property faviconPath Optional local ICO path relative to the process working directory. The
+ * bundled icon is used when this path is absent or invalid.
  */
 @Serializable
 data class Config(
@@ -38,4 +40,5 @@ data class Config(
     val publicHttpOrigin: String = "http://$publicHost:$port",
     val staticFolder: String? = null,
     val staticFolders: Map<String, String> = staticFolder ?.let { mapOf(defaultWebClientSubPath to it) } ?: emptyMap(),
+    val faviconPath: String? = null,
 )
