@@ -9,7 +9,8 @@
     "": "/static"
   },
   "database": {
-    "url": "jdbc:sqlite:./local.db"
+    "url": "jdbc:sqlite:./local.db",
+    "driver": "org.sqlite.JDBC"
   },
   "plugins": [
     "dev.inmo.wishlist.features.common.server.JVMPlugin",

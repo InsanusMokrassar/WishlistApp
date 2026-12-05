@@ -311,6 +311,8 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
     val me by style {
         property("display", "flex"); property("align-items", "center"); property("gap", "10px"); property("padding", "9px 8px"); property("border-top", "1px solid var(--cs-line)")
         property("margin-top", "8px"); property("cursor", "pointer"); property("border-radius", "8px")
+        property("border-inline", "0"); property("border-bottom", "0"); property("background", "none")
+        property("width", "100%"); property("color", "inherit"); property("font", "inherit"); property("text-align", "left")
         self + hover style { property("background", "var(--cs-surface-2)") }
         className(av) style { property("width", "30px"); property("height", "30px"); property("border-radius", "999px"); property("flex-shrink", "0") }
         className(nm) style {

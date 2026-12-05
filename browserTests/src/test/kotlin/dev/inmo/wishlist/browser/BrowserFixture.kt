@@ -21,13 +21,23 @@ internal class BrowserFixture {
     private val browser: Browser = playwright.chromium().launch(BrowserType.LaunchOptions().setHeadless(!headed))
 
     /** Creates a fresh unauthenticated context for one test. */
-    fun newContext(): BrowserContext = browser.newContext().also {
-        // Use the application's fallback font so the served gate needs no external CDN.
-        it.route("https://fonts.googleapis.com/css2?**") { route ->
-            route.fulfill(Route.FulfillOptions().setContentType("text/css").setBody(""))
+    fun newContext(hasTouch: Boolean = false, trace: Boolean = true): BrowserContext =
+        browser.newContext(Browser.NewContextOptions().setHasTouch(hasTouch)).also {
+            // Use the application's fallback font so the served gate needs no external CDN.
+            it.route("https://fonts.googleapis.com/css2?**") { route ->
+                route.fulfill(Route.FulfillOptions().setContentType("text/css").setBody(""))
+            }
+            if (trace) {
+                it.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(true))
+            }
         }
-        it.tracing().start(Tracing.StartOptions().setScreenshots(true).setSnapshots(true).setSources(true))
-    }
+
+    /** Reads the disposable server's generated password without exposing it in test reports. */
+    fun rootPassword(): String = checkNotNull(
+        Regex("Generated root user 'root' with password: (\\S+)").find(
+            Files.readString(artifactsDirectory.resolve("server.log"))
+        )
+    ) { "The isolated server did not report a root account" }.groupValues[1]
 
     /** Saves trace and screenshot diagnostics without replacing the original test failure. */
     fun captureFailure(context: BrowserContext, page: Page, testName: String) {
