@@ -15,7 +15,7 @@ Apply the rules here and in the topics that govern the task. Read the applicable
 | Task | Required topic |
 |---|---|
 | New or changed domain feature, including server-only or client-only implementations | [Feature setup and boundaries](patterns/full-stack-feature.md) |
-| Gradle modules, source sets or template selection | [Gradle modules](patterns/gradle-modules.md) |
+| Gradle dependencies, modules, source sets or template selection | [Gradle modules](patterns/gradle-modules.md) |
 | Startup, plugin registration or Koin | [Startup plugins and DI](patterns/plugins-and-di.md) |
 | JVM launcher, application configuration or database startup | [Server runtime](patterns/server-runtime.md) |
 | UI scenario, view or native host | [MVVM scenarios](patterns/mvvm.md) |
@@ -50,7 +50,7 @@ Missing prerequisites, unclear expectations, visual references or baseline/manua
 
 ## Gradle dependency visibility
 
-Apply the [shared Gradle dependency visibility rules](patterns/gradle-modules.md#dependency-visibility).
+Every production dependency declared by a reusable module must use `api`. For production dependencies, only final application modules may use `implementation`. Before handing off a Gradle change, check each added or modified dependency declaration, including declarations supplied by shared templates, against the [shared Gradle dependency visibility rules](patterns/gradle-modules.md#dependency-visibility).
 
 ## Feature README.md
 

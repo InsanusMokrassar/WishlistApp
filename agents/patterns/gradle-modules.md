@@ -48,7 +48,9 @@ In `settings.gradle`, includes use the colon-path form (e.g. `:features:common:c
 
 ## Dependency visibility
 
-Declare every regular production dependency of a reusable module with `api`. Apply this rule in every main source set, including `jvmMain` in a server feature library. Use `implementation` for production dependencies only in final applications. Put test dependencies in the appropriate test configuration.
+- **Reusable modules.** Use `api` for every production library dependency, whether it points to another project module or an external library. This requirement applies to every main source set and to shared templates that add production dependencies to reusable modules. A dependency used solely by private code still requires `api`. For example, Xerial SQLite JDBC belongs in `api` in the common server feature's `jvmMain` dependencies even though database setup uses the driver internally.
+- **Final applications.** Use `implementation` for production library dependencies in application entry points such as `server/` and `client/android/`. Classify the declaring module by its role. A reusable server feature follows the reusable-module rule.
+- **Tests.** Declare test-only dependencies in the appropriate test source set or configuration, such as `jvmTest` with `implementation`.
 
 ## Gradle Templates System
 
