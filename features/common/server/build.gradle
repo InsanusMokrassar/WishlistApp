@@ -27,7 +27,7 @@ kotlin {
                 api libs.ktor.server.compression
                 api libs.ktor.websockets
                 api libs.exposed.jdbc
-                implementation libs.xerial.sql
+                api libs.xerial.sql
                 api libs.logback
                 api libs.psql
             }
