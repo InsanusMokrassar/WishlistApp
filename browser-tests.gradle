@@ -205,7 +205,7 @@ browserJUnitTask.configure {
             publicHost: "127.0.0.1",
             publicHttpOrigin: "http://127.0.0.1:${port}",
             staticFolders: ["": webBundle.absolutePath],
-            database: [url: "jdbc:sqlite:file:${new File(suiteDirectory, 'browser.db').absolutePath}?busy_timeout=30000&journal_mode=WAL&transaction_mode=IMMEDIATE", driver: "org.sqlite.JDBC"],
+            database: [url: "jdbc:sqlite:file:${new File(suiteDirectory, 'browser.db').absolutePath}?busy_timeout=30000&journal_mode=WAL"],
             plugins: [
                 "dev.inmo.wishlist.features.common.server.JVMPlugin", "dev.inmo.wishlist.features.sample.server.JVMPlugin",
                 "dev.inmo.wishlist.features.users.server.JVMPlugin", "dev.inmo.wishlist.features.auth.server.JVMPlugin",

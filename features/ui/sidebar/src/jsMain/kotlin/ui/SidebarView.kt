@@ -2,6 +2,7 @@ package dev.inmo.wishlist.features.ui.sidebar.ui
 
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,7 +17,11 @@ import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.tintClass
 import dev.inmo.wishlist.features.ui.auth.ui.AuthViewConfig
 import dev.inmo.wishlist.features.ui.sidebar.SidebarStrings
+import kotlinx.browser.document
+import kotlinx.browser.window
+import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.disabled
+import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Nav
@@ -25,6 +30,10 @@ import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.Node
+import org.w3c.dom.events.Event
+import org.w3c.dom.events.KeyboardEvent
 
 /**
  * Web navigation for the scaffold's left slot. The same destination controls form a desktop
@@ -61,6 +70,7 @@ class SidebarView(
         onSelect: () -> Unit,
     ) {
         Button(attrs = {
+            type(ButtonType.Button)
             if (active) classes(CalmStudioStyleSheet.navitem, CalmStudioStyleSheet.on) else classes(CalmStudioStyleSheet.navitem)
             if (active) attr("aria-current", "page")
             if (!enabled) disabled()
@@ -94,7 +104,45 @@ class SidebarView(
         val signedIn = currentUserId != null
         var moreOpen by remember { mutableStateOf(false) }
 
-        Div(attrs = { classes(CalmStudioStyleSheet.sidebar) }) {
+        fun closeMore(restoreFocus: Boolean = false) {
+            if (!moreOpen) return
+            moreOpen = false
+            if (restoreFocus) (document.getElementById("sidebar-more-toggle") as? HTMLElement)?.focus()
+        }
+
+        if (moreOpen) {
+            DisposableEffect(Unit) {
+                val compact = window.matchMedia("(max-width: ${CalmStudioStyleSheet.compactMaxWidth})")
+                val onBreakpointChange: (Event) -> Unit = { closeMore() }
+                val onKeyDown: (Event) -> Unit = { event ->
+                    if (event is KeyboardEvent && event.key == "Escape" && !event.defaultPrevented) {
+                        event.preventDefault()
+                        closeMore(restoreFocus = true)
+                    }
+                }
+                val onOutsideClick: (Event) -> Unit = { event ->
+                    val sidebar = document.getElementById("sidebar-navigation")
+                    val target = event.target as? Node
+                    if (target != null && sidebar?.contains(target) == false) {
+                        val panel = document.getElementById("sidebar-more")
+                        closeMore(restoreFocus = panel?.contains(document.activeElement) == true)
+                    }
+                }
+                compact.addEventListener("change", onBreakpointChange)
+                document.addEventListener("keydown", onKeyDown)
+                document.addEventListener("click", onOutsideClick)
+                onDispose {
+                    compact.removeEventListener("change", onBreakpointChange)
+                    document.removeEventListener("keydown", onKeyDown)
+                    document.removeEventListener("click", onOutsideClick)
+                }
+            }
+        }
+
+        Div(attrs = {
+            id("sidebar-navigation")
+            classes(CalmStudioStyleSheet.sidebar)
+        }) {
             Div(attrs = { classes(CalmStudioStyleSheet.logo) }) {
                 Span(attrs = { classes(CalmStudioStyleSheet.mk) }) { LucideIcon(LucideIcons.gift) }
                 Text(SidebarStrings.brand.translation())
@@ -108,7 +156,7 @@ class SidebarView(
                     enabled = signedIn,
                     compactLabel = SidebarStrings.home.translation(),
                 ) {
-                    moreOpen = false
+                    closeMore()
                     viewModel.onSelectMyLists()
                 }
                 NavItem(
@@ -117,7 +165,7 @@ class SidebarView(
                     active = activeSection == SidebarSection.Discover,
                     compactLabel = SidebarStrings.browse.translation(),
                 ) {
-                    moreOpen = false
+                    closeMore()
                     viewModel.onSelectDiscover()
                 }
                 NavItem(
@@ -128,17 +176,26 @@ class SidebarView(
                     count = reservedCount,
                     compactLabel = SidebarStrings.saved.translation(),
                 ) {
-                    moreOpen = false
+                    closeMore()
                     viewModel.onSelectReserved()
                 }
                 Button(attrs = {
+                    id("sidebar-more-toggle")
+                    type(ButtonType.Button)
                     classes(CalmStudioStyleSheet.navitem, CalmStudioStyleSheet.moreNav)
                     if (moreOpen || activeSection == SidebarSection.Settings || activeSection == SidebarSection.Admin) {
                         classes(CalmStudioStyleSheet.on)
                     }
                     attr("aria-expanded", moreOpen.toString())
                     attr("aria-controls", "sidebar-more")
-                    onClick { moreOpen = !moreOpen }
+                    onClick {
+                        if (moreOpen) {
+                            closeMore(restoreFocus = true)
+                        } else {
+                            (it.currentTarget as? HTMLElement)?.focus()
+                            moreOpen = true
+                        }
+                    }
                 }) {
                     LucideIcon(LucideIcons.more)
                     Text(SidebarStrings.more.translation())
@@ -157,7 +214,7 @@ class SidebarView(
                         active = activeSection == SidebarSection.Settings,
                         enabled = signedIn
                     ) {
-                        moreOpen = false
+                        closeMore(restoreFocus = true)
                         viewModel.onSelectSettings()
                     }
                     if (isRoot) {
@@ -166,7 +223,7 @@ class SidebarView(
                             label = SidebarStrings.adminPanel.translation(),
                             active = activeSection == SidebarSection.Admin
                         ) {
-                            moreOpen = false
+                            closeMore(restoreFocus = true)
                             viewModel.onSelectAdminPanel()
                         }
                     }
@@ -177,9 +234,10 @@ class SidebarView(
                         Div(attrs = { classes(CalmStudioStyleSheet.navlabel) }) { Text(SidebarStrings.yourLists.translation()) }
                         myLists.forEach { wishlist ->
                             Button(attrs = {
+                                type(ButtonType.Button)
                                 classes(CalmStudioStyleSheet.navitem)
                                 onClick {
-                                    moreOpen = false
+                                    closeMore(restoreFocus = true)
                                     viewModel.onSelectWishlist(wishlist.id)
                                 }
                             }) {
@@ -188,9 +246,10 @@ class SidebarView(
                             }
                         }
                         Button(attrs = {
+                            type(ButtonType.Button)
                             classes(CalmStudioStyleSheet.navitem)
                             onClick {
-                                moreOpen = false
+                                closeMore(restoreFocus = true)
                                 viewModel.onCreateList()
                             }
                         }) {
@@ -204,10 +263,11 @@ class SidebarView(
 
                 val resolvedUserId = currentUserId
                 if (resolvedUserId != null) {
-                    Div(attrs = {
+                    Button(attrs = {
+                        type(ButtonType.Button)
                         classes(CalmStudioStyleSheet.me)
                         onClick {
-                            moreOpen = false
+                            closeMore(restoreFocus = true)
                             viewModel.onOpenProfile()
                         }
                     }) {

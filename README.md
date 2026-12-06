@@ -33,11 +33,11 @@ Multiplatform codebase.
 | Web      | Compose HTML (Kotlin/JS) | Static JS bundle served by the server |
 | Desktop  | Compose for Desktop (JVM) | Run from the `:wishlist.client` JVM target |
 | Android  | Jetpack Compose + Material 3 | Installed APK (`:wishlist.client.android`) |
-| Server   | Ktor (Netty) + PostgreSQL via Exposed | JVM application |
+| Server   | Ktor (Netty) + PostgreSQL or SQLite via Exposed | JVM application |
 
 ## Architecture (short)
 
-- **Backend** — Ktor on Netty, PostgreSQL accessed through the Exposed ORM.
+- **Backend** — Ktor on Netty, with PostgreSQL and SQLite access through the Exposed ORM.
 - **Plugin-based startup** — server and clients boot via `StartLauncherPlugin`; each feature
   is an isolated `StartPlugin` with `setupDI` / `startPlugin` lifecycle phases. Server plugins
   are listed in the config JSON and loaded by reflection; client plugins are listed in each
@@ -309,11 +309,13 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs three
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs four
 served Chromium smoke tests and six focused browser-response classifier tests. The served
-tests check startup and registration and exercise the responsive shell, direct
-reload, Settings and Back at 320, 375 and 1280 CSS pixels, plus the 760/761
-breakpoint. The responsive fixture creates a disposable account, avatar and list.
+tests cover startup, registration, deep-link reload, Settings and Back. They
+exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
+navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The responsive
+fixture creates a disposable account, avatar and list. The isolated server also
+provides a synthetic root account to check Admin Panel visibility.
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
@@ -406,7 +408,7 @@ template (see [Production deployment](#production-deployment)). Key fields:
 | `publicHttpOrigin` | complete externally reachable HTTP(S) origin used in invite links; defaults to `http://{publicHost}:{port}` for compatibility; set an explicit reverse-proxy origin such as `https://wishlist.example` in production |
 | `staticFolders` | static content roots (serves the web client bundle) |
 | `faviconPath` | Optional local ICO file. Omit the field or set it to `null` to use the bundled icon. Relative paths resolve against the server process working directory. See [favicon behavior](features/common/README.md#favicon). |
-| `database` | JDBC `url`, `username`, `password` for PostgreSQL |
+| `database` | JDBC `url`, optional `driver`, and PostgreSQL `username` and `password`. A `jdbc:sqlite:` URL selects Xerial automatically when `driver` is omitted. |
 | `plugins` | fully-qualified server feature plugins loaded by reflection |
 | `filesFolder` | directory for uploaded item images |
 | `useCache` | enable in-memory caching of repositories |
@@ -434,7 +436,7 @@ never commit the result.
 
 | File | Role | What to change before use |
 |------|------|---------------------------|
-| `server/sample.config.json` | Production server config template. Serves the web bundle from `/static`, stores uploads under `/data/uploaded_files`, and points the database at the `postgres` service host. | Replace the `database` `url` / `username` / `password` (placeholders `TEST_DB` / `TEST_USERNAME` / `TEST_PASSWORD`), set `publicHost` as needed by clients and `publicHttpOrigin` to the externally reachable reverse-proxy origin (for example `https://wishlist.example`, with no internal bind port), set `openExchangeRatesAppId` if you use the currency feature, configure the `email` SMTP block, and review both registration flags. Set `requireEmailForRegistration` to `true` only with working SMTP and deeplinks. Mount the finished file into the container at `/config.json`. |
+| `server/sample.config.json` | Production server config template. Serves the web bundle from `/static`, stores uploads under `/data/uploaded_files`, and uses a local SQLite database by default. | For SQLite, set `database.url` to a writable path on a persistent mounted volume; the Compose template does not mount one for SQLite. For PostgreSQL, replace the database block with its URL and credentials and omit `driver` or set it to `org.postgresql.Driver` (remove the sample's `org.sqlite.JDBC`). Set `publicHost` as needed by clients and `publicHttpOrigin` to the externally reachable reverse-proxy origin (for example `https://wishlist.example`, with no internal bind port), set `openExchangeRatesAppId` if you use the currency feature, configure the `email` SMTP block, and review both registration flags. Set `requireEmailForRegistration` to `true` only with working SMTP and deeplinks. Mount the finished file into the container at `/config.json`. |
 | `server/sample.docker-compose.yml` | Production Docker Compose template. Runs the published `insanusmokrassar/wishlists` image plus a PostgreSQL service, mounts `./config.json:/config.json:ro` and `./data/uploaded_files/`, and publishes port `8196`. | Copy to `docker-compose.yml`, replace the `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` placeholders (match them to your config's `database` block), and provide your filled-in `config.json` next to it. |
 | `server/Dockerfile` | Builds the server image (`amazoncorretto:21`). Unpacks the web production bundle into `/static` and the server distribution, and runs the entrypoint against `/config.json`. | Usually unchanged; used by `deploy.sh`. |
 | `server/deploy.sh` | Build-and-publish script: packs the web `productionExecutable` bundle, then builds, tags, and pushes the Docker image to the registry. | Set `app` / `version` / `server` (registry account) to your own. Build the client (`./gradlew :wishlist.client:jsBrowserDistribution`) and server distribution tar first. |

@@ -6,7 +6,7 @@
 
 ## Overview
 
-Cross-cutting infrastructure loaded by every consumer. Provides: shared domain models (`Amount`), the echo/ping endpoint, the `HttpClient` with all configurators, server infrastructure setup (Ktor, Exposed/PostgreSQL, Json, ContentNegotiation, GZip, WebSockets, Auth, Sessions, StatusPages), and client navigation infrastructure (`ViewConfig`, `NavigationChain`). `features/common` modules MUST NOT depend on any other internal feature.
+Cross-cutting infrastructure loaded by every consumer. Provides: shared domain models (`Amount`), the echo/ping endpoint, the `HttpClient` with all configurators, server infrastructure setup (Ktor, Exposed with PostgreSQL or SQLite, Json, ContentNegotiation, GZip, WebSockets, Auth, Sessions, StatusPages), and client navigation infrastructure (`ViewConfig`, `NavigationChain`). `features/common` modules MUST NOT depend on any other internal feature.
 
 ## Routes
 
@@ -33,9 +33,10 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 - The Web stylesheet owns the shared `compactMaxWidth` breakpoint (760 CSS
   pixels inclusive) used by the shell and profile editor. It supplies compact
   navigation, wrapping and scrolling geometry. The scaffold owns slot placement
-  and the sidebar owns navigation actions. [Scaffold](../ui/scaffold/README.md#architecture-notes) · [Sidebar](../ui/sidebar/README.md#architecture-notes)
+  and the sidebar owns navigation actions and the More disclosure. [Scaffold](../ui/scaffold/README.md#architecture-notes) · [Sidebar](../ui/sidebar/README.md#architecture-notes)
 
-- `common/server/JVMPlugin` is the **root server plugin**: connects PostgreSQL, creates `VersionsRepo`, registers all Ktor configurators, builds `EmbeddedServer<Netty>`.
+- `common/server/JVMPlugin` is the **root server plugin**: opens the configured JDBC database, creates `VersionsRepo`, registers all Ktor configurators, builds `EmbeddedServer<Netty>`.
+- `common/server` exports the Xerial SQLite JDBC driver as an API dependency, making the driver available on downstream JVM consumers’ compile and runtime classpaths. `DatabaseConfig` selects Xerial for a `jdbc:sqlite:` URL when the driver is omitted. Xerial connections enable foreign-key enforcement and full mutex mode. Exposed uses serializable isolation and SQLite starts exclusive transactions by default. Other drivers use the configured URL and credentials directly. The served Web suite verifies startup with this configuration. [Verification commands](../../README.md#verification-commands-and-evidence)
 - Server `Config.publicHttpOrigin` is the complete externally reachable HTTP(S) origin used for absolute links such as registration verification. Omission preserves compatibility by deriving `http://{publicHost}:{port}`; reverse-proxy deployments should set an explicit value such as `https://wishlist.example` or `https://wishlist.example:9443`, without a path, query, or fragment.
 - `HttpClient` is built once in `common/client/Plugin.kt` by collecting all `HttpClientConfigurator` instances registered via `singleWithRandomQualifier`. Features add configurators (bearer auth, default URL) without touching the client construction.
 - `fillAbsentPartsWith` (`utils/MergeUrlBuilders.kt`) merges a stored base URL into per-request URLs — only fills absent components, never overrides already-set ones.

@@ -35,11 +35,21 @@ None — client-only UI feature.
 ## Architecture Notes
 
 - At widths up to and including 760 CSS pixels, Home, Browse and Saved reuse
-  My Lists, Discover and Reserved actions; More opens the remaining controls in
-  a bounded scrolling panel above the bar. Choosing a destination closes More.
-  Settings, root-only Admin, pinned lists, profile and anonymous login retain
-  their existing guards and destinations. Above 760 pixels the sidebar is shown.
-  [Shared shell](../scaffold/README.md#architecture-notes)
+  My Lists, Discover and Reserved actions. The chosen Shortcuts + More layout
+  keeps all three sections directly reachable. More opens a bounded, scrolling
+  panel with Settings, root-only Admin Panel, pinned lists, New list and Profile,
+  or the inline login when signed out. Browse remains available to guests.
+  Home, Saved and Settings require sign-in. The current section is highlighted
+  and identified by `aria-current` on its destination. More is highlighted while
+  open and when Settings or Admin Panel is the current section.
+- More is a disclosure button. Focus stays on More when it opens, and Tab reaches
+  the enabled panel controls.
+  Escape and panel destination selection close the panel and return focus to More.
+  Pressing More again, clicking or tapping outside the sidebar, or crossing to
+  desktop width also closes the panel. Above 760 CSS pixels the desktop sidebar
+  shows its controls directly. [Shared shell](../scaffold/README.md#architecture-notes)
+- Run the [served Chromium suite](../../../README.md#served-web-browser-verification)
+  to check compact and desktop navigation, focus, and role visibility.
 
 - The sidebar lives in its own navigation chain (the scaffold left slot) but every action
   navigates the **main** chain, located by `MainNavigationChainId`. Every sidebar action

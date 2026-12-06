@@ -48,6 +48,22 @@ class ServedWebSmokeTest {
         assertTrue(page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName("My Wishlists").setExact(true)).isVisible)
         assertEquals(0, errors.protectedOwnListRequests(), "Anonymous startup must not call GET /api/wishlist/getMy")
 
+        for (width in listOf(320, 375)) {
+            page.setViewportSize(width, 700)
+            button(page, "More").click()
+            assertThat(button(page, "Settings")).isDisabled()
+            assertThat(button(page, "Home")).isDisabled()
+            assertThat(button(page, "Saved")).isDisabled()
+            assertThat(button(page, "Browse")).isEnabled()
+            val panel = page.locator("#sidebar-more")
+            assertThat(panel.getByRole(AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Log in").setExact(true))).isVisible()
+            assertThat(panel.getByRole(AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Admin Panel").setExact(true))).hasCount(0)
+            page.keyboard().press("Escape")
+            assertThat(button(page, "More")).isFocused()
+        }
+
         val requests = context.request()
         val favicon = requests.get("${fixture.baseUrl}/favicon.ico")
         assertEquals(200, favicon.status())
@@ -71,7 +87,7 @@ class ServedWebSmokeTest {
     @Test @Order(3) fun responsiveShellKeepsNavigationAndScrolls() {
         val listTitle = "Weekend camping"
         lateinit var account: ResponsiveAccount
-        withPage("responsive-shell", prepare = { page ->
+        withPage("responsive-shell", hasTouch = true, prepare = { page ->
             account = prepareResponsiveAccount(page, listTitle)
         }) { _, page, _ ->
             val requests = ActiveRequests(page)
@@ -101,15 +117,51 @@ class ServedWebSmokeTest {
                 capture(page, screenshots.resolve("wishlist-$width.png"))
 
                 if (compact) {
-                    button(page, "More").click()
-                    assertThat(button(page, "More")).hasAttribute("aria-expanded", "true")
+                    val more = button(page, "More")
+                    more.focus()
+                    page.keyboard().press("Enter")
+                    assertThat(more).hasAttribute("aria-expanded", "true")
+                    page.keyboard().press("Tab")
+                    assertThat(button(page, "Settings")).isFocused()
+                    page.keyboard().press("Escape")
+                    assertThat(more).isFocused()
+                    assertThat(button(page, "Settings")).isHidden()
+                    more.tap()
+                    more.tap()
+                    assertThat(more).hasAttribute("aria-expanded", "false")
+                    more.tap()
+                    for (label in listOf("Home", "Browse", "Saved")) {
+                        assertThat(button(page, label)).isInViewport()
+                    }
+                    assertThat(button(page, listTitle)).isVisible()
+                    assertThat(button(page, "New list")).isVisible()
+                    assertThat(page.locator("#sidebar-more .me")).isVisible()
+                    assertThat(page.locator("#sidebar-more .navitem").getByText("Admin Panel")).hasCount(0)
+                    heading(page, listTitle).tap()
+                    assertThat(more).hasAttribute("aria-expanded", "false")
+                    more.tap()
                     assertShellFits(page, width)
-                    capture(page, screenshots.resolve("more-$width.png"))
+                    button(page, "Settings").tap()
+                    assertThat(more).isFocused()
+                    assertThat(more).hasAttribute("aria-expanded", "false")
+                } else {
+                    assertThat(button(page, "Admin Panel")).hasCount(0)
+                    button(page, "Settings").click()
+                    assertThat(button(page, "Settings")).hasAttribute("aria-current", "page")
                 }
-                button(page, "Settings").click()
                 heading(page, "Edit profile").waitFor()
+                assertThat(page.locator(".crumbbar .crumb > a")).hasCount(0)
                 assertShellFits(page, width)
                 capture(page, screenshots.resolve("settings-$width.png"))
+                if (compact) {
+                    button(page, "More").tap()
+                    assertThat(button(page, "Settings")).hasAttribute("aria-current", "page")
+                    capture(page, screenshots.resolve("more-$width.png"))
+                    page.setViewportSize(761, 700)
+                    assertThat(button(page, "More")).isHidden()
+                    page.setViewportSize(width, 700)
+                    assertThat(button(page, "More")).hasAttribute("aria-expanded", "false")
+                }
                 page.setViewportSize(width, 500)
                 assertTrue(page.locator(".content").evaluate(
                     "(pane) => { pane.scrollTop = pane.scrollHeight; return pane.scrollTop > 0; }"
@@ -133,6 +185,40 @@ class ServedWebSmokeTest {
             }
         }
 
+    }
+
+    @Test @Order(4) fun rootSeesAdminControlAcrossWidths() = withPage(
+        "root-navigation",
+        trace = false,
+        prepare = { page ->
+            val requests = ActiveRequests(page)
+            page.navigate(fixture.baseUrl)
+            button(page, "Log in").first().click()
+            page.locator("#auth-username").fill("root")
+            page.locator("#auth-password").fill(fixture.rootPassword())
+            button(page, "Submit").click()
+            button(page, "Admin Panel").waitFor()
+            button(page, "Settings").click()
+            heading(page, "Edit profile").waitFor()
+            uploadAvatar(page)
+            requests.waitForIdle()
+        }
+    ) { _, page, _ ->
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "root-navigation")
+        Files.createDirectories(screenshots)
+        assertThat(button(page, "Admin Panel")).isEnabled()
+        for (width in listOf(320, 375)) {
+            page.setViewportSize(width, 700)
+            button(page, "More").click()
+            assertThat(button(page, "Admin Panel")).isInViewport()
+            assertThat(button(page, "Admin Panel")).isEnabled()
+            assertThat(button(page, "Settings")).isInViewport()
+            assertThat(button(page, "Settings")).hasAttribute("aria-current", "page")
+            capture(page, screenshots.resolve("root-more-$width.png"))
+            button(page, "More").click()
+        }
+        page.setViewportSize(1280, 700)
+        assertThat(button(page, "Admin Panel")).isEnabled()
     }
 
     private class ActiveRequests(private val page: Page) {
@@ -164,6 +250,7 @@ class ServedWebSmokeTest {
     private data class ResponsiveAccount(val username: String, val profileId: Long, val wishlistUrl: String)
 
     private fun prepareResponsiveAccount(page: Page, listTitle: String): ResponsiveAccount {
+        val requests = ActiveRequests(page)
         val username = register(page)
         button(page, "Settings").click()
         heading(page, "Edit profile").waitFor()
@@ -177,6 +264,7 @@ class ServedWebSmokeTest {
         heading(page, listTitle).waitFor()
         page.waitForURL("**/wishlist/*")
         val wishlistUrl = page.url()
+        requests.waitForIdle()
         page.navigate("about:blank")
         return ResponsiveAccount(username, profileId, wishlistUrl)
     }
@@ -237,10 +325,12 @@ class ServedWebSmokeTest {
 
     private fun withPage(
         testName: String,
+        hasTouch: Boolean = false,
+        trace: Boolean = true,
         prepare: (Page) -> Unit = {},
         block: (BrowserContext, Page, BrowserErrorCollector) -> Unit,
     ) {
-        val context = fixture.newContext()
+        val context = fixture.newContext(hasTouch = hasTouch, trace = trace)
         val page = context.newPage()
         val errors = BrowserErrorCollector(fixture.baseUrl)
         try {
@@ -253,9 +343,9 @@ class ServedWebSmokeTest {
             }
             block(context, page, errors)
             assertTrue(errors.unexpectedErrors().isEmpty(), "Unexpected browser errors: ${errors.unexpectedErrors()}")
-            context.tracing().stop()
+            if (trace) context.tracing().stop()
         } catch (failure: Throwable) {
-            fixture.captureFailure(context, page, testName)
+            if (trace) fixture.captureFailure(context, page, testName)
             throw failure
         } finally {
             context.close()
