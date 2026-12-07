@@ -309,9 +309,11 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs four
-served Chromium smoke tests and six focused browser-response classifier tests. The served
-tests cover startup, registration, deep-link reload, Settings and Back. They
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs seven
+served Chromium smoke tests and six focused browser-response classifier tests. The
+served tests cover startup, registration, deep-link reload, Settings and Back.
+Desktop and compact authentication checks exercise the dialog, focus and dismissal,
+validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
 navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The responsive
 fixture creates a disposable account, avatar and list. The isolated server also
