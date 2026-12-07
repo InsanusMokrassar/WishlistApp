@@ -379,8 +379,46 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         property("padding", "14px 28px 0")
         className(crumb) style { property("margin-bottom", "0") }
         cssMedia(mediaMaxWidth(compactMaxWidth)) {
-            self style { property("padding", "10px 12px 0"); property("overflow-wrap", "anywhere") }
-            className(crumb) style { property("flex-wrap", "wrap") }
+            self style { property("padding", "10px 12px 0") }
+        }
+    }
+
+    /** Shows the inline breadcrumb trail above the compact breakpoint. */
+    val desktopCrumbs by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("display", "none") }
+        }
+    }
+
+    /** Anchors the single-line compact breadcrumb and truncates the current title. */
+    val compactCrumbs by style {
+        property("display", "none")
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("display", "flex"); property("position", "relative"); property("align-items", "center")
+                property("gap", "6px"); property("font-size", "12.5px"); property("color", "var(--cs-muted)")
+                property("min-height", "44px")
+            }
+        }
+        "b" style {
+            property("min-width", "0"); property("overflow", "hidden"); property("white-space", "nowrap")
+            property("text-overflow", "ellipsis"); property("color", "var(--cs-ink)")
+        }
+    }
+
+    /** Overlays a scrollable list of wrapping parent actions beneath the breadcrumb row. */
+    val crumbParents by style {
+        property("position", "absolute"); property("inset-inline", "0"); property("top", "calc(100% + 5px)")
+        property("z-index", "2"); property("max-height", "50dvh"); property("overflow-y", "auto")
+        property("padding", "4px"); property("border", "1px solid var(--cs-line-2)"); property("border-radius", "9px")
+        property("background", "var(--cs-surface)"); property("box-shadow", "0 4px 16px -6px var(--cs-muted)")
+        "button" style {
+            property("display", "block"); property("width", "100%"); property("min-height", "44px")
+            property("padding", "8px"); property("border", "0"); property("border-radius", "8px")
+            property("text-align", "start"); property("overflow-wrap", "anywhere"); property("background", "none")
+            property("color", "var(--cs-ink)"); property("font", "inherit"); property("font-weight", "600")
+            property("cursor", "pointer")
+            self + hover style { property("background", "var(--cs-surface-2)") }
         }
     }
 
@@ -406,6 +444,15 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         self + className(sm) style { property("padding", "6px 11px"); property("font-size", "12.5px") }
         self + className(block) style { property("width", "100%"); property("justify-content", "center") }
         self + disabled style { property("opacity", ".5"); property("cursor", "default") }
+    }
+
+    /** Gives the parent disclosure a fixed touch target beside the current title. */
+    val crumbDisclosure by style {
+        self + className(btn) style {
+            property("flex", "0 0 44px"); property("height", "44px"); property("padding", "0")
+            property("justify-content", "center"); property("font-size", "20px")
+            property("color", "var(--cs-accent)"); property("background", "var(--cs-surface-2)")
+        }
     }
 
     /** `.iconbtn` — square icon-only button (hover, inner `svg`). */

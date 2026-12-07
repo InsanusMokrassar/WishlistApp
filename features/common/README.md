@@ -32,8 +32,11 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 - The Web stylesheet owns the shared `compactMaxWidth` breakpoint (760 CSS
   pixels inclusive) used by the shell and profile editor. It supplies compact
-  navigation, wrapping and scrolling geometry. The scaffold owns slot placement
-  and the sidebar owns navigation actions and the More disclosure. [Scaffold](../ui/scaffold/README.md#architecture-notes) · [Sidebar](../ui/sidebar/README.md#architecture-notes)
+  navigation, breadcrumb disclosure and scrolling geometry. The compact breadcrumb styles
+  provide a single-line ellipsized current title and a scrollable panel of wrapping
+  parent actions. The top bar owns the labels, disclosure state and callbacks.
+  The scaffold owns slot placement and the sidebar owns navigation actions and the
+  More disclosure. [Top bar](../ui/topBar/README.md#architecture-notes) · [Scaffold](../ui/scaffold/README.md#architecture-notes) · [Sidebar](../ui/sidebar/README.md#architecture-notes)
 
 - `common/server/JVMPlugin` is the **root server plugin**: opens the configured JDBC database, creates `VersionsRepo`, registers all Ktor configurators, builds `EmbeddedServer<Netty>`.
 - `common/server` exports the Xerial SQLite JDBC driver as an API dependency, making the driver available on downstream JVM consumers’ compile and runtime classpaths. `DatabaseConfig` selects Xerial for a `jdbc:sqlite:` URL when the driver is omitted. Xerial connections enable foreign-key enforcement and full mutex mode. Exposed uses serializable isolation and SQLite starts exclusive transactions by default. Other drivers use the configured URL and credentials directly. The served Web suite verifies startup with this configuration. [Verification commands](../../README.md#verification-commands-and-evidence)
