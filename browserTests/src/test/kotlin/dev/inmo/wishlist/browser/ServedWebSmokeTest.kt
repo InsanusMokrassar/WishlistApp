@@ -62,6 +62,19 @@ class ServedWebSmokeTest {
                 Locator.GetByRoleOptions().setName("Admin Panel").setExact(true))).hasCount(0)
             page.keyboard().press("Escape")
             assertThat(button(page, "More")).isFocused()
+
+            val topBar = page.locator(".topbar")
+            assertThat(topBar.locator("input")).isDisabled()
+            assertShellFits(page, width)
+            val usernameField = page.locator("#auth-username")
+            for (label in listOf("Log in", "Register")) {
+                val action = topBar.getByText(label)
+                assertThat(action).isInViewport()
+                action.click()
+                assertThat(usernameField).isVisible()
+                button(page, "Cancel").click()
+                assertThat(usernameField).isHidden()
+            }
         }
 
         val requests = context.request()
@@ -219,6 +232,136 @@ class ServedWebSmokeTest {
         }
         page.setViewportSize(1280, 700)
         assertThat(button(page, "Admin Panel")).isEnabled()
+    }
+
+    /** Exercises a four-level trail before other tests add accounts to the shared directory. */
+    @Test @Order(0) fun compactBreadcrumbsReachEveryParent() {
+        val listTitle = "Outdoor equipment for long-distance camping and hiking trips"
+        val itemTitle = "All-weather backpack with removable daypack and padded shoulder straps"
+        fixture.newContext(trace = false).use { context ->
+            val page = context.newPage()
+            page.navigate(fixture.baseUrl)
+            button(page, "Log in").first().click()
+            page.locator("#auth-username").fill("root")
+            page.locator("#auth-password").fill(fixture.rootPassword())
+            button(page, "Submit").click()
+            button(page, "Settings").click()
+            uploadAvatar(page)
+        }
+        val owner = fixture.newContext(trace = false).use { context ->
+            val page = context.newPage()
+            val username = register(page)
+            button(page, "Settings").click()
+            uploadAvatar(page)
+            button(page, "My Lists").click()
+            button(page, "New Wishlist").first().click()
+            page.locator("#wl-title").fill(listTitle)
+            button(page, "Save").click()
+            page.locator(".content .listcard").getByText(listTitle).click()
+            button(page, "Add Item").first().click()
+            page.locator("#item-title").fill(itemTitle)
+            button(page, "Save").click()
+            page.locator(".content").getByText(itemTitle).waitFor()
+            username
+        }
+
+        withPage(
+            "compact-breadcrumbs",
+            prepare = { page ->
+                register(page)
+                button(page, "Settings").click()
+                uploadAvatar(page)
+            },
+        ) { _, page, _ ->
+            val ownerTitle = "$owner's wishes"
+            val parentLabels = arrayOf(
+                "Users",
+                ownerTitle,
+                listTitle,
+            )
+            val topBar = page.locator(".topbar")
+            val screenshots = Path.of(
+                System.getProperty("browser.artifactsDir"),
+                "compact-breadcrumbs",
+            )
+            Files.createDirectories(screenshots)
+
+            val ownerCard = page.locator(".content .person").getByText(owner)
+            val openWishlist = button(page, "Open")
+            val itemCard = page.locator(".content").getByText(
+                itemTitle,
+                Locator.GetByTextOptions().setExact(true),
+            )
+            val disclosure = button(page, "Parent pages")
+            val parents = page.locator(".crumbParents button")
+
+            fun openItem() {
+                itemCard.click()
+                heading(page, itemTitle).waitFor()
+            }
+
+            fun openItemFromDirectory() {
+                ownerCard.click()
+                openWishlist.click()
+                openItem()
+            }
+
+            for (width in listOf(320, 375)) {
+                page.setViewportSize(
+                    width,
+                    700,
+                )
+                assertThat(topBar.locator("input")).isDisabled()
+                assertThat(topBar.getByText("Log out")).isInViewport()
+                button(page, "Browse").click()
+                openItemFromDirectory()
+                val current = page.locator(".compactCrumbs [aria-current=page]")
+                assertThat(current).hasText(itemTitle)
+                assertTrue(current.evaluate("(label) => label.scrollWidth > label.clientWidth") as Boolean)
+                assertShellFits(page, width)
+                capture(
+                    page,
+                    screenshots.resolve("collapsed-$width.png"),
+                )
+
+                disclosure.press("Enter")
+                assertThat(disclosure).hasAttribute("aria-expanded", "true")
+                assertThat(parents).hasText(parentLabels)
+                for (index in parentLabels.indices) assertThat(parents.nth(index)).isInViewport()
+                assertShellFits(page, width)
+                capture(
+                    page,
+                    screenshots.resolve("parents-$width.png"),
+                )
+                parents.nth(2).click()
+                heading(page, listTitle).waitFor()
+                assertThat(disclosure).hasAttribute("aria-expanded", "false")
+                openItem()
+                disclosure.click()
+                parents.nth(1).click()
+                heading(page, ownerTitle).waitFor()
+                openWishlist.click()
+                openItem()
+                disclosure.click()
+                parents.first().click()
+                heading(page, "Users").waitFor()
+            }
+
+            page.setViewportSize(
+                1280,
+                700,
+            )
+            openItemFromDirectory()
+            assertThat(disclosure).isHidden()
+            val desktop = page.locator(".desktopCrumbs .crumb > a")
+            assertThat(desktop).hasText(parentLabels)
+            capture(
+                page,
+                screenshots.resolve("desktop-1280.png"),
+            )
+            desktop.nth(2).click()
+            heading(page, listTitle).waitFor()
+        }
     }
 
     private class ActiveRequests(private val page: Page) {

@@ -20,6 +20,11 @@ object TopBarStrings {
         IetfLang.Russian("Поиск людей, списков, товаров…")
     }
 
+    /** Accessible name of the compact breadcrumb disclosure. */
+    val parentPages = buildStringResource("Parent pages") {
+        IetfLang.Russian("Родительские страницы")
+    }
+
     /** Tooltip shown on the (temporarily disabled) search field — search not yet implemented. */
     val searchComingSoonTooltip = buildStringResource("This feature will be implemented soon") {
         IetfLang.Russian("Эта функция будет добавлена скоро")
