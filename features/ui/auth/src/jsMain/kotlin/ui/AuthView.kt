@@ -22,19 +22,13 @@ import dev.inmo.wishlist.features.common.client.ui.components.ModalFooter
 import dev.inmo.wishlist.features.common.client.ui.components.ModalHeader
 import dev.inmo.wishlist.features.common.client.ui.components.ModalTabs
 import dev.inmo.wishlist.features.ui.auth.AuthStrings
-import kotlinx.browser.document
 import kotlinx.browser.window
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.onSubmit
-import org.jetbrains.compose.web.dom.Div
-import org.jetbrains.compose.web.dom.ElementBuilder
 import org.jetbrains.compose.web.dom.Form
-import org.jetbrains.compose.web.dom.TagElement
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
-import org.w3c.dom.HTMLDialogElement
-import org.w3c.dom.HTMLElement
 import org.w3c.dom.events.Event
 
 /**
@@ -213,56 +207,6 @@ class AuthView(
                 }
             }
         }
-    }
-}
-
-/**
- * Opens credentials in the browser's modal layer and focuses the username field.
- * Escape and backdrop clicks ask [onDismiss] to close the form through its ViewModel.
- * Closing the dialog releases the modal layer and returns focus to the element that opened it.
- */
-@Composable
-private fun AuthCredentialsDialog(
-    title: String,
-    onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    TagElement(
-        elementBuilder = ElementBuilder.createBuilder<HTMLDialogElement>("dialog"),
-        applyAttrs = {
-            classes(
-                CalmStudioStyleSheet.modal,
-                CalmStudioStyleSheet.authCredentialsDialog,
-            )
-            // Keep dialog attributes stable so Compose preserves the browser-managed open attribute.
-            attr(
-                "aria-labelledby",
-                "auth-dialog-title",
-            )
-            onClick {
-                if (it.target == it.currentTarget) onDismiss()
-            }
-            addEventListener("cancel") {
-                it.preventDefault()
-                onDismiss()
-            }
-            ref { dialog ->
-                val opener = document.activeElement as? HTMLElement
-                dialog.showModal()
-                (dialog.querySelector("#auth-username") as? HTMLElement)?.focus()
-                onDispose {
-                    dialog.close()
-                    if (opener?.isConnected == true) opener.focus()
-                }
-            }
-        },
-    ) {
-        Div({
-            id("auth-dialog-title")
-        }) {
-            ModalHeader(title)
-        }
-        content()
     }
 }
 
