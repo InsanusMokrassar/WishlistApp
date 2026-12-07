@@ -66,15 +66,6 @@ class ServedWebSmokeTest {
             val topBar = page.locator(".topbar")
             assertThat(topBar.locator("input")).isDisabled()
             assertShellFits(page, width)
-            val usernameField = page.locator("#auth-username")
-            for (label in listOf("Log in", "Register")) {
-                val action = topBar.getByText(label)
-                assertThat(action).isInViewport()
-                action.click()
-                assertThat(usernameField).isVisible()
-                button(page, "Cancel").click()
-                assertThat(usernameField).isHidden()
-            }
         }
 
         val requests = context.request()
@@ -95,6 +86,156 @@ class ServedWebSmokeTest {
     @Test @Order(2) fun registersAndReachesAuthenticatedUi() = withPage("registers-and-reaches-authenticated-ui") { _, page, _ ->
         register(page)
         button(page, "New Wishlist").first().waitFor()
+    }
+
+    /** Covers the compact auth sheet, including validation and keyboard use at short heights. */
+    @Test
+    fun compactAuthentication() {
+        for (width in listOf(320, 375)) {
+            withPage(
+                "compact-auth-$width",
+                hasTouch = true,
+            ) { _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    700,
+                )
+                page.navigate(fixture.baseUrl)
+                val topBar = page.locator(".topbar")
+                val trigger = topBar.getByText("Log in")
+                val dialog = page.getByRole(AriaRole.DIALOG)
+                val username = dialog.locator("#auth-username")
+                val password = dialog.locator("#auth-password")
+                val email = dialog.locator("#auth-email")
+                val cancel = dialog.getByText("Cancel")
+                val submit = dialog.getByText("Submit")
+                val registerTab = dialog.getByText(
+                    "Register",
+                    Locator.GetByTextOptions().setExact(true),
+                )
+                val createAccount = dialog.getByText("Create account")
+
+                assertThat(trigger).isInViewport()
+                assertThat(topBar.getByText("Register")).isHidden()
+                trigger.focus()
+                page.keyboard().press("Enter")
+                assertThat(registerTab).isVisible()
+                assertThat(username).isFocused()
+                assertEquals(
+                    700.0,
+                    dialog.boundingBox().y + dialog.boundingBox().height,
+                    1.0,
+                )
+                assertEquals(
+                    width.toDouble(),
+                    dialog.boundingBox().width,
+                    1.0,
+                )
+                assertThat(submit).isDisabled()
+                assertTrue(submit.boundingBox().y < cancel.boundingBox().y)
+                assertEquals(
+                    submit.boundingBox().width,
+                    cancel.boundingBox().width,
+                    1.0,
+                )
+                val screenshots = Path.of(
+                    System.getProperty("browser.artifactsDir"),
+                    "auth",
+                )
+                Files.createDirectories(screenshots)
+                capture(
+                    page,
+                    screenshots.resolve("sign-in-$width.png"),
+                )
+
+                page.keyboard().press("Tab")
+                assertThat(password).isFocused()
+                page.keyboard().press("Escape")
+                assertThat(dialog).isHidden()
+                assertThat(trigger).isFocused()
+                trigger.tap()
+                assertThat(dialog).isVisible()
+                page.touchscreen().tap(
+                    width / 2.0,
+                    20.0,
+                )
+                assertThat(dialog).isHidden()
+                trigger.tap()
+                cancel.tap()
+                assertThat(dialog).isHidden()
+
+                trigger.tap()
+                registerTab.tap()
+                val account = "sheet_${UUID.randomUUID().toString().take(8)}"
+                username.fill(account)
+                password.fill("BrowserTest!42")
+                email.fill("invalid-email")
+                assertThat(createAccount).isDisabled()
+                email.press("Enter")
+                assertThat(dialog).isVisible()
+                capture(
+                    page,
+                    screenshots.resolve("registration-validation-$width.png"),
+                )
+
+                page.setViewportSize(
+                    width,
+                    350,
+                )
+                email.fill("$account@example.test")
+                email.scrollIntoViewIfNeeded()
+                assertThat(email).isInViewport()
+                cancel.scrollIntoViewIfNeeded()
+                assertThat(cancel).isInViewport()
+                createAccount.scrollIntoViewIfNeeded()
+                assertThat(createAccount).isInViewport()
+                assertThat(createAccount).isEnabled()
+                email.press("Enter")
+                val logOut = topBar.getByText("Log out")
+                assertThat(logOut).isVisible()
+                assertThat(dialog).isHidden()
+                logOut.click()
+                assertThat(topBar.getByText("Register")).isHidden()
+
+                trigger.click()
+                username.fill(account)
+                password.fill("BrowserTest!42")
+                assertThat(submit).isEnabled()
+                password.press("Enter")
+                assertThat(logOut).isVisible()
+                assertThat(dialog).isHidden()
+                logOut.click()
+                assertThat(trigger).isVisible()
+            }
+        }
+    }
+
+    /** Checks the desktop triggers, centered dialog, sign-in and sign-out against the live fixture. */
+    @Test
+    fun desktopAuthentication() = withPage("desktop-auth") { _, page, _ ->
+        val account = register(page)
+        val topBar = page.locator(".topbar")
+        val logOut = topBar.getByText("Log out")
+        logOut.click()
+        val register = topBar.getByText(
+            "Register",
+            Locator.GetByTextOptions().setExact(true),
+        )
+        assertThat(register).isVisible()
+        topBar.getByText("Log in").click()
+        val dialog = page.getByRole(AriaRole.DIALOG)
+        val bounds = dialog.boundingBox()
+        assertEquals(
+            page.viewportSize().height / 2.0,
+            bounds.y + bounds.height / 2,
+            1.0,
+        )
+        dialog.locator("#auth-username").fill(account)
+        dialog.locator("#auth-password").fill("BrowserTest!42")
+        dialog.getByText("Submit").click()
+        assertThat(logOut).isVisible()
+        logOut.click()
+        assertThat(register).isVisible()
     }
 
     @Test @Order(3) fun responsiveShellKeepsNavigationAndScrolls() {

@@ -1,12 +1,17 @@
 package dev.inmo.wishlist.features.ui.auth.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonVariant
 import dev.inmo.wishlist.features.common.client.ui.components.CalmModal
@@ -17,20 +22,27 @@ import dev.inmo.wishlist.features.common.client.ui.components.ModalFooter
 import dev.inmo.wishlist.features.common.client.ui.components.ModalHeader
 import dev.inmo.wishlist.features.common.client.ui.components.ModalTabs
 import dev.inmo.wishlist.features.ui.auth.AuthStrings
+import kotlinx.browser.document
+import kotlinx.browser.window
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.onSubmit
+import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.ElementBuilder
 import org.jetbrains.compose.web.dom.Form
+import org.jetbrains.compose.web.dom.TagElement
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import org.w3c.dom.HTMLDialogElement
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.events.Event
 
 /**
  * JS Compose-HTML auth widget for the Calm Studio top bar.
  *
  * - Authenticated: a ghost "Log out" button.
- * - Logged-out: ghost "Log in" (and "Register", when registration is enabled) triggers.
- * - Expanded: the credentials form is shown as a [CalmModal] with a [ModalTabs] switch between login and
- *   registration, composed from the shared Calm Studio modal/form components.
+ * - Logged-out: a "Log in" trigger and, on desktop when enabled, a "Register" trigger.
+ * - Expanded: a centered desktop dialog or compact bottom sheet with shared Calm Studio form components.
  */
 class AuthView(
     chain: NavigationChain<ViewConfig>,
@@ -65,15 +77,37 @@ class AuthView(
             return
         }
 
+        val breakpoint = remember {
+            window.matchMedia("(max-width: ${CalmStudioStyleSheet.compactMaxWidth})")
+        }
+        var compact by remember {
+            mutableStateOf(breakpoint.matches)
+        }
+        DisposableEffect(breakpoint) {
+            val update: (Event) -> Unit = {
+                compact = breakpoint.matches
+            }
+            breakpoint.addEventListener(
+                "change",
+                update,
+            )
+            onDispose {
+                breakpoint.removeEventListener(
+                    "change",
+                    update,
+                )
+            }
+        }
+
         CalmButton(
             text = AuthStrings.loginButton.translation(),
             onClick = { viewModel.onToggleForm() },
-            variant = CalmButtonVariant.Ghost,
+            variant = if (compact) CalmButtonVariant.Primary else CalmButtonVariant.Ghost,
         )
-        if (registrationEnabled) {
+        if (registrationEnabled && !compact) {
             CalmButton(
                 text = AuthStrings.registerButton.translation(),
-                onClick = { viewModel.onToggleRegisterForm() },
+                onClick = viewModel::onToggleRegisterForm,
                 variant = CalmButtonVariant.Primary,
             )
         }
@@ -91,8 +125,12 @@ class AuthView(
             AuthStrings.loginButton.translation()
         }
 
-        CalmModal(onDismiss = { if (!loading) viewModel.onCancelForm() }) {
-            ModalHeader(title)
+        AuthCredentialsDialog(
+            title = title,
+            onDismiss = {
+                if (!loading) viewModel.onCancelForm()
+            },
+        ) {
             Form(attrs = {
                 onSubmit {
                     it.preventDefault()
@@ -152,25 +190,79 @@ class AuthView(
                     }
                 }
                 ModalFooter {
-                    CalmButton(
-                        text = AuthStrings.cancelButton.translation(),
-                        onClick = { viewModel.onCancelForm() },
-                        variant = CalmButtonVariant.Ghost,
-                        disabled = loading,
-                    )
+                    val cancel: @Composable () -> Unit = {
+                        CalmButton(
+                            text = AuthStrings.cancelButton.translation(),
+                            onClick = viewModel::onCancelForm,
+                            variant = CalmButtonVariant.Ghost,
+                            disabled = loading,
+                            block = compact,
+                        )
+                    }
+                    if (!compact) cancel()
                     CalmButton(
                         text = if (registerMode) AuthStrings.submitRegisterButton.translation()
                             else AuthStrings.submitButton.translation(),
-                        // type=Submit: the native form submit fires Form.onSubmit above (which calls
-                        // onRegister()/onAuthorize()), so this button needs no onClick of its own.
                         onClick = { },
                         variant = CalmButtonVariant.Primary,
                         disabled = !loginEnabled,
+                        block = compact,
                         type = ButtonType.Submit,
                     )
+                    if (compact) cancel()
                 }
             }
         }
+    }
+}
+
+/**
+ * Opens credentials in the browser's modal layer and focuses the username field.
+ * Escape and backdrop clicks ask [onDismiss] to close the form through its ViewModel.
+ * Closing the dialog releases the modal layer and returns focus to the element that opened it.
+ */
+@Composable
+private fun AuthCredentialsDialog(
+    title: String,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    TagElement(
+        elementBuilder = ElementBuilder.createBuilder<HTMLDialogElement>("dialog"),
+        applyAttrs = {
+            classes(
+                CalmStudioStyleSheet.modal,
+                CalmStudioStyleSheet.authCredentialsDialog,
+            )
+            // Keep dialog attributes stable so Compose preserves the browser-managed open attribute.
+            attr(
+                "aria-labelledby",
+                "auth-dialog-title",
+            )
+            onClick {
+                if (it.target == it.currentTarget) onDismiss()
+            }
+            addEventListener("cancel") {
+                it.preventDefault()
+                onDismiss()
+            }
+            ref { dialog ->
+                val opener = document.activeElement as? HTMLElement
+                dialog.showModal()
+                (dialog.querySelector("#auth-username") as? HTMLElement)?.focus()
+                onDispose {
+                    dialog.close()
+                    if (opener?.isConnected == true) opener.focus()
+                }
+            }
+        },
+    ) {
+        Div({
+            id("auth-dialog-title")
+        }) {
+            ModalHeader(title)
+        }
+        content()
     }
 }
 

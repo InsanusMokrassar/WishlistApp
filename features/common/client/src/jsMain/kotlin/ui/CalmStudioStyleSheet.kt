@@ -720,6 +720,94 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         }
     }
 
+    /** Keeps the credentials dialog scrollable and docks it at the bottom of compact screens. */
+    val authCredentialsDialog by style {
+        property(
+            "border",
+            "0",
+        )
+        property(
+            "padding",
+            "0",
+        )
+        property(
+            "color",
+            "inherit",
+        )
+        property(
+            "margin",
+            "auto",
+        )
+        property(
+            "width",
+            "min(420px, calc(100% - 40px))",
+        )
+        property(
+            "max-height",
+            "calc(100dvh - 40px)",
+        )
+        property(
+            "overflow-y",
+            "auto",
+        )
+        property(
+            "overscroll-behavior",
+            "contain",
+        )
+
+        (self + selector("::backdrop")) style {
+            property(
+                "background",
+                "rgba(24,24,27,.4)",
+            )
+            property(
+                "backdrop-filter",
+                "blur(3px)",
+            )
+        }
+
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property(
+                    "margin",
+                    "auto 0 0",
+                )
+                property(
+                    "width",
+                    "100%",
+                )
+                property(
+                    "max-width",
+                    "none",
+                )
+                property(
+                    "max-height",
+                    "calc(100dvh - 12px)",
+                )
+                property(
+                    "border-radius",
+                    "var(--cs-radius-xl) var(--cs-radius-xl) 0 0",
+                )
+            }
+            className(mfoot) style {
+                property(
+                    "flex-direction",
+                    "column",
+                )
+                property(
+                    "padding-bottom",
+                    "calc(20px + env(safe-area-inset-bottom))",
+                )
+                "button" style {
+                    property(
+                        "min-height",
+                        "44px",
+                    )
+                }
+            }
+        }
+    }
+
     /** `.content-inner` — centered max-width content column. */
     val `content-inner` by style {
         property("max-width", "var(--cs-content-max)"); property("margin", "0 auto")
