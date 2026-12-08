@@ -60,7 +60,7 @@ email storage, and verification request), `features/admin/client` (root-only use
 
 ### Web user directory layout
 
-Discover displays native buttons for user entries. At widths through 760 CSS pixels, entries form a single column of rows with a 38-pixel avatar and a single-line, ellipsized username. The full username remains the button's accessible name. Wider layouts retain the multi-column avatar-over-name grid. Uploaded avatars and deterministic tinted placeholders remain supported. Loading and empty states retain the shared shell, and My profile is available only to a signed-in caller. Selecting a user opens that user's wishlists. My profile opens the caller's profile.
+Discover displays native buttons for user entries. At widths through 760 CSS pixels, entries form a single column of rows with a 38-pixel avatar and a single-line, ellipsized username. The full username remains the button's accessible name. Wider layouts retain the multi-column avatar-over-name grid. Uploaded avatars and deterministic tinted placeholders remain supported. Loading uses the same centered icon and heading layout as the empty state. Its circular indicator rotates when reduced motion is disabled. My profile is available only to a signed-in caller. Selecting a user opens that user's wishlists. My profile opens the caller's profile.
 
 The served browser gate exercises loading and empty states at 320 and 375 CSS pixels, populated rows at those widths, and the populated desktop grid at 1280 CSS pixels. Its controlled directory response uses registered accounts and uploaded avatars to check touch or keyboard selection and both destinations. See the [browser gate guide](../../../README.md#served-web-browser-verification) for setup and scope.
 

@@ -8,6 +8,7 @@ import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.FilePayload
+import com.microsoft.playwright.options.ReducedMotion
 import com.microsoft.playwright.options.ScreenshotAnimations
 import com.microsoft.playwright.options.WaitForSelectorState
 import com.microsoft.playwright.options.WaitUntilState
@@ -114,7 +115,15 @@ class ServedWebSmokeTest {
                 }
                 page.navigate(fixture.baseUrl)
                 button(page, "Browse").click()
-                assertThat(page.getByText("Loading users…", Page.GetByTextOptions().setExact(true))).isVisible()
+                val status = page.getByRole(AriaRole.STATUS).filter(Locator.FilterOptions().setHasText("Loading users…"))
+                val loadingTitle = status.getByRole(AriaRole.HEADING)
+                val indicator = status.locator("svg")
+                assertThat(loadingTitle).isVisible()
+                assertThat(indicator).isVisible()
+                assertThat(indicator).hasCSS("animation-duration", "1s")
+                page.emulateMedia(Page.EmulateMediaOptions().setReducedMotion(ReducedMotion.REDUCE))
+                assertThat(indicator).hasCSS("animation-name", "none")
+                val loadingBounds = loadingTitle.boundingBox()
                 assertThat(button(page, "My profile")).hasCount(0)
                 assertShellFits(
                     page,
@@ -129,7 +138,12 @@ class ServedWebSmokeTest {
                 pending.forEach { route ->
                     route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
                 }
-                assertThat(heading(page, "No registered users")).isVisible()
+                val emptyTitle = heading(page, "No registered users")
+                assertThat(emptyTitle).isVisible()
+                assertThat(status).hasCount(0)
+                val emptyBounds = emptyTitle.boundingBox()
+                assertEquals(loadingBounds.x + loadingBounds.width / 2, emptyBounds.x + emptyBounds.width / 2, 0.5)
+                assertEquals(loadingBounds.y, emptyBounds.y, 0.5)
                 assertShellFits(
                     page,
                     width,
