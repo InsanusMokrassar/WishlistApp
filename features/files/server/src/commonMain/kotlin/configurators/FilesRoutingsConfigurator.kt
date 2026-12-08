@@ -100,7 +100,12 @@ class FilesRoutingsConfigurator(
                 return@get
             }
             val fileId = filesService.getAvatar(userId) ?: run {
-                call.respond(HttpStatusCode.NotFound)
+                val missingAvatarStatus = if (call.request.queryParameters[FilesConstants.optionalAvatarQueryParameter] == "true") {
+                    HttpStatusCode.NoContent
+                } else {
+                    HttpStatusCode.NotFound
+                }
+                call.respond(missingAvatarStatus)
                 return@get
             }
             call.respond(fileId)

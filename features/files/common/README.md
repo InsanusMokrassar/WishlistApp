@@ -18,4 +18,4 @@ The common module declares paths without serving them. See the [Files routes](..
 
 ## Architecture Notes
 
-`FilesConstants` owns Files route templates and the avatar capability ID. The temporal upload path aliases the shared MicroUtils constant. The module depends on Roles common for the capability ID. See the [Files guide](../README.md#architecture-notes) for storage and validation details.
+`FilesConstants` owns Files route templates, the optional avatar query parameter, and the avatar capability ID. The temporal upload path aliases the shared MicroUtils constant. The module depends on Roles common for the capability ID. See the [Files guide](../README.md#architecture-notes) for storage and validation details.

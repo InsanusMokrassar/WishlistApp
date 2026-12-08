@@ -302,6 +302,9 @@ class FilesRoutesTest {
                 HttpStatusCode.NotFound,
                 client.get("/api/files/avatar/44").status
             )
+            val missingOptionalAvatar = client.get("/api/files/avatar/44?optional=true")
+            assertEquals(HttpStatusCode.NoContent, missingOptionalAvatar.status)
+            assertEquals("", missingOptionalAvatar.bodyAsText())
             assertEquals(
                 HttpStatusCode.Unauthorized,
                 avatar(

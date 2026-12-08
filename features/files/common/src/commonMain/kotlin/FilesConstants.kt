@@ -27,6 +27,9 @@ object FilesConstants {
      */
     const val avatarPathPart = "avatar"
 
+    /** When true, an account without an avatar returns 204 from the avatar lookup. */
+    const val optionalAvatarQueryParameter = "optional"
+
     /**
      * Full path of the shared temporal upload endpoint (`/temp_upload`), provided by MicroUtils
      * `TemporalFilesRoutingConfigurator`. Clients upload raw bytes here and receive a
