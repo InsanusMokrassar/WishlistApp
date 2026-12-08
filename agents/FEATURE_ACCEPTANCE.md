@@ -51,31 +51,12 @@ non-applicable items and explicit unresolved decisions.
 
 ## Graph representation and authority
 
-The common [graph of navigation](../NAVIGATION.md) is the required shared model
-entry point for every change. Its Mermaid `flowchart` contains the accepted
-modeled states and transitions, organized into feature subgraphs, alongside
-explicitly unmodeled overview relationships. Its navigation index links detailed
-product navigation models at `docs/acceptance/features/<feature-id>.md`. Each model contains
-its scope and complete state/transition records using the same IDs. The records
-are authoritative for expectations; the common diagram is their navigation
-projection. Optional detailed diagrams cannot replace the common graph or define
-independent IDs or conflicting shared-state expectations.
-
-Each modeled edge label includes its transition ID and short action/result plus
-`implemented`, `partial` or `TBD` realization status. Its matching root index entry
-links the owning record and includes responsible implementation hyperlinks or
-descriptive `TBD`. The realization fields must agree with the detailed record.
-Detailed guard/side-effect text may stay in the referenced record. Conflicting
-state, action, guard or realization annotations are model drift. Record the
-separate conformance status and stable check/evidence IDs in the common index and
-owning record. Keep executed check artifacts in the task workspace. Link to
-shared evidence only when its destination is accessible to the intended readers.
-
-The common graph also describes major journeys, shared states and cross-feature
-relationships. Mark every unmodeled area explicitly. An overview relationship is
-not an accepted transition or evidence of coverage. Add detailed models when
-behavior changes, rather than modeling every existing journey now. Link shared
-states to their owning model; do not copy contradictory definitions into features.
+[NAVIGATION.md](../NAVIGATION.md) documents the current client navigation.
+Follow the [navigation diagram format](../docs/acceptance/README.md#client-navigation-diagrams).
+Keep detailed expectations and stable acceptance IDs in the owning feature records
+at `docs/acceptance/features/<feature-id>.md`. Link shared states to their owning
+records. Keep conformance status and stable check/evidence IDs with the owning
+record and task progress.
 
 Each **state record** identifies its stable ID, user-visible state, relevant
 authentication/authorization, data/loading context and invariant IDs. Describe only
@@ -98,8 +79,8 @@ Each **transition record** contains:
   bare `TBD`, a nonexistent symbol or a speculative link cannot stand in for work.
   Use `not_applicable` only for a concrete reason, such as an environmental event
   requiring no application code; the expected outcome still requires evidence.
-- Observed conformance status and stable check/evidence IDs matching the common
-  index. Mark missing evidence as unverified.
+- Observed conformance status and stable check/evidence IDs matching the task
+  register. Mark missing evidence as unverified.
 
 In the task register, map each affected transition to requirement, scenario,
 criterion and check IDs. Record coverage and its rationale, check/evidence
@@ -108,7 +89,7 @@ be implemented and still await verification.
 
 The accepted plan identifies the common graph's baseline revision, complete
 affected records, required coverage set and any intended edits to `NAVIGATION.md`
-and supporting models. Plan the root change-impact entry for each delivered change.
+and supporting models. Plan the task-local change-impact entry for each delivered change.
 With no navigation impact, record an explicit empty affected ID set, reason and
 applicable documentation checks. Inside
 step files, encode structured records using the full AML-HIP block structure and
@@ -134,35 +115,24 @@ any proposed graph and model delta against the implemented navigation and run th
 registered behavior checks during the implementation round. Record which checks
 actually ran against the IDs and keep other conformance evidence unverified.
 
-For every delivered change, final documentation updates `NAVIGATION.md` with a
-substantive change-impact entry. Include the stable change ID, baseline, affected
-IDs or explicit empty set, concrete reason and plan/check/evidence references.
-Use stable repository or approved delivery links for shared references and cite
-task-local evidence by ID. Keep detailed evidence in the task workspace.
+Keep the change-impact entry in the task workspace, including for changes with
+an empty affected set. For accepted navigation changes, update the affected client
+diagrams and owning records to reflect the implementation. Replace completed
+realization `TBD` entries with actual revision and symbol links in the owning records.
 
-For accepted navigation changes, also update the shared states, edges, index
-entries, overview relationships and owning records together. Replace completed
-realization `TBD` entries with actual revision/symbol links. With an explicit
-empty affected set, use the change-impact entry and retain the modeled graph.
-
-For final documentation, compare the affected graph, index and detailed records
-for missing or duplicate IDs, differing endpoints, conflicting guard/action
-annotations and stale realization or conformance status. Verify that `NAVIGATION.md` changed against the
-supplied baseline and that its change-impact entry matches the accepted scope.
-A timestamp alone supplies no impact evidence. Record the observed checks and link validation in the task
-workspace. Tests or evidence explicitly name the IDs they cover. Use mechanical
-checks for ID uniqueness, endpoints and reference completeness where available.
-Review the records and diagram directly when no structural checker is available.
-Verify semantic scope, guards, visual intent and conformance with the specified
-test or inspection evidence.
+During final documentation, verify the affected diagrams against the accepted
+implementation and owning records. Compare screen endpoints, platform scope and
+transition triggers, and check that each node has a valid Kotlin source reference.
+Validate the Mermaid syntax and local documentation links. Review realization and
+conformance status in the owning records against the executed checks. Record the
+observed checks and link validation in the task workspace.
 
 Keep expectations fixed when adding code links or execution evidence. For a proposed
 replacement of an infeasible role-defined requirement, record the original ID,
 owner, rationale, replacement check and preserved intent in the next pre stage.
 Verify the replacement in the new round. Changing an operator-owned requirement
 requires an explicit operator decision. Preserve all earlier
-expectations and actual outcomes. Maintain the common graph's overview when
-feature boundaries or cross-feature relationships change.
+expectations and actual outcomes. Update the affected client diagrams when cross-feature navigation changes.
 Retired IDs retain a supersession reference. Historical task reports and accepted
 snapshots remain untouched; repository models record the current accepted scope.
 
@@ -213,7 +183,7 @@ conformance to the unchanged accepted expectations. `partial`/`TBD` on a require
 transition or an unjustified exclusion blocks completion. A build or green CI
 badge proves only the checks actually executed. Stale evidence requires a recorded
 compatibility justification and is insufficient when fresh execution is mandatory.
-Before delivery, complete final documentation and check the root change-impact
+Before delivery, complete final documentation and check the task-local change-impact
 entry. Update the common graph and owning records when accepted navigation changes.
 
 Any failed, unavailable, skipped or unverified item that remains mandatory for
@@ -244,9 +214,9 @@ observed evidence; keep hypothetical walkthroughs distinct from executed tests.
 | Report has old XML or cached output when the plan requires fresh execution | `UNVERIFIED`; `BLOCKED` until fresh proof exists |
 | Documentation-only change excludes UI/browser/native checks because no application behavior or rendering changes | `NOT_APPLICABLE` with that rationale; record impact in the task workspace and run applicable documentation checks |
 | Operator explicitly excepts one unavailable viewport check; all remaining requirements pass | `ACCEPTED_WITH_APPROVED_LIMITATIONS`; retain the unavailable outcome and decision; other viewport checks remain required |
-| Mermaid and transition records disagree or omit a required ID | `BLOCKED`; resolve drift without silently changing accepted intent |
+| A client diagram and its owning records disagree on an implemented transition | `BLOCKED`; resolve drift without silently changing accepted intent |
 | Implementation and checks are accepted, and the common graph omits affected navigation | Final documentation updates the common graph and owning records before delivery |
-| Documentation or test-only change has no navigation impact | Add the root change-impact entry with the empty affected ID set and rationale, and keep detailed checks with task progress |
+| Documentation or test-only change has no navigation impact | Record the empty affected ID set, rationale and detailed checks with task progress |
 
 See the [generic proposed example](examples/feature-acceptance.md) for the record
 format, planned fixtures, realization links/`TBD`, UI checks and coverage limits.

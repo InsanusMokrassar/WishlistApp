@@ -1,6 +1,6 @@
 # Proposed generic acceptance example
 
-This hypothetical entity editor is proposed, BLOCKED and unexecuted. It defines no existing template CRUD or accepted product navigation. [The contract](../FEATURE_ACCEPTANCE.md) governs records. Store a real task's plan, checks and results in its configured progress workspace. For accepted navigation changes, [NAVIGATION.md](../../NAVIGATION.md) indexes the product navigation records under `docs/acceptance/features/`.
+This hypothetical entity editor is proposed, BLOCKED and unexecuted. It defines no existing template CRUD or accepted product navigation. [The contract](../FEATURE_ACCEPTANCE.md) governs records. Store a real task's plan, checks and results in its configured progress workspace. For accepted navigation changes, update the affected [client diagrams](../../NAVIGATION.md) and the owning records under `docs/acceptance/features/`.
 
 ## Requirements and scenarios
 
