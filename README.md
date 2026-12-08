@@ -352,12 +352,10 @@ checks cover different layers.
 Feature work uses the [acceptance contract](agents/FEATURE_ACCEPTANCE.md) to specify
 observable behavior, UI states, applicable platforms, checks and required evidence
 before implementation. Consult the common [graph of navigation](NAVIGATION.md)
-for every change. Its Mermaid diagram and owning feature records share stable IDs
-and link implementations or describe outstanding work. Every delivered change
-adds an impact entry in the common graph, including an explicit empty affected ID
-set when navigation is unaffected. Final documentation synchronizes the diagram
-and owning records for accepted navigation changes. Keep detailed checks and
-observed conformance with [task progress](agents/PROTOCOL.md#task-progress-location).
+for every change. Final documentation updates the affected client diagrams and
+owning records for accepted navigation changes. Record the affected IDs or explicit
+empty set, detailed checks and observed conformance with
+[task progress](agents/PROTOCOL.md#task-progress-location).
 
 The [worked wishlist example](agents/examples/wishlist-acceptance.md) shows
 authenticated/anonymous paths, persistence, errors/retry and visual criteria. It is

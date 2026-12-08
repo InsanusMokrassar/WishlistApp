@@ -1,24 +1,40 @@
 # Navigation model guide
 
-The common [graph of navigation](../../NAVIGATION.md) lives at the project root.
-Consult it before every change. This directory holds the feature records behind
-the shared Mermaid graph and transition index. Final documentation adds an impact
-entry to the common graph for each delivered change and updates both graph and
-owning records for accepted navigation changes.
+Consult the [client navigation diagrams](../../NAVIGATION.md) before every
+change. Keep detailed expectations, stable state and transition IDs, links to
+responsible symbols or descriptive `TBD`, and conformance status in the owning
+feature records under `features/<feature-id>.md`. Link shared states to their
+owning records. Keep registers, change-impact entries and executed checks with
+[task progress](../../agents/PROTOCOL.md#task-progress-location). The
+[feature acceptance contract](../../agents/FEATURE_ACCEPTANCE.md) defines the
+record format and evidence requirements.
 
-The [feature acceptance contract](../../agents/FEATURE_ACCEPTANCE.md) defines the
-authoritative record format, evidence and maintenance policy. Add accepted feature
-records at `features/<feature-id>.md`, link them from the root graph and include
-their states/transitions in that graph with matching stable IDs. Link shared states
-to their owning records. Include links to responsible implementation symbols or
-descriptive `TBD`. Match any detailed diagram to the common graph. Keep registers,
-change-impact details and executed check artifacts with the configured
-[task progress](../../agents/PROTOCOL.md#task-progress-location). Record
-conformance status and stable check/evidence IDs in the owning record and common
-index so they remain available in a fresh checkout.
+## Client navigation diagrams
 
-The [wishlist creation example](../../agents/examples/wishlist-acceptance.md) is a
-proposed plan, not accepted product navigation or proof of execution. The root
-graph identifies unmodeled journeys and coverage limits. See the
-[browser gate guide](../../README.md#served-web-browser-verification) for existing
-smoke-check setup and evidence.
+Keep `NAVIGATION.md` limited to fenced Mermaid `flowchart TB` diagrams. Use
+one diagram per UI client, named with Mermaid's `title` front matter.
+Review each affected UI module and the client wiring. Trace the launcher,
+registered views, mounted slots, action handlers, stack operations and
+supported route restoration. Include screens and transitions reachable from
+the stock client. A registered sample or a platform renderer with no entry
+path does not create an edge.
+
+Declare every node before the first edge. Immediately above each node, add a
+Mermaid comment containing the fully qualified Kotlin symbol and its complete
+repository-relative source file path, including the extension. For a dynamic
+destination such as the previous stack entry, reference the applicable config
+type or handler and label the destination by its role. Group edges by source
+with a blank line between groups. Label each edge with the action or event and
+any condition that determines the destination.
+
+Use `A -- "Click Open" --> B` for a push and
+`B -. "Click Back" .-> A` for a pop. Use
+`B -- "Click an ancestor breadcrumb" --x A` for drops, including a reset
+or replacement that discards a stack entry. Use a thick arrow such as `A == "Click Sign in" ==> B` for an in-place UI
+change, such as showing or dismissing an auth dialog.
+Check source references, declared endpoints and Mermaid parsing before delivery.
+
+The [wishlist creation example](../../agents/examples/wishlist-acceptance.md)
+shows a proposed acceptance record. The
+[browser gate guide](../../README.md#served-web-browser-verification)
+describes the existing smoke checks.

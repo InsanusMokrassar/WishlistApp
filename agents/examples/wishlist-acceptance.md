@@ -6,10 +6,10 @@ a newly approved visual baseline. The denial presentation and other example
 decisions below would need confirmation for a real feature plan. `TBD` identifies
 required behavior/checks to implement, not an assertion that existing code is wrong.
 
-The common [graph of navigation](../../NAVIGATION.md) is the required project-root
-model. This unaccepted example stays separate; a real accepted feature would add
-its states/transitions and owning-record links to that shared graph using these
-same IDs, with realization links or descriptive `TBD` and separate evidence.
+The [client navigation diagrams](../../NAVIGATION.md) show implemented screens
+and transitions. For an accepted feature, document implemented navigation in the
+affected diagrams and retain stable IDs, realization links and evidence in the
+owning record.
 
 ## Requirements, scope and decisions
 
@@ -171,8 +171,8 @@ and records fresh evidence by ID in the [task workspace](../PROTOCOL.md#task-pro
 For accepted navigation changes, final documentation replaces completed realization
 `TBD` entries and synchronizes the root Mermaid graph and owning feature record.
 Record the change ID, baseline, affected IDs or explicit empty set, rationale and
-check references in the root change-impact entry. Keep detailed evidence in the
-task workspace. Record realization and conformance separately.
+check references in the task-local change-impact entry. Keep detailed evidence in
+the task workspace. Record realization and conformance separately.
 A failed save/reload, missing recovery test, unjustified native skip or
 self-approved visual baseline remains blocked under the
 [focused contract checks](../FEATURE_ACCEPTANCE.md#focused-contract-checks).
