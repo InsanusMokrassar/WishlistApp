@@ -245,6 +245,132 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Checks the profile layout and action permissions across compact and desktop widths. */
+    @Test
+    fun responsiveUserProfile() {
+        val ownerName = "AlexandriaWinterbourneEvergreenNorthStarFielding"
+        val visitorName = "Morgan Lee-Winterbourne"
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "user-profile")
+        Files.createDirectories(screenshots)
+        fun serveEmptyAvatar(page: Page, userId: Long) {
+            // A nullable avatar response exercises the placeholder without a browser-level HTTP error.
+            page.route("**/api/files/avatar/$userId") { route ->
+                if (route.request().method() == "GET") {
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("null"))
+                } else {
+                    route.resume()
+                }
+            }
+        }
+
+        var ownerId = 0L
+        var visitorId = 0L
+        withPage("user-profile-owner", hasTouch = true, prepare = { page ->
+            register(page, visitorName)
+            button(page, "Settings").click()
+            heading(page, "Edit profile").waitFor()
+            visitorId = page.locator(".content .pagehead .subline").innerText().removePrefix("#").toLong()
+            button(page, "Log out").first().click()
+            register(page, ownerName)
+            ownerId = uploadDirectoryAvatar(page)
+            serveEmptyAvatar(page, visitorId)
+            page.route("**/api/users/getAll") { route ->
+                route.fulfill(
+                    Route.FulfillOptions().setContentType("application/json").setBody(
+                        """[{"id":$visitorId,"username":"$visitorName"},{"id":$ownerId,"username":"$ownerName"}]"""
+                    )
+                )
+            }
+        }) { _, page, _ ->
+            val requests = ActiveRequests(page)
+            val header = page.locator(".content .pagehead")
+            val back = header.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Back").setExact(true))
+            val edit = button(page, "Edit")
+            val avatar = header.locator("img")
+            val name = heading(page, ownerName)
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 800)
+                val discover = button(page, if (width <= 760) "Browse" else "Discover")
+                discover.click()
+                button(page, "My profile").click()
+                page.waitForURL("${fixture.baseUrl}/user/$ownerId")
+                assertThat(name).isVisible()
+                page.waitForFunction("() => document.querySelector('.content .pagehead img')?.naturalWidth > 0")
+                assertThat(avatar).hasCSS("object-fit", "cover")
+                assertThat(avatar).hasCSS("border-radius", "50%")
+                assertThat(edit).isInViewport()
+                assertShellFits(page, width)
+                val avatarBox = avatar.boundingBox()
+                val nameBox = name.boundingBox()
+                if (width <= 760) {
+                    assertThat(back).isInViewport()
+                    assertEquals(72.0, avatarBox.width)
+                    assertTrue(back.boundingBox().height >= 44 && edit.boundingBox().height >= 44)
+                    assertTrue(edit.boundingBox().y + edit.boundingBox().height <= avatarBox.y)
+                    assertTrue(avatarBox.y + avatarBox.height <= nameBox.y)
+                    assertTrue(kotlin.math.abs(avatarBox.x + avatarBox.width / 2 - nameBox.x - nameBox.width / 2) < 1)
+                    assertTrue(name.evaluate("name => name.scrollWidth === name.clientWidth") as Boolean)
+                } else {
+                    assertThat(back).isHidden()
+                    assertEquals(60.0, avatarBox.width)
+                    assertTrue(avatarBox.x + avatarBox.width <= nameBox.x)
+                }
+                capture(page, screenshots.resolve("owner-$width.png"))
+                if (width <= 760) edit.tap() else edit.press("Enter")
+                page.waitForURL("${fixture.baseUrl}/user/$ownerId/edit")
+                heading(page, "Edit profile").waitFor()
+                requests.waitForIdle()
+                button(page, "Back").click()
+                assertThat(name).isVisible()
+                if (width <= 760) {
+                    back.tap()
+                    assertThat(heading(page, "$ownerName's wishes")).isVisible()
+                    button(page, "Profile").click()
+                    assertThat(name).isVisible()
+                }
+
+                discover.click()
+                button(page, visitorName).click()
+                assertThat(heading(page, "$visitorName's wishes")).isVisible()
+                button(page, "Profile").click()
+                page.waitForURL("${fixture.baseUrl}/user/$visitorId")
+                assertThat(heading(page, visitorName)).isVisible()
+                assertThat(edit).hasCount(0)
+                val placeholder = header.locator("span").last()
+                assertThat(placeholder).hasCSS("border-radius", "50%")
+                assertThat(placeholder).hasCSS("width", if (width <= 760) "72px" else "60px")
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("visitor-$width.png"))
+                if (width <= 760) {
+                    back.tap()
+                } else {
+                    page.locator(".desktopCrumbs .crumb > a").last().click()
+                }
+                assertThat(heading(page, "$visitorName's wishes")).isVisible()
+            }
+        }
+        withPage("user-profile-superadmin", prepare = { page ->
+            page.navigate(fixture.baseUrl)
+            button(page, "Log in").first().click()
+            page.locator("#auth-username").fill("root")
+            page.locator("#auth-password").fill(fixture.rootPassword())
+            button(page, "Submit").click()
+            button(page, "Admin Panel").waitFor()
+            serveEmptyAvatar(page, visitorId)
+        }) { _, page, _ ->
+            val requests = ActiveRequests(page)
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 800)
+                page.navigate("${fixture.baseUrl}/user/$visitorId")
+                assertThat(heading(page, visitorName)).isVisible()
+                button(page, "Edit").click()
+                page.waitForURL("${fixture.baseUrl}/user/$visitorId/edit")
+                heading(page, "Edit profile").waitFor()
+                requests.waitForIdle()
+            }
+        }
+    }
+
     /** Uploads an avatar for the signed-in directory fixture account and returns its profile ID. */
     private fun uploadDirectoryAvatar(page: Page): Long {
         button(page, "Settings").click()

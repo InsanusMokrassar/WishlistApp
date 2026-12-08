@@ -135,8 +135,8 @@ flowchart TB
     UsersListView -- "Click My Profile while signed in" --> UserView
 
     UserView -- "Restore a profile edit route" --> UserEditView
-    UserView -- "Click Edit profile when allowed" --> UserEditView
-    UserView -- "Load a missing profile, then drop to or replace with the user’s wishes" --x UserWishlistsView
+    UserView -- "Click Edit as the owner or SuperAdmin" --> UserEditView
+    UserView -- "Click Back through 760 CSS pixels or load a missing profile" --x UserWishlistsView
 
     WishlistView -- "Restore a wishlist edit route" --> WishlistEditView
     WishlistView -- "Restore the new item route" --> WishlistItemEditView

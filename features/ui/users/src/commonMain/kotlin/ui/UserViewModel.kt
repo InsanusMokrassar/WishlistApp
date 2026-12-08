@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the public user profile detail screen.
@@ -92,7 +93,7 @@ class UserViewModel(
 
     /** Delegates to [UserViewInteractor.onBack]. */
     fun onBack() {
-        scope.launchLoggingDropExceptions { interactor.onBack(node) }
+        scope.launch { interactor.onBack(node) }
     }
 
     /** Delegates to [UserViewInteractor.onEditUser]. Shown only when [canEditState] is `true`. */
