@@ -47,12 +47,13 @@ None — client-only UI feature, no server routes.
   be matched to its slot).
 - **JS slot restoration:** the JS `ScaffoldView` renders each slot via a private `ScaffoldSlot(id, slotConfig)`
   helper. When a sub-chain with the matching id is **already attached** (a hierarchy restored from the URL
-  by `UrlParametersNavigationConfigsRepo`), it draws that chain via the protected `SubchainsHost`; otherwise
+  by `WishlistsAppUrlNavigationConfigsRepo`), it draws that chain via the protected `SubchainsHost`; otherwise
   it falls back to a plain `InjectNavigationChain(id) { InjectNavigationNode(slotConfig) }`. This is what lets
   shared/reloaded deep links re-populate the scaffold's main chain instead of being discarded.
   When the Web URL has no recognized route, `ClientJSPlugin` supplies Discover (Users) as the
   main slot for signed-out visitors and My Lists for visitors with a stored session.
   JVM/Android always use `InjectNavigationChain` directly (in-memory repo, no restore path).
+  [Web landing transitions](../../web-landing.md#transitions)
 - The three slot chain ids live in `features/common/client` (`models/NavigationChainIds.kt`).
 - Register `JSPlugin` / `JVMPlugin` / `AndroidPlugin` in each platform's plugin list
   alongside other UI feature plugins.
