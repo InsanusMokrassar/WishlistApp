@@ -18,7 +18,7 @@ Generic binary file storage with metadata. Stores file payloads on disk and meta
 | POST | `/files/finalize` | Bearer | `FinalizeFileRequest` → `FilesFeatureMetaInfo \| 400` | Promote temporal upload to permanent storage. Returns `FilesFeatureMetaInfo` (200) or `400` when the temp file is missing or expired or the payload is not an allowlisted raster image (see Architecture Notes). The bearer principal is recorded as uploader. |
 | GET | `/files/{id}` | None | → raw bytes with `Content-Type` \| 404 | Stream persisted file payload; no auth required. Sent with `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment` so a direct hit cannot be MIME-sniffed or rendered inline as active content |
 | GET | `/files/meta/{id}` | None | → `FilesFeatureMetaInfo` JSON \| 404 | Fetch file metadata; no auth required; 404 when unknown |
-| GET | `/files/avatar/{userId}` | None | → `FileId` JSON \| 204 \| 404 | Resolve a user's avatar file ID. If the user ID has no avatar mapping, `optional=true` requests an empty 204 response. The default response is 404. |
+| GET | `/files/avatar/{userId}` | None | → `FileId` JSON \| 204 \| 400 | Resolve a user's avatar file ID. Returns an empty 204 when the user ID has no avatar mapping and 400 when the user ID is malformed. |
 | PUT | `/files/avatar/{userId}` | Bearer | `FileId` → `200` \| `400` \| `403` | Associate an already-finalized file as the user's avatar; allowed only for the user themselves or a SuperAdmin; `400` when the file is unknown, `403` for any other caller |
 
 ## Models

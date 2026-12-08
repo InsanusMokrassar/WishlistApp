@@ -10,7 +10,6 @@ import dev.inmo.wishlist.features.users.common.models.UserId
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
@@ -52,9 +51,7 @@ class KtorFilesFeature(
     }
 
     override suspend fun getAvatar(userId: UserId): FileId? {
-        val response = client.get(FilesConstants.avatarPath(userId.long)) {
-            parameter(FilesConstants.optionalAvatarQueryParameter, true)
-        }
+        val response = client.get(FilesConstants.avatarPath(userId.long))
         return if (response.status.isSuccess() && response.status != HttpStatusCode.NoContent) {
             response.body()
         } else {

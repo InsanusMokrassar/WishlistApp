@@ -298,13 +298,10 @@ class FilesRoutesTest {
                 contentType(ContentType.Application.Json)
                 setBody("\"$fileId\"")
             }
-            assertEquals(
-                HttpStatusCode.NotFound,
-                client.get("/api/files/avatar/44").status
-            )
-            val missingOptionalAvatar = client.get("/api/files/avatar/44?optional=true")
-            assertEquals(HttpStatusCode.NoContent, missingOptionalAvatar.status)
-            assertEquals("", missingOptionalAvatar.bodyAsText())
+            val missingAvatar = client.get("/api/files/avatar/44")
+            assertEquals(HttpStatusCode.NoContent, missingAvatar.status)
+            assertEquals("", missingAvatar.bodyAsText())
+            assertEquals(HttpStatusCode.BadRequest, client.get("/api/files/avatar/invalid").status)
             assertEquals(
                 HttpStatusCode.Unauthorized,
                 avatar(

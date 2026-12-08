@@ -10,7 +10,7 @@ The client composes temporal upload, finalization, file access and avatar operat
 
 ## Routes
 
-`KtorFilesFeature` calls finalize, metadata and avatar endpoints. Avatar lookups request `optional=true` and map a 204 response to a missing avatar. `FilesClientService` uploads to the shared temporal endpoint and downloads bytes. See the [Files routes](../README.md#routes).
+`KtorFilesFeature` calls finalize, metadata and avatar endpoints. Avatar lookups map a 204 response to a missing avatar. `FilesClientService` uploads to the shared temporal endpoint and downloads bytes. See the [Files routes](../README.md#routes).
 
 ## Models
 

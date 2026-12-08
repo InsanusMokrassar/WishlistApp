@@ -66,7 +66,7 @@ class KtorFilesFeatureTest {
                     }
                     val isAvatarLookup = request.url.encodedPath.endsWith("/avatar/44") && request.method == HttpMethod.Get
                     if (isAvatarLookup) {
-                        assertEquals("true", request.url.parameters["optional"])
+                        assertEquals(emptySet(), request.url.parameters.names())
                     }
                     val response = when {
                         isAvatarLookup && missingAvatar -> ""
