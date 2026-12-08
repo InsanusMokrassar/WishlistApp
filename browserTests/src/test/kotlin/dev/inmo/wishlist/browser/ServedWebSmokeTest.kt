@@ -863,8 +863,15 @@ class ServedWebSmokeTest {
                 )
             }
             open.waitFor()
-            currency.waitFor()
-            sort.waitFor()
+            for ((selector, caption) in listOf(sort to "Sort", currency to "Currency")) {
+                val label = selector.locator("xpath=parent::label").getByText(
+                    caption,
+                    Locator.GetByTextOptions().setExact(true),
+                )
+                assertThat(label).isVisible()
+                val labelBox = label.boundingBox()
+                assertTrue(labelBox.y + labelBox.height <= selector.boundingBox().y)
+            }
             assertShellFits(page, width)
             if (width <= 760) {
                 assertEquals(newWishlist.boundingBox().width, profile.boundingBox().width, 1.0)

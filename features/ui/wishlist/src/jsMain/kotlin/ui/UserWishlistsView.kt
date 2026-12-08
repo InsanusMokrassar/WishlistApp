@@ -58,6 +58,13 @@ object UserWishlistsViewStylesheet : StyleSheet() {
         val controlGrid = ".$controls"
         val header = "$controlGrid .${calm.pagehead}"
         val toolbar = "$controlGrid .${calm.toolbar}"
+        val selectorCaption = "$toolbar .wishlist-selector-caption"
+        selectorCaption style {
+            property("display", "grid")
+            property("gap", "4px")
+            property("min-width", "0")
+            property("font-size", "13px")
+        }
         val displaySwitch = "$toolbar .${calm.seg}"
         "$header h1, .$overview h3" style { property("overflow-wrap", "anywhere") }
 
@@ -73,7 +80,7 @@ object UserWishlistsViewStylesheet : StyleSheet() {
             "$toolbar > :empty" style { property("display", "none") }
             "$header > :first-child, $displaySwitch" style { property("grid-column", "1 / -1") }
             "$header .${calm.btn}" style { property("grid-row", "2") }
-            "$toolbar .${calm.select}" style { property("grid-row", "3") }
+            selectorCaption style { property("grid-row", "3") }
             "$header .${calm.btn}, $toolbar .${calm.select}" style {
                 property("width", "100%")
                 property("justify-content", "center")
@@ -183,7 +190,8 @@ class UserWishlistsView(
                             selectedCurrency = selectedCurrency,
                             onCurrencySelected = viewModel::onCurrencySelected,
                             viewMode = viewMode,
-                            onViewModeSelected = viewModel::onViewModeSelected
+                            onViewModeSelected = viewModel::onViewModeSelected,
+                            showCaptions = true,
                         )
                     }
                 }
