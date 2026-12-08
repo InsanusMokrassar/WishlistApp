@@ -21,20 +21,27 @@ import dev.inmo.wishlist.features.currency.common.models.CurrencyRates
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistsFeatureItem
+import org.jetbrains.compose.web.attributes.ButtonType
+import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.css.Style
 import org.jetbrains.compose.web.css.StyleSheet
+import org.jetbrains.compose.web.css.media
+import org.jetbrains.compose.web.css.mediaMaxWidth
+import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.H3
+import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
-/**
- * Dedicated stylesheet for [UserWishlistsView] — the only custom CSS the Calm Studio shell does not
- * already provide: the grouped-section header row (`Grouped` sort) carrying a wishlist title beside
- * its Open / Add actions.
- */
+/** Layout for the wishlist overview at desktop and phone widths. */
 object UserWishlistsViewStylesheet : StyleSheet() {
+    val overview by style {}
+    val controls by style {}
+    val sectionTitle by style { property("display", "none") }
+    val desktopOpen by style { property("display", "inline-flex") }
+
     /** Flex header row above each grouped section: title on the left, actions on the right. */
     val sectionHead by style {
         property("display", "flex")
@@ -45,13 +52,76 @@ object UserWishlistsViewStylesheet : StyleSheet() {
         property("padding-bottom", "8px")
         property("border-bottom", "1px solid var(--cs-line, #ECECEF)")
     }
+
+    init {
+        val calm = CalmStudioStyleSheet
+        val controlGrid = ".$controls"
+        val header = "$controlGrid .${calm.pagehead}"
+        val toolbar = "$controlGrid .${calm.toolbar}"
+        val displaySwitch = "$toolbar .${calm.seg}"
+        "$header h1, .$overview h3" style { property("overflow-wrap", "anywhere") }
+
+        media(mediaMaxWidth(calm.compactMaxWidth)) {
+            controlGrid style {
+                property("display", "grid")
+                property("grid-template-columns", "repeat(2, minmax(0, 1fr))")
+                property("gap", "8px")
+            }
+            "$header, $header .${calm.acts}, $toolbar, $toolbar > .right" style {
+                property("display", "contents")
+            }
+            "$toolbar > :empty" style { property("display", "none") }
+            "$header > :first-child, $displaySwitch" style { property("grid-column", "1 / -1") }
+            "$header .${calm.btn}" style { property("grid-row", "2") }
+            "$toolbar .${calm.select}" style { property("grid-row", "3") }
+            "$header .${calm.btn}, $toolbar .${calm.select}" style {
+                property("width", "100%")
+                property("justify-content", "center")
+                property("min-width", "0")
+                property("min-height", "44px")
+                property("white-space", "normal")
+            }
+            displaySwitch style { property("margin-top", "4px") }
+            "$displaySwitch button" style {
+                property("flex", "1 1 0")
+                property("min-height", "38px")
+                property("font-size", "13.5px")
+            }
+            ".$sectionHead" style { property("align-items", "flex-start") }
+            ".$sectionHead h3" style { property("margin", "0") }
+            ".$sectionHead h3 > span, .$desktopOpen" style { property("display", "none") }
+            ".$sectionTitle" style {
+                property("display", "block")
+                property("font", "inherit")
+                property("border", "0")
+                property("background", "none")
+                property("color", "var(--cs-accent)")
+                property("padding", "8px 0")
+                property("min-height", "44px")
+                property("text-align", "start")
+                property("overflow-wrap", "anywhere")
+                property("cursor", "pointer")
+            }
+            ".$sectionHead .${calm.btn}" style {
+                property("white-space", "nowrap")
+                property("min-height", "44px")
+                property("background", "var(--cs-surface)")
+                property("color", "var(--cs-accent)")
+                property("border-color", "var(--cs-line-2)")
+            }
+            ".$overview .${calm.grid}" style {
+                property("grid-template-columns", "repeat(auto-fill, minmax(min(220px, 100%), 1fr))")
+            }
+            ".$overview .${calm.row}" style { property("gap", "8px") }
+        }
+    }
 }
 
 /**
  * JS Compose-HTML list of every item across a user's wishlists (Calm Studio all-items view).
  *
  * Composed from the shared Calm Studio components ([ContentColumn] + [PageHead] shell, [ItemGrid] /
- * [RowsList] containers), with either grouped sections (each under its own [sectionHead] header) for the
+ * [RowsList] containers), with either grouped sections (each under its own [UserWishlistsViewStylesheet.sectionHead] header) for the
  * `Grouped` sort or a single flat grid / rows. Reuses [WishlistItemCard] and [WishlistItemRow].
  */
 class UserWishlistsView(
@@ -89,41 +159,51 @@ class UserWishlistsView(
         val sortSelectorVisible by viewModel.sortSelectorVisibleState.collectAsState()
 
         ContentColumn {
-            PageHead(
-                title = userName?.let { WishlistStrings.userWishesTitleFormat.translation().replace("{name}", it) }
-                    ?: WishlistStrings.allItemsTitle.translation(),
-                actions = {
-                    CreateWishlistButton(isOwner) { viewModel.onCreateWishlist() }
-                    CalmButton(
-                        text = WishlistStrings.profileButton.translation(),
-                        onClick = { viewModel.onOpenProfile() },
+            Div({ classes(UserWishlistsViewStylesheet.overview) }) {
+                Div({ classes(UserWishlistsViewStylesheet.controls) }) {
+                    PageHead(
+                        title = userName?.let { WishlistStrings.userWishesTitleFormat.translation().replace("{name}", it) }
+                            ?: WishlistStrings.allItemsTitle.translation(),
+                        actions = {
+                            CreateWishlistButton(isOwner) { viewModel.onCreateWishlist() }
+                            CalmButton(
+                                text = WishlistStrings.profileButton.translation(),
+                                onClick = { viewModel.onOpenProfile() },
+                            )
+                        },
                     )
-                },
-            )
-
-            when {
-                loading -> Subline(WishlistStrings.loading.translation())
-                sections.isEmpty() -> Div({ classes("empty") }) {
-                    H3 { Text(WishlistStrings.emptyItems.translation()) }
+                    if (!loading && sections.isNotEmpty()) {
+                        WishlistSelectorsRow(
+                            sortMode = sortMode,
+                            onSortModeSelected = viewModel::onSortModeSelected,
+                            costSortAvailable = costSortAvailable,
+                            showSortSelector = sortSelectorVisible,
+                            isCurrenciesFeatureEnabled = currencyEnabled,
+                            currencies = currencies,
+                            selectedCurrency = selectedCurrency,
+                            onCurrencySelected = viewModel::onCurrencySelected,
+                            viewMode = viewMode,
+                            onViewModeSelected = viewModel::onViewModeSelected
+                        )
+                    }
                 }
-                else -> {
-                    WishlistSelectorsRow(
-                        sortMode = sortMode,
-                        onSortModeSelected = viewModel::onSortModeSelected,
-                        costSortAvailable = costSortAvailable,
-                        showSortSelector = sortSelectorVisible,
-                        isCurrenciesFeatureEnabled = currencyEnabled,
-                        currencies = currencies,
-                        selectedCurrency = selectedCurrency,
-                        onCurrencySelected = viewModel::onCurrencySelected,
-                        viewMode = viewMode,
-                        onViewModeSelected = viewModel::onViewModeSelected
-                    )
 
-                    if (sortMode == WishlistSortMode.None) {
+                when {
+                    loading -> Subline(WishlistStrings.loading.translation())
+                    sections.isEmpty() -> Div({ classes("empty") }) {
+                        H3 { Text(WishlistStrings.emptyItems.translation()) }
+                    }
+                    sortMode == WishlistSortMode.None -> {
                         sections.forEach { section ->
                             Div({ classes(UserWishlistsViewStylesheet.sectionHead) }) {
-                                H3 { Text(section.wishlist.title) }
+                                H3 {
+                                    Span { Text(section.wishlist.title) }
+                                    Button({
+                                        type(ButtonType.Button)
+                                        classes(UserWishlistsViewStylesheet.sectionTitle)
+                                        onClick { viewModel.onWishlistSelected(section.wishlist) }
+                                    }) { Text(section.wishlist.title) }
+                                }
                                 Div({ classes(CalmStudioStyleSheet.hstack) }) {
                                     if (isOwner) {
                                         CalmButton(
@@ -133,11 +213,13 @@ class UserWishlistsView(
                                             size = CalmButtonSize.Small,
                                         )
                                     }
-                                    CalmButton(
-                                        text = WishlistStrings.openWishlistButton.translation(),
-                                        onClick = { viewModel.onWishlistSelected(section.wishlist) },
-                                        size = CalmButtonSize.Small,
-                                    )
+                                    Div({ classes(UserWishlistsViewStylesheet.desktopOpen) }) {
+                                        CalmButton(
+                                            text = WishlistStrings.openWishlistButton.translation(),
+                                            onClick = { viewModel.onWishlistSelected(section.wishlist) },
+                                            size = CalmButtonSize.Small,
+                                        )
+                                    }
                                 }
                             }
                             when {
@@ -146,13 +228,9 @@ class UserWishlistsView(
                                 else -> ItemRows(section.items.map { it to null }, selectedCurrency, rates)
                             }
                         }
-                    } else {
-                        if (viewMode == WishlistViewMode.Grid) {
-                            ItemsGrid(sortedItems.map { it.item to it.wishlistTitle })
-                        } else {
-                            ItemRows(sortedItems.map { it.item to it.wishlistTitle }, selectedCurrency, rates)
-                        }
                     }
+                    viewMode == WishlistViewMode.Grid -> ItemsGrid(sortedItems.map { it.item to it.wishlistTitle })
+                    else -> ItemRows(sortedItems.map { it.item to it.wishlistTitle }, selectedCurrency, rates)
                 }
             }
         }

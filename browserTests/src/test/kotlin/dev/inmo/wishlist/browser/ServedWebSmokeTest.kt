@@ -734,7 +734,9 @@ class ServedWebSmokeTest {
             Files.createDirectories(screenshots)
 
             val ownerCard = page.locator(".content .person").getByText(owner)
-            val openWishlist = button(page, "Open")
+            val openWishlist = button(page, listTitle)
+                .or(button(page, "Open"))
+                .filter(Locator.FilterOptions().setVisible(true))
             val itemCard = page.locator(".content").getByText(
                 itemTitle,
                 Locator.GetByTextOptions().setExact(true),
@@ -749,6 +751,8 @@ class ServedWebSmokeTest {
 
             fun openItemFromDirectory() {
                 ownerCard.click()
+                assertThat(button(page, "New Wishlist")).isHidden()
+                assertThat(button(page, "Add Item")).isHidden()
                 openWishlist.click()
                 openItem()
             }
@@ -808,6 +812,119 @@ class ServedWebSmokeTest {
             )
             desktop.nth(2).click()
             heading(page, listTitle).waitFor()
+        }
+    }
+
+    @Test
+    fun responsiveUserWishlistsOverview() = withPage("user-wishlists-overview", hasTouch = true) { _, page, _ ->
+        val requests = ActiveRequests(page)
+        val wishlistTitle = "Weekend pottery and printmaking supplies for the studio"
+        val itemTitle = "WatercolorPaperSamplerWithTexturedFinishesAndLargeSheets"
+        page.route("**/api/currency/**") { route ->
+            val options = Route.FulfillOptions().setContentType("application/json")
+            when (route.request().url().substringAfterLast('/')) {
+                "enabled" -> route.fulfill(options.setBody("true"))
+                "currencies" -> route.fulfill(options.setBody("""[{"code":"EUR","name":"Euro"}]"""))
+                "rates" -> route.fulfill(options.setStatus(204))
+                else -> route.resume()
+            }
+        }
+        val account = prepareResponsiveAccount(page, wishlistTitle)
+        page.navigate(account.wishlistUrl)
+        for (title in listOf(itemTitle, "Stoneware glaze set")) {
+            button(page, "Add Item").first().click()
+            page.locator("#item-title").fill(title)
+            button(page, "Save").click()
+            page.locator(".content").getByText(title).waitFor()
+        }
+
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "user-wishlists-overview")
+        Files.createDirectories(screenshots)
+        val overviewUrl = "${fixture.baseUrl}/user/${account.profileId}/wishlists"
+        val content = page.locator(".content")
+        val sort = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Sort"))
+        val currency = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Currency"))
+        val newWishlist = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("New Wishlist"))
+        val profile = button(page, "Profile")
+        fun openOverview() {
+            requests.waitForIdle()
+            page.navigate(overviewUrl)
+        }
+
+        for (width in listOf(320, 375, 1280)) {
+            page.setViewportSize(width, 760)
+            openOverview()
+            val open = if (width <= 760) {
+                button(page, wishlistTitle)
+            } else {
+                heading(page, wishlistTitle).locator("xpath=..").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Open").setExact(true),
+                )
+            }
+            open.waitFor()
+            currency.waitFor()
+            sort.waitFor()
+            assertShellFits(page, width)
+            if (width <= 760) {
+                assertEquals(newWishlist.boundingBox().width, profile.boundingBox().width, 1.0)
+                assertEquals(newWishlist.boundingBox().x, sort.boundingBox().x, 1.0)
+                assertEquals(profile.boundingBox().x, currency.boundingBox().x, 1.0)
+            }
+            button(page, "List").click()
+            assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
+            assertShellFits(page, width)
+            capture(page, screenshots.resolve("overview-list-$width.png"))
+            if (width == 1280) continue
+
+            sort.selectOption("Title")
+            assertThat(open).isHidden()
+            assertThat(content.getByText("$itemTitle ($wishlistTitle)")).isVisible()
+            sort.selectOption("Priority")
+            sort.selectOption("Cost")
+            sort.selectOption("None")
+            assertThat(open).isVisible()
+            currency.selectOption("EUR")
+            assertThat(currency).hasValue("EUR")
+            currency.selectOption("")
+            button(page, "Grid").click()
+            assertThat(button(page, "Grid")).hasAttribute("aria-pressed", "true")
+            assertShellFits(page, width)
+            capture(page, screenshots.resolve("overview-grid-$width.png"))
+
+            open.click()
+            page.waitForURL(account.wishlistUrl)
+            openOverview()
+            open.locator("xpath=../..").getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Add Item").setExact(true),
+            ).click()
+            assertThat(page.locator("#item-title")).isVisible()
+            openOverview()
+            newWishlist.click()
+            assertThat(page.locator("#wl-title")).isVisible()
+            if (width == 320) {
+                page.locator("#wl-title").fill("Books for the train")
+                button(page, "Save").click()
+                assertThat(page.locator("#wl-title")).isHidden()
+            }
+            openOverview()
+            profile.click()
+            page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
+        }
+
+        withPage("user-wishlists-visitor", hasTouch = true) { _, visitor, _ ->
+            val visitorRequests = ActiveRequests(visitor)
+            register(visitor)
+            val item = visitor.locator(".content").getByText(itemTitle, Locator.GetByTextOptions().setExact(true))
+            for (width in listOf(320, 375)) {
+                visitor.setViewportSize(width, 760)
+                visitorRequests.waitForIdle()
+                visitor.navigate(overviewUrl)
+                item.click()
+                heading(visitor, itemTitle).waitFor()
+                visitorRequests.waitForIdle()
+            }
         }
     }
 
