@@ -1,6 +1,5 @@
 package dev.inmo.wishlist.features.ui.users.ui
 
-import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -8,31 +7,156 @@ import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmIcons
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.EmptyState
 import dev.inmo.wishlist.features.common.client.ui.components.PageHead
-import dev.inmo.wishlist.features.common.client.ui.components.PeopleGrid
 import dev.inmo.wishlist.features.common.client.ui.components.Subline
 import dev.inmo.wishlist.features.common.client.ui.components.tintClass
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.users.UsersListStrings
+import org.jetbrains.compose.web.attributes.ButtonType
+import org.jetbrains.compose.web.attributes.type
+import org.jetbrains.compose.web.css.Style
+import org.jetbrains.compose.web.css.StyleSheet
+import org.jetbrains.compose.web.css.media as cssMedia
+import org.jetbrains.compose.web.css.mediaMaxWidth
+import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
-import org.jetbrains.compose.web.dom.H3
 import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
-/**
- * JS Compose-HTML view for the Discover screen — a [PeopleGrid] of person tiles (Calm Studio).
- *
- * The person tiles stay hand-written (`.person` / `.av`) because they render a real avatar `<img>` when
- * the user has one, which the [dev.inmo.wishlist.features.common.client.ui.components.PersonCard]
- * component does not support.
- */
+/** Discover layout overrides for the shared Calm Studio grid and person tiles. */
+private object UsersListViewStylesheet : StyleSheet() {
+    /** Single-column grid within the compact shell. */
+    val directory by style {
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            self + className(CalmStudioStyleSheet.people) style {
+                property(
+                    "grid-template-columns",
+                    "minmax(0, 1fr)",
+                )
+                property(
+                    "gap",
+                    "8px",
+                )
+            }
+        }
+    }
+
+    /** Complete accessible name, visually truncated to one line in compact rows. */
+    val name by style {
+        property(
+            "display",
+            "block",
+        )
+        property(
+            "font-size",
+            "15px",
+        )
+        property(
+            "font-weight",
+            "800",
+        )
+        property(
+            "margin",
+            "0 0 2px",
+        )
+        property(
+            "overflow-wrap",
+            "anywhere",
+        )
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            self style {
+                property(
+                    "min-width",
+                    "0",
+                )
+                property(
+                    "margin",
+                    "0",
+                )
+                property(
+                    "overflow",
+                    "hidden",
+                )
+                property(
+                    "text-overflow",
+                    "ellipsis",
+                )
+                property(
+                    "white-space",
+                    "nowrap",
+                )
+            }
+        }
+    }
+
+    /** Native button styled as a desktop person tile or a compact directory row. */
+    val entry by style {
+        property(
+            "color",
+            "inherit",
+        )
+        property(
+            "font",
+            "inherit",
+        )
+        property(
+            "min-width",
+            "0",
+        )
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            self + className(CalmStudioStyleSheet.person) style {
+                property(
+                    "display",
+                    "flex",
+                )
+                property(
+                    "align-items",
+                    "center",
+                )
+                property(
+                    "gap",
+                    "12px",
+                )
+                property(
+                    "padding",
+                    "12px",
+                )
+                property(
+                    "text-align",
+                    "start",
+                )
+                className(CalmStudioStyleSheet.av) style {
+                    property(
+                        "width",
+                        "38px",
+                    )
+                    property(
+                        "height",
+                        "38px",
+                    )
+                    property(
+                        "flex-shrink",
+                        "0",
+                    )
+                    property(
+                        "margin",
+                        "0",
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Discover directory with compact rows on mobile and a grid of tiles on desktop. */
 class UsersListView(
     chain: NavigationChain<ViewConfig>,
     config: UsersListViewConfig,
@@ -52,6 +176,7 @@ class UsersListView(
         val loading by viewModel.loadingState.collectAsState()
         val currentUserId by viewModel.currentUserIdState.collectAsState()
 
+        Style(UsersListViewStylesheet)
         ContentColumn {
             PageHead(
                 title = UsersListStrings.title.translation(),
@@ -71,19 +196,38 @@ class UsersListView(
                     icon = CalmIcons.compass,
                     title = UsersListStrings.empty.translation(),
                 )
-                else -> PeopleGrid {
+                else -> Div({
+                    classes(
+                        CalmStudioStyleSheet.people,
+                        UsersListViewStylesheet.directory,
+                    )
+                }) {
                     users.forEach { user ->
-                        Div({
-                            classes(CalmStudioStyleSheet.person)
+                        Button({
+                            type(ButtonType.Button)
+                            classes(
+                                CalmStudioStyleSheet.person,
+                                UsersListViewStylesheet.entry,
+                            )
                             onClick { viewModel.onUserSelected(user.id) }
                         }) {
                             val avatarId = avatars[user.id]
                             if (avatarId == null) {
-                                Span({ classes(CalmStudioStyleSheet.av, tintClass(user.id.long)) })
+                                Span({
+                                    classes(
+                                        CalmStudioStyleSheet.av,
+                                        tintClass(user.id.long),
+                                    )
+                                })
                             } else {
-                                Img(src = viewModel.imageUrl(avatarId), alt = "") { classes(CalmStudioStyleSheet.av) }
+                                Img(
+                                    src = viewModel.imageUrl(avatarId),
+                                    alt = "",
+                                ) {
+                                    classes(CalmStudioStyleSheet.av)
+                                }
                             }
-                            H3 { Text(user.username.string) }
+                            Span({ classes(UsersListViewStylesheet.name) }) { Text(user.username.string) }
                         }
                     }
                 }

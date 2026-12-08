@@ -4,6 +4,7 @@ import com.microsoft.playwright.BrowserContext
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Request
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.AriaRole
 import com.microsoft.playwright.options.FilePayload
@@ -86,6 +87,157 @@ class ServedWebSmokeTest {
     @Test @Order(2) fun registersAndReachesAuthenticatedUi() = withPage("registers-and-reaches-authenticated-ui") { _, page, _ ->
         register(page)
         button(page, "New Wishlist").first().waitFor()
+    }
+
+    /** Covers compact Discover states and the desktop tile layout through their normal entry points. */
+    @Test
+    fun responsiveUserDirectory() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "users-directory",
+        )
+        Files.createDirectories(screenshots)
+        for (width in listOf(320, 375)) {
+            withPage("users-directory-states-$width") { _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                val pending = mutableListOf<Route>()
+                var showEmpty = false
+                page.route("**/api/users/getAll") { route ->
+                    if (showEmpty) {
+                        route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                    } else {
+                        pending.add(route)
+                    }
+                }
+                page.navigate(fixture.baseUrl)
+                button(page, "Browse").click()
+                assertThat(page.getByText("Loading users…", Page.GetByTextOptions().setExact(true))).isVisible()
+                assertThat(button(page, "My profile")).hasCount(0)
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("loading-$width.png"),
+                )
+
+                showEmpty = true
+                pending.forEach { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                }
+                assertThat(heading(page, "No registered users")).isVisible()
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("empty-$width.png"),
+                )
+            }
+        }
+
+        val longName = "Alexandria Catherine Montgomery Wells"
+        val ownName = "RiverJulesEvergreenNorthStarFielding"
+        var otherId = 0L
+        var ownId = 0L
+        withPage(
+            "users-directory-navigation",
+            hasTouch = true,
+            prepare = { page ->
+                register(
+                    page,
+                    longName,
+                )
+                otherId = uploadDirectoryAvatar(page)
+                button(page, "Log out").first().click()
+                register(
+                    page,
+                    ownName,
+                )
+                ownId = uploadDirectoryAvatar(page)
+                button(page, "My Lists").click()
+
+                // Limit this fixture to its two accounts. Other smoke tests can leave accounts without avatars.
+                page.route("**/api/users/getAll") { route ->
+                    route.fulfill(
+                        Route.FulfillOptions().setContentType("application/json").setBody(
+                            """[{"id":$otherId,"username":"$longName"},{"id":$ownId,"username":"$ownName"}]"""
+                        )
+                    )
+                }
+            },
+        ) { _, page, _ ->
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                val discover = button(page, if (width <= 760) "Browse" else "Discover")
+                discover.click()
+                val person = button(page, longName)
+                assertThat(person.locator("img")).isVisible()
+                assertThat(button(page, ownName)).isVisible()
+                assertThat(button(page, "My profile")).isInViewport()
+                assertShellFits(
+                    page,
+                    width,
+                )
+                val directory = page.locator(".content .people")
+                val columnCount = directory.evaluate(
+                    "grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length"
+                ) as Number
+                if (width <= 760) {
+                    assertEquals(1, columnCount.toInt())
+                    for (name in listOf(longName, ownName)) {
+                        assertTrue(button(page, name).locator("span").last().evaluate(
+                            """name => {
+                                const css = getComputedStyle(name);
+                                return css.whiteSpace === 'nowrap' && css.textOverflow === 'ellipsis' &&
+                                    name.scrollWidth > name.clientWidth;
+                            }"""
+                        ) as Boolean, "Long directory name must truncate at ${width}px")
+                    }
+                    assertTrue(person.evaluate(
+                        """row => {
+                            const avatar = row.querySelector('img').getBoundingClientRect();
+                            const name = row.querySelector('span').getBoundingClientRect();
+                            return avatar.width === 38 && avatar.right < name.left;
+                        }"""
+                    ) as Boolean)
+                } else {
+                    assertTrue(columnCount.toInt() > 1)
+                    assertTrue(person.evaluate(
+                        "tile => tile.querySelector('img').getBoundingClientRect().bottom <= " +
+                            "tile.querySelector('span').getBoundingClientRect().top"
+                    ) as Boolean)
+                }
+                capture(
+                    page,
+                    screenshots.resolve("populated-$width.png"),
+                )
+
+                if (width <= 760) person.tap() else person.press("Enter")
+                page.waitForURL("${fixture.baseUrl}/user/$otherId/wishlists")
+                discover.click()
+                button(page, "My profile").click()
+                page.waitForURL("${fixture.baseUrl}/user/$ownId")
+                assertThat(heading(page, ownName)).isVisible()
+            }
+        }
+    }
+
+    /** Uploads an avatar for the signed-in directory fixture account and returns its profile ID. */
+    private fun uploadDirectoryAvatar(page: Page): Long {
+        button(page, "Settings").click()
+        heading(page, "Edit profile").waitFor()
+        val profileId = page.locator(".content .pagehead .subline").innerText().removePrefix("#").toLong()
+        uploadAvatar(page)
+        return profileId
     }
 
     /** Covers the compact auth sheet, including validation and keyboard use at short heights. */
@@ -590,8 +742,10 @@ class ServedWebSmokeTest {
         ) as Boolean, "Shell and content must fit at ${width}px")
     }
 
-    private fun register(page: Page): String {
-        val username = "browser_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+    private fun register(
+        page: Page,
+        username: String = "browser_${UUID.randomUUID().toString().replace("-", "").take(16)}",
+    ): String {
         page.navigate(fixture.baseUrl)
         button(page, "Register").first().click()
         page.locator("#auth-username").fill(username)
