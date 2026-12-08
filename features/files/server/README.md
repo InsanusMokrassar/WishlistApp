@@ -10,7 +10,7 @@ The server exposes Files routes, validates and stores uploads, serves files and 
 
 ## Routes
 
-The routing configurator exposes the [Files routes](../README.md#routes). Finalization and avatar updates require bearer authentication. The route checks the caller's avatar capability when updating another user.
+The routing configurator exposes the [Files routes](../README.md#routes). A public avatar lookup returns 204 when the requested user ID has no avatar mapping. Finalization and avatar updates require bearer authentication. The route checks the caller's avatar capability when updating another user.
 
 ## Models
 

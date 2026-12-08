@@ -22,7 +22,7 @@ object FilesConstants {
 
     /**
      * Path segment for the user-avatar routes: `.../avatar/{userId}`.
-     * `GET` returns the user's avatar [dev.inmo.wishlist.features.files.common.models.FileId] (public);
+     * `GET` returns the user's avatar [dev.inmo.wishlist.features.files.common.models.FileId] (public), or 204 if no avatar is associated;
      * `PUT` associates an already-finalized file as the user's avatar (owner or a caller with the avatar-change capability).
      */
     const val avatarPathPart = "avatar"

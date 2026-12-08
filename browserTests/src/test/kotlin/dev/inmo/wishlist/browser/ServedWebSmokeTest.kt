@@ -47,11 +47,20 @@ class ServedWebSmokeTest {
         page.navigate(fixture.baseUrl)
         page.locator(".app").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         page.locator(".topbar").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
-        assertTrue(page.getByRole(AriaRole.HEADING, Page.GetByRoleOptions().setName("My Wishlists").setExact(true)).isVisible)
-        assertEquals(0, errors.protectedOwnListRequests(), "Anonymous startup must not call GET /api/wishlist/getMy")
+        assertThat(heading(page, "Users")).isVisible()
+        assertThat(heading(page, "My Wishlists")).hasCount(0)
+        page.reload()
+        assertThat(heading(page, "Users")).isVisible()
+        assertThat(page.locator(".content .person").first()).isVisible()
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "guest-landing")
+        Files.createDirectories(screenshots)
+        capture(page, screenshots.resolve("desktop.png"))
 
         for (width in listOf(320, 375)) {
             page.setViewportSize(width, 700)
+            if (width == 375) {
+                capture(page, screenshots.resolve("mobile.png"))
+            }
             button(page, "More").click()
             assertThat(button(page, "Settings")).isDisabled()
             assertThat(button(page, "Home")).isDisabled()
@@ -70,6 +79,8 @@ class ServedWebSmokeTest {
             assertShellFits(page, width)
         }
 
+        assertEquals(0, errors.protectedOwnListRequests(), "Anonymous startup must not call GET /api/wishlist/getMy")
+
         val requests = context.request()
         val favicon = requests.get("${fixture.baseUrl}/favicon.ico")
         assertEquals(200, favicon.status())
@@ -87,6 +98,9 @@ class ServedWebSmokeTest {
     /** Registers an isolated account and confirms the authenticated wishlist action is rendered. */
     @Test @Order(2) fun registersAndReachesAuthenticatedUi() = withPage("registers-and-reaches-authenticated-ui") { _, page, _ ->
         register(page)
+        assertThat(button(page, "My Lists")).isEnabled()
+        page.reload()
+        assertThat(heading(page, "My Wishlists")).isVisible()
         button(page, "New Wishlist").first().waitFor()
     }
 

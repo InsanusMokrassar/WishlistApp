@@ -13,6 +13,7 @@ import io.ktor.client.request.get
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
 
 /**
@@ -51,7 +52,11 @@ class KtorFilesFeature(
 
     override suspend fun getAvatar(userId: UserId): FileId? {
         val response = client.get(FilesConstants.avatarPath(userId.long))
-        return if (response.status.isSuccess()) response.body() else null
+        return if (response.status.isSuccess() && response.status != HttpStatusCode.NoContent) {
+            response.body()
+        } else {
+            null
+        }
     }
 
     override suspend fun setAvatar(userId: UserId, fileId: FileId): Boolean {

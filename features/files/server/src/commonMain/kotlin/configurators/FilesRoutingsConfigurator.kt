@@ -100,7 +100,7 @@ class FilesRoutingsConfigurator(
                 return@get
             }
             val fileId = filesService.getAvatar(userId) ?: run {
-                call.respond(HttpStatusCode.NotFound)
+                call.respond(HttpStatusCode.NoContent)
                 return@get
             }
             call.respond(fileId)

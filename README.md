@@ -299,7 +299,9 @@ inspect its failure artifacts.
 
 The Web entry page uses the device viewport width. The shell shows bottom
 navigation through 760 CSS pixels and a sidebar above that width. The main
-content scrolls below the top bar. [Scaffold guide](features/ui/scaffold/README.md#architecture-notes) · [Navigation guide](features/ui/sidebar/README.md#architecture-notes)
+content scrolls below the top bar. At the Web app root, signed-out visitors land on
+Discover (Users) and visitors with a stored session land on My Lists. Recognized
+URLs restore their linked screens. [Scaffold guide](features/ui/scaffold/README.md#architecture-notes) · [Navigation guide](features/ui/sidebar/README.md#architecture-notes)
 
 Run the real-browser smoke suite with the Gradle wrapper:
 

@@ -53,6 +53,7 @@ class KtorFilesFeatureTest {
             var body = ""
             var avatarBody = ""
             var failure = false
+            var missingAvatar = false
             val client = HttpClient(
                 MockEngine {
                     request ->
@@ -63,15 +64,24 @@ class KtorFilesFeatureTest {
                     if (request.method == HttpMethod.Put) {
                         avatarBody = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
                     }
+                    val isAvatarLookup = request.url.encodedPath.endsWith("/avatar/44") && request.method == HttpMethod.Get
+                    if (isAvatarLookup) {
+                        assertEquals(emptySet(), request.url.parameters.names())
+                    }
                     val response = when {
+                        isAvatarLookup && missingAvatar -> ""
                         failure -> ""
-                        request.url.encodedPath.endsWith("/avatar/44") && request.method == HttpMethod.Get -> "\"stored-1\""
+                        isAvatarLookup -> "\"stored-1\""
                         request.url.encodedPath.endsWith("/files/stored-1") -> "image bytes"
                         else -> """{"id":"stored-1","fileName":"avatar.png","mimeType":"image/png","size":11,"uploaderId":44}"""
                     }
                     respond(
                         response,
-                        if (failure) HttpStatusCode.BadRequest else HttpStatusCode.OK,
+                        when {
+                            isAvatarLookup && missingAvatar -> HttpStatusCode.NoContent
+                            failure -> HttpStatusCode.BadRequest
+                            else -> HttpStatusCode.OK
+                        },
                         headersOf(
                             HttpHeaders.ContentType,
                             ContentType.Application.Json.toString()
@@ -149,6 +159,9 @@ class KtorFilesFeatureTest {
                     ),
                     seen
                 )
+                missingAvatar = true
+                assertNull(feature.getAvatar(UserId(44)))
+                missingAvatar = false
                 failure = true
                 assertNull(
                     feature.finalize(

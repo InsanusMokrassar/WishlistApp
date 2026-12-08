@@ -76,8 +76,9 @@ flowchart TB
 
     ScaffoldView -- "Mount the top slot" --> TopBarView
     ScaffoldView -- "Mount the sidebar slot" --> SidebarView
-    ScaffoldView -- "Mount My Lists when there is no recognized route" --> WishlistsListView
-    ScaffoldView -- "Restore the main stack from a recognized URL" --> UsersListView
+    ScaffoldView -- "Open My Lists at the root or an unrecognized URL with a stored session" --> WishlistsListView
+    ScaffoldView -- "Open Discover at the root or an unrecognized URL while signed out" --> UsersListView
+    ScaffoldView -- "Restore a recognized URL as a main stack rooted in Discover" --> UsersListView
 
     TopBarView -- "Mount the account control" --> AuthView
 

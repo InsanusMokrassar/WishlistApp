@@ -139,7 +139,7 @@ JS views use shared Calm Studio components and the Kotlin stylesheet in the comm
 - JS view packages: `dev.inmo.wishlist.features.ui.wishlist.ui.js`
 - JVM view packages: `dev.inmo.wishlist.features.ui.wishlist.ui.jvm`
 - Android view packages: `dev.inmo.wishlist.features.ui.wishlist.ui`
-- `ClientJSPlugin` uses `WishlistsListViewConfig()` as the default main screen in the Web scaffold. [Web registration](../../../client/src/jsMain/kotlin/ClientJSPlugin.kt)
+- `ClientJSPlugin` uses `WishlistsListViewConfig()` as the Web fallback for a stored session. Signed-out browsing starts in [Discover](../scaffold/README.md#architecture-notes). [Web registration](../../../client/src/jsMain/kotlin/ClientJSPlugin.kt)
 - **ViewModel reload patterns:**
   - `WishlistViewModel` and `WishlistItemViewModel` reload on every resume through `merge(flowOf(Unit), node.onResumeFlow).subscribeLoggingDropExceptions(scope)`. They invoke `onBack` when the entity is gone. The list screen follows the authorization and publication rules above.
   - `WishlistEditViewModel`: load on first resume only — same pattern with `.takeWhile { inited == false }`. (`WishlistItemEditViewModel` likewise loads once.)
@@ -147,7 +147,7 @@ JS views use shared Calm Studio components and the Kotlin stylesheet in the comm
   - `user/<id>` → `UserViewConfig(id)`; `user/<id>/edit` → `UserEditViewConfig(id)`; `user/<id>/wishlists` → `UserWishlistsViewConfig(id)`
   - `wishlist/<id>` → `WishlistViewConfig(id)`; `wishlist/<id>/edit` → `WishlistEditViewConfig(id)`; `wishlist/new` → `WishlistEditViewConfig(null)` (create)
   - `wishlist/<id>/item/<itemId>` → `WishlistItemViewConfig(itemId, id)`; `wishlist/<id>/item/<itemId>/edit` → `WishlistItemEditViewConfig(itemId, id)`; `wishlist/<id>/item/new` → `WishlistItemEditViewConfig(null, id)` (create)
-  - Each path embeds full ancestry and is rebuilt into a breadcrumb stack rooted at `UsersListViewConfig` (always present as root). The focused screen written to the URL is the one at the greatest navigation depth (not the longest path). An empty path (root) shows just the users list.
+  - Each recognized path restores a breadcrumb stack rooted at `UsersListViewConfig`. The focused screen written to the URL is the one at the greatest navigation depth.
 - **Currency conversion (optional, issue #18):**
   - `features/ui/wishlist` gains an `api` dependency on `features/currency/client` (`CurrencyService`).
   - `WishlistsModel` exposes the currency surface: `selectedCurrency: StateFlow<CurrencyCode?>` (shared across all screens; `null` = no conversion), `suspend fun isCurrencyEnabled(): Boolean`, `suspend fun availableCurrencies(): List<CurrencyInfo>`, `suspend fun currencyRates(): CurrencyRates?`, `fun selectCurrency(code: CurrencyCode?)`. `DefaultWishlistsModel` delegates each operation to its injected `CurrencyService`.

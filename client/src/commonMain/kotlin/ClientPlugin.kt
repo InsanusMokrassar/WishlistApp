@@ -102,8 +102,8 @@ object ClientPlugin : StartPlugin {
      *
      * Overridable so a platform shell can customize the chrome without forking the bootstrap: the
      * web client ([dev.inmo.wishlist.client.ClientJSPlugin]) replaces this to add the Calm Studio
-     * left sidebar and land on "My Lists". The default (no left slot, users list as content) is what
-     * the Desktop and Android shells keep.
+     * left sidebar and choose the landing page from the stored session. The default (no left slot,
+     * users list as content) is used by the Desktop and Android shells.
      */
     var mainScaffoldConfigProvider: () -> ScaffoldViewConfig = {
         ScaffoldViewConfig(

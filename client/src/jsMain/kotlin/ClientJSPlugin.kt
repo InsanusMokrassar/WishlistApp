@@ -4,6 +4,7 @@ import androidx.compose.runtime.collectAsState
 import dev.inmo.micro_utils.coroutines.compose.StyleSheetsAggregator
 import dev.inmo.micro_utils.startup.plugin.StartPlugin
 import dev.inmo.navigation.core.repo.NavigationConfigsRepo
+import dev.inmo.wishlist.features.auth.client.AuthCredentialsStorage
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import dev.inmo.wishlist.features.common.client.ui.components.Toaster
@@ -11,6 +12,7 @@ import dev.inmo.wishlist.features.email.common.EmailConstants
 import dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldViewConfig
 import dev.inmo.wishlist.features.ui.sidebar.ui.SidebarViewConfig
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarViewConfig
+import dev.inmo.wishlist.features.ui.users.ui.UsersListViewConfig
 import dev.inmo.wishlist.features.ui.wishlist.ui.WishlistsListViewConfig
 import kotlinx.browser.window
 import kotlinx.serialization.json.JsonObject
@@ -61,15 +63,6 @@ object ClientJSPlugin : StartPlugin {
     override fun Module.setupDI(config: JsonObject) {
         with(ClientPlugin) { setupDI(config) }
 
-        // Web shell: persistent Calm Studio sidebar on the left, landing on "My Lists".
-        ClientPlugin.mainScaffoldConfigProvider = {
-            ScaffoldViewConfig(
-                topConfig = TopBarViewConfig(),
-                leftConfig = SidebarViewConfig(),
-                mainConfig = WishlistsListViewConfig()
-            )
-        }
-
         single<NavigationConfigsRepo<ViewConfig>> {
             WishlistsAppUrlNavigationConfigsRepo()
 //            NavigationConfigsRepo.InMemory()
@@ -84,6 +77,18 @@ object ClientJSPlugin : StartPlugin {
                 window.history.replaceState(null, "", cleanedRelativeUrl)
             },
         )
+        val credentialsStorage = koin.get<AuthCredentialsStorage>()
+        ClientPlugin.mainScaffoldConfigProvider = {
+            ScaffoldViewConfig(
+                topConfig = TopBarViewConfig(),
+                leftConfig = SidebarViewConfig(),
+                mainConfig = if (credentialsStorage.userAuthorised.value) {
+                    WishlistsListViewConfig()
+                } else {
+                    UsersListViewConfig()
+                }
+            )
+        }
         ClientPlugin.startPlugin(koin)
         super.startPlugin(koin)
         // Register the Calm Studio design stylesheet into the aggregator before the first draw. The
