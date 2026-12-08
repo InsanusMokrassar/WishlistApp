@@ -76,9 +76,9 @@ The Web editor presents profile controls alongside separate owner-only email and
 
 The footer follows the editor grid. Administrators receive Save, Back, and Delete in that order, with the existing save and loading guards. Other users receive Back. The wrapping row keeps actions reachable at narrow widths. Back retains the existing dirty-edit confirmation behavior.
 
-At widths of 760 CSS pixels or less, the editor grid stacks using the shared compact breakpoint and its panels use compact padding. The shared shell provides scrolling content and bottom navigation. [Scaffold shell](../scaffold/README.md#architecture-notes)
+At widths of 760 CSS pixels or less, the editor uses the stacked-card design. The profile, password and email cards retain their surfaces, borders, rounded corners and 16-pixel inner padding. A 20-pixel gap separates the last card from the footer, which scrolls with the form. The shared shell supplies the outer gutters, scroll pane and bottom navigation. Wider screens use two columns with 24-pixel card padding. [Scaffold shell](../scaffold/README.md#architecture-notes)
 
-Pinned Chromium 136 served checks covered 320 × 800 and 375 × 812 CSS-pixel viewports, stacked panels, reachable controls, no horizontal overflow, and restoration after leaving Settings for My Wishlists. The final candidate also passed the served editor matrix and the paired keyboard comparison. The comparison confirmed the existing confirmation path. Detailed evidence stays with task progress. See the [browser gate guide](../../../README.md#served-web-browser-verification) for the general verification setup.
+The served profile editor checks cover 320 × 800, 375 × 812 and 1280 × 800 CSS-pixel viewports, owner and administrator controls, footer reachability, discard confirmation, and layout after returning from Settings to My Wishlists. The approved and pending email addresses come from a synthetic fixture. See the [browser gate guide](../../../README.md#served-web-browser-verification) for setup.
 
 The advisory clock constructor accepts DateTime directly; legacy Long-clock overloads are not supported.
 
