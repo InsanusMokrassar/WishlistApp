@@ -11,6 +11,8 @@ flowchart TB
     TopBarView["TopBarView"]
     %% dev.inmo.wishlist.features.ui.sidebar.ui.SidebarView features/ui/sidebar/src/jsMain/kotlin/ui/SidebarView.kt
     SidebarView["SidebarView"]
+    %% dev.inmo.wishlist.features.ui.sidebar.ui.SidebarView features/ui/sidebar/src/jsMain/kotlin/ui/SidebarView.kt
+    SidebarMore["Compact navigation More panel"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistsListView features/ui/wishlist/src/jsMain/kotlin/ui/WishlistsListView.kt
     WishlistsListView["WishlistsListView"]
     %% dev.inmo.wishlist.features.ui.users.ui.UsersListView features/ui/users/src/jsMain/kotlin/ui/UsersListView.kt
@@ -55,6 +57,8 @@ flowchart TB
     WishlistItemEditView["WishlistItemEditView"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistItemView features/ui/wishlist/src/jsMain/kotlin/ui/WishlistItemView.kt
     WishlistItemView["WishlistItemView"]
+    %% dev.inmo.wishlist.features.ui.booking.ui.BookingView features/ui/booking/src/jsMain/kotlin/ui/BookingView.kt
+    BookingView["Inline gift reservation controls"]
     %% dev.inmo.wishlist.features.ui.users.ui.PasswordChangeView features/ui/users/src/jsMain/kotlin/ui/PasswordChangeView.kt
     PasswordPending["Password change"]
     %% dev.inmo.wishlist.features.ui.users.ui.PasswordChangeView features/ui/users/src/jsMain/kotlin/ui/PasswordChangeView.kt
@@ -82,11 +86,15 @@ flowchart TB
     SidebarView -- "Click My Lists or Home while signed in" --x WishlistsListView
     SidebarView -- "Click Discover or Browse" --x UsersListView
     SidebarView -- "Click Reserved or Saved while signed in" --x MyPresentsBooksView
-    SidebarView -- "Click Settings while signed in" --x UserEditView
-    SidebarView -- "Click Admin Panel as root" --x AdminPanelView
-    SidebarView -- "Click an owned wishlist in the sidebar" --x WishlistView
-    SidebarView -- "Click the sidebar’s Create list action while signed in" --x WishlistEditView
-    SidebarView -- "Click your profile in the sidebar while signed in" --x UserView
+    SidebarView == "Click More in compact navigation" ==> SidebarMore
+    SidebarView -- "Mount the signed-out account control, under More in compact navigation" --> AuthView
+    SidebarView -- "Click Settings while signed in, under More in compact navigation" --x UserEditView
+    SidebarView -- "Click Admin Panel as root, under More in compact navigation" --x AdminPanelView
+    SidebarView -- "Click an owned wishlist, under More in compact navigation" --x WishlistView
+    SidebarView -- "Click New list when signed in with at least one list, under More in compact navigation" --x WishlistEditView
+    SidebarView -- "Click your profile while signed in, under More in compact navigation" --x UserView
+
+    SidebarMore == "Click More again or outside the sidebar, press Escape, or cross the responsive breakpoint" ==> SidebarView
 
     WishlistsListView -- "Click a wishlist" --> WishlistView
     WishlistsListView -- "Click Create wishlist" --> WishlistEditView
@@ -140,11 +148,12 @@ flowchart TB
 
     WishlistItemView -- "Restore an item edit route" --> WishlistItemEditView
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
-    WishlistItemView -- "Click Copy item when signed in" --> WishlistItemCopyView
+    WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Load a missing item, then drop to or replace with the parent wishlist" --x WishlistView
+    WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    PasswordPending -- "Submit a new password and receive approval from the server" --x PasswordCompleted
-    PasswordPending -- "Click Continue after submission stops on an invalid approval" --x UsersListView
+    PasswordPending -- "Submit a new password and receive confirmation that it changed" --x PasswordCompleted
+    PasswordPending -- "Click Continue if the pending page remains after submission stops" --x UsersListView
 
     PasswordCompleted -- "Click Continue from the confirmation page" --x UsersListView
 
@@ -163,19 +172,19 @@ flowchart TB
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
     WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
 
-    WishlistItemCopyView -. "Finish copying the item" .-> Previous
+    WishlistItemCopyView -. "Select a destination wishlist and finish copying the item" .-> Previous
     WishlistItemCopyView -- "Click Create wishlist" --> WishlistEditView
 
-    AuthView == "Click Sign out and end the session" ==> AuthView
-    AuthView == "Click Sign in while signed out" ==> Login
-    AuthView == "Click Register when registration is available" ==> Register
+    AuthView == "Click Log out and end the session" ==> AuthView
+    AuthView == "Click Log in while signed out" ==> Login
+    AuthView == "Click Register when registration is enabled in a wide layout" ==> Register
 
     Login == "Cancel the form or finish signing in" ==> AuthView
-    Login == "Click Register in the credentials dialog" ==> Register
+    Login == "Click the Register tab when registration is enabled" ==> Register
 
     Register == "Cancel the form or finish registration with an active session" ==> AuthView
     Register == "Submit registration and receive an email verification requirement" ==> VerifyEmail
-    Register == "Click Log in in the credentials dialog" ==> Login
+    Register == "Click the Log in tab when registration is enabled" ==> Login
 
     VerifyEmail == "Dismiss the verification notice" ==> AuthView
 ```
@@ -203,6 +212,8 @@ flowchart TB
     UserView["UserView"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistItemView features/ui/wishlist/src/androidMain/kotlin/ui/WishlistItemView.kt
     WishlistItemView["WishlistItemView"]
+    %% dev.inmo.wishlist.features.ui.booking.ui.BookingView features/ui/booking/src/androidMain/kotlin/ui/BookingView.kt
+    BookingView["Inline gift reservation controls"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistView features/ui/wishlist/src/androidMain/kotlin/ui/WishlistView.kt
     WishlistView["WishlistView"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistEditView features/ui/wishlist/src/androidMain/kotlin/ui/WishlistEditView.kt
@@ -229,7 +240,7 @@ flowchart TB
     ScaffoldView -- "Detect no saved server URL at startup" --> ServerUrlView
 
     TopBarView -- "Mount the account control" --> AuthView
-    TopBarView -- "Click Change server URL" --> ServerUrlView
+    TopBarView -- "Click Server" --> ServerUrlView
 
     ServerUrlView -- "Save an accepted server URL and remove the server URL editor" --x ScaffoldView
 
@@ -255,8 +266,9 @@ flowchart TB
     WishlistView -. "Click Back without a known owner or find that the wishlist no longer exists" .-> Previous
 
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
-    WishlistItemView -- "Click Copy item when signed in" --> WishlistItemCopyView
+    WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
+    WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
     WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
     WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
@@ -265,11 +277,11 @@ flowchart TB
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
     WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
 
-    WishlistItemCopyView -. "Click Back or finish copying the item" .-> Previous
+    WishlistItemCopyView -. "Click Back or select a destination wishlist and finish copying the item" .-> Previous
     WishlistItemCopyView -- "Click Create wishlist" --> WishlistEditView
 
-    AuthView == "Click Sign out and end the session" ==> AuthView
-    AuthView == "Click Sign in while signed out" ==> Login
+    AuthView == "Click Log out and end the session" ==> AuthView
+    AuthView == "Click Log in while signed out" ==> Login
     AuthView == "Click Register when registration is available" ==> Register
 
     Login == "Cancel the form or finish signing in" ==> AuthView
@@ -303,6 +315,8 @@ flowchart TB
     UserView["UserView"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistItemView features/ui/wishlist/src/jvmMain/kotlin/ui/WishlistItemView.kt
     WishlistItemView["WishlistItemView"]
+    %% dev.inmo.wishlist.features.ui.booking.ui.BookingView features/ui/booking/src/jvmMain/kotlin/ui/BookingView.kt
+    BookingView["Inline gift reservation controls"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistView features/ui/wishlist/src/jvmMain/kotlin/ui/WishlistView.kt
     WishlistView["WishlistView"]
     %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistEditView features/ui/wishlist/src/jvmMain/kotlin/ui/WishlistEditView.kt
@@ -329,7 +343,7 @@ flowchart TB
     ScaffoldView -- "Detect no saved server URL at startup" --> ServerUrlView
 
     TopBarView -- "Mount the account control" --> AuthView
-    TopBarView -- "Click Change server URL" --> ServerUrlView
+    TopBarView -- "Click Server" --> ServerUrlView
 
     ServerUrlView -- "Save an accepted server URL and remove the server URL editor" --x ScaffoldView
 
@@ -355,8 +369,9 @@ flowchart TB
     WishlistView -. "Click Back without a known owner or find that the wishlist no longer exists" .-> Previous
 
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
-    WishlistItemView -- "Click Copy item when signed in" --> WishlistItemCopyView
+    WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
+    WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
     WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
     WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
@@ -365,11 +380,11 @@ flowchart TB
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
     WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
 
-    WishlistItemCopyView -. "Click Back or finish copying the item" .-> Previous
+    WishlistItemCopyView -. "Click Back or select a destination wishlist and finish copying the item" .-> Previous
     WishlistItemCopyView -- "Click Create wishlist" --> WishlistEditView
 
-    AuthView == "Click Sign out and end the session" ==> AuthView
-    AuthView == "Click Sign in while signed out" ==> Login
+    AuthView == "Click Log out and end the session" ==> AuthView
+    AuthView == "Click Log in while signed out" ==> Login
     AuthView == "Click Register when registration is available" ==> Register
 
     Login == "Cancel the form or finish signing in" ==> AuthView

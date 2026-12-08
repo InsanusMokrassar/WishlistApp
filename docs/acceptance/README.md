@@ -19,6 +19,11 @@ supported route restoration. Include screens and transitions reachable from
 the stock client. A registered sample or a platform renderer with no entry
 path does not create an edge.
 
+For Web, check the restored stack in
+[the URL navigation repository](../../client/src/jsMain/kotlin/UrlNavigationConfigsRepo.kt).
+Check stack actions such as returning to the previous entry in
+[the shared client bindings](../../client/src/commonMain/kotlin/ClientPlugin.kt).
+
 Declare every node before the first edge. Immediately above each node, add a
 Mermaid comment containing the fully qualified Kotlin symbol and its complete
 repository-relative source file path, including the extension. For a dynamic
