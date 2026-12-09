@@ -1005,6 +1005,76 @@ class ServedWebSmokeTest {
         page.locator(".content img[alt=Photo]").waitFor()
     }
 
+    /** Checks direct entry, validation, and both result layouts with synthetic completion responses. */
+    @Test @Order(5) fun passwordChangeFitsMobileAndWorksOnDesktop() {
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "password-change")
+        Files.createDirectories(screenshots)
+        val pending = "${fixture.baseUrl}/password-change/7/123e4567-e89b-42d3-a456-426614174000"
+
+        for (width in listOf(320, 375, 1280)) {
+            withPage("password-change-$width", hasTouch = width < 760) { _, page, _ ->
+                page.setViewportSize(width, 700)
+                var outcome = "Changed"
+                var submissions = 0
+                page.route("**/api/auth/completePasswordChange") { route ->
+                    assertEquals("POST", route.request().method())
+                    submissions++
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("\"$outcome\""))
+                }
+
+                page.navigate(pending)
+                val password = page.getByLabel("New password", Page.GetByLabelOptions().setExact(true))
+                val confirmation = page.getByLabel("Confirm password", Page.GetByLabelOptions().setExact(true))
+                val submit = button(page, "Change password")
+                assertThat(heading(page, "Choose a new password")).isVisible()
+                assertThat(submit).isDisabled()
+
+                password.fill("short")
+                confirmation.fill("different")
+                assertThat(page.getByText("Passwords do not match")).isVisible()
+                assertThat(page.getByText("Choose a password that meets the policy.")).isVisible()
+                assertThat(submit).isDisabled()
+                assertEquals(0, submissions)
+                assertShellFits(page, width)
+
+                password.fill("Synthetic-passphrase-42")
+                assertThat(page.getByText("Choose a password that meets the policy.")).hasCount(0)
+                capture(page, screenshots.resolve("$width-mismatch.png"))
+                confirmation.fill("Synthetic-passphrase-42")
+                assertThat(submit).isEnabled()
+                if (width == 1280) confirmation.press("Enter") else submit.click()
+
+                assertThat(page.getByRole(AriaRole.STATUS).filter(
+                    Locator.FilterOptions().setHasText("Password changed. You can now sign in with the new password.")
+                )).isVisible()
+                assertThat(page).hasURL("${fixture.baseUrl}/password-changed")
+                assertThat(password).hasCount(0)
+                assertThat(confirmation).hasCount(0)
+                assertEquals(1, submissions)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("$width-success.png"))
+                button(page, "Continue").click()
+                assertThat(heading(page, "Users")).isVisible()
+
+                outcome = "InvalidApproval"
+                page.navigate(pending)
+                password.fill("Synthetic-passphrase-42")
+                confirmation.fill("Synthetic-passphrase-42")
+                submit.click()
+                assertThat(page.getByRole(AriaRole.ALERT).filter(
+                    Locator.FilterOptions().setHasText("This password-change link is no longer valid. Request a new email.")
+                )).isVisible()
+                assertThat(password).hasCount(0)
+                assertThat(submit).hasCount(0)
+                assertEquals(2, submissions)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("$width-invalid-link.png"))
+                button(page, "Continue").click()
+                assertThat(heading(page, "Users")).isVisible()
+            }
+        }
+    }
+
     private fun capture(page: Page, path: Path) {
         page.screenshot(Page.ScreenshotOptions().setPath(path).setAnimations(ScreenshotAnimations.DISABLED))
     }
