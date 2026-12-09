@@ -837,9 +837,126 @@ class ServedWebSmokeTest {
         }
     }
 
+    @Test
+    fun responsiveWishlistDetail() {
+        val listTitle = "Coffee and slow mornings at home with friends"
+        val longItem = "TravelMugWithAnExtraLongUnbrokenTitleForNarrowScreens"
+        val shortItem = "Ceramic pour-over set"
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "wishlist-detail")
+        Files.createDirectories(screenshots)
+        lateinit var account: ResponsiveAccount
+        withPage("wishlist-detail-owner", prepare = { page ->
+            val currency = "${fixture.baseUrl}/api/currency"
+            for ((path, body) in mapOf(
+                "enabled" to "true",
+                "currencies" to """[{"code":"EUR","name":"Euro"},{"code":"USD","name":"US Dollar"}]""",
+                "rates" to """{"base":"USD","rates":{"USD":1,"EUR":0.5},"fetchedAtMillis":1700000000000}""",
+            )) {
+                page.route("$currency/$path") { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+                }
+            }
+            account = prepareResponsiveAccount(page, listTitle, defaultCurrency = "USD")
+        }) { _, page, _ ->
+            val requests = ActiveRequests(page)
+            page.navigate(account.wishlistUrl)
+            heading(page, listTitle).waitFor()
+            page.setViewportSize(320, 740)
+            assertThat(heading(page, "No items yet")).isVisible()
+            assertThat(button(page, "Grid")).hasCount(0)
+            assertThat(button(page, "Add Item")).isVisible()
+            capture(page, screenshots.resolve("empty-320.png"))
+
+            for ((item, price) in listOf(longItem to "42", shortItem to "27")) {
+                button(page, "Add Item").first().click()
+                assertThat(page.locator("#item-units")).hasValue("USD")
+                page.locator("#item-title").fill(item)
+                page.locator("#item-price").fill(price)
+                button(page, "Save").click()
+                assertThat(page.locator(".content .card h3").filter(Locator.FilterOptions().setHasText(item))).isVisible()
+            }
+
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 740)
+                val compact = width < 761
+                button(page, "Grid").click()
+                val cards = page.locator(".content .grid .card")
+                assertThat(cards).hasCount(2)
+                assertEquals(cards.nth(0).boundingBox().y, cards.nth(1).boundingBox().y)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("grid-$width.png"))
+                button(page, "List").click()
+                val rows = page.locator(".content .rows .row")
+                assertThat(rows).hasCount(2)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("list-$width.png"))
+                if (compact) {
+                    button(page, "Options").click()
+                    assertThat(page.locator("dialog[open]")).isVisible()
+                }
+                val controls = page.locator(if (compact) "dialog[open]" else ".content .toolbar")
+                controls.locator("select").nth(0).selectOption("Title")
+                controls.locator("select").nth(1).selectOption("EUR")
+                assertThat(controls.locator("select").nth(1)).hasValue("EUR")
+                assertThat(rows.first().locator("h3")).hasText(shortItem)
+                assertThat(rows.first().locator(".rprice")).containsText("€")
+                if (compact) {
+                    capture(page, screenshots.resolve("options-$width.png"))
+                    page.keyboard().press("Escape")
+                    assertThat(button(page, "Options")).isFocused()
+                    button(page, "Options").click()
+                }
+                button(page, "Edit").click()
+                assertThat(heading(page, "Edit Wishlist")).isVisible()
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                heading(page, listTitle).waitFor()
+                button(page, "Add Item").first().click()
+                assertThat(heading(page, "New Item")).isVisible()
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                heading(page, listTitle).waitFor()
+            }
+        }
+
+        for (width in listOf(320, 375)) {
+            withPage("wishlist-detail-visitor-$width", prepare = { register(it) }) { context, page, _ ->
+                context.grantPermissions(listOf("clipboard-read", "clipboard-write"))
+                val requests = ActiveRequests(page)
+                requests.waitForIdle()
+                page.setViewportSize(width, 740)
+                page.navigate(account.wishlistUrl)
+                button(page, "Grid").click()
+                page.locator(".content .grid").getByText(longItem).click()
+                assertThat(heading(page, longItem)).isVisible()
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                button(page, "List").click()
+                page.locator(".content .rows").getByText(shortItem).click()
+                assertThat(heading(page, shortItem)).isVisible()
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                button(page, "Copy to my profile").click()
+                assertThat(page.getByText("Copy queued. It will appear in your profile shortly.")).isVisible()
+                assertThat(button(page, "Copy to my profile")).isDisabled()
+                capture(page, screenshots.resolve("copy-$width.png"))
+                button(page, "Options").click()
+                assertThat(button(page, "Edit")).hasCount(0)
+                assertThat(page.locator("dialog[open] select")).hasCount(1)
+                button(page, "Share").click()
+                assertThat(page.getByText("Link copied to clipboard")).isVisible()
+                assertEquals(account.wishlistUrl, page.evaluate("navigator.clipboard.readText()"))
+            }
+        }
+    }
+
     private data class ResponsiveAccount(val username: String, val profileId: Long, val wishlistUrl: String)
 
-    private fun prepareResponsiveAccount(page: Page, listTitle: String): ResponsiveAccount {
+    private fun prepareResponsiveAccount(
+        page: Page,
+        listTitle: String,
+        defaultCurrency: String? = null,
+    ): ResponsiveAccount {
         val requests = ActiveRequests(page)
         val username = register(page)
         button(page, "Settings").click()
@@ -849,6 +966,7 @@ class ServedWebSmokeTest {
         button(page, "My Lists").click()
         button(page, "New Wishlist").first().click()
         page.locator("#wl-title").fill(listTitle)
+        defaultCurrency?.let { page.locator("#wl-default-units").fill(it) }
         button(page, "Save").click()
         page.locator(".content").getByText(listTitle, Locator.GetByTextOptions().setExact(true)).click()
         heading(page, listTitle).waitFor()

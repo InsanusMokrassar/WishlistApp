@@ -142,7 +142,7 @@ flowchart TB
     WishlistView -- "Restore a wishlist edit route" --> WishlistEditView
     WishlistView -- "Restore the new item route" --> WishlistItemEditView
     WishlistView -- "Restore an item or item edit route" --> WishlistItemView
-    WishlistView -- "Click Edit wishlist as the owner" --> WishlistEditView
+    WishlistView -- "Click Edit as the owner, under Options on compact screens" --> WishlistEditView
     WishlistView -- "Click a wishlist item" --> WishlistItemView
     WishlistView -- "Click Add item as the owner" --> WishlistItemEditView
     WishlistView -. "Load a missing wishlist and pop to the previous entry" .-> Previous
