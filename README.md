@@ -318,12 +318,12 @@ Desktop and compact authentication checks exercise the dialog, focus and dismiss
 validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
 navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
-overview check exercises title and item navigation, owner actions, sort and
-currency selections, and both display modes at 320 and 375 CSS pixels. It checks
-the equal-sized New Wishlist and Display options actions, the Display options
-modal and its Close, Escape and backdrop dismissal, localized control labels,
-Add Item alignment and Profile visibility. It also checks the inline controls
-and Profile action at 1280 CSS pixels. The responsive fixtures create disposable accounts,
+overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
+including sort, currency, both display modes, localized labels, and dismissal by
+Close, Escape and backdrop. It covers section navigation at all three widths,
+item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
+at 1280 CSS pixels. The compact checks also cover equal-sized New Wishlist and
+Display options actions and Add Item alignment. The responsive fixtures create disposable accounts,
 avatars and a list. Discover checks loading and
 empty states at 320 and 375 CSS pixels, compact directory rows and the desktop grid
 at 1280 CSS pixels, including full button names and navigation to another user’s

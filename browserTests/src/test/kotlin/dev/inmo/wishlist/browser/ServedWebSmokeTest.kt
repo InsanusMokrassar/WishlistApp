@@ -879,11 +879,6 @@ class ServedWebSmokeTest {
             open.waitFor()
             if (width <= 760) {
                 assertThat(profile).isHidden()
-                assertThat(sort).isHidden()
-                assertThat(currency).isHidden()
-                assertThat(button(page, "List")).isHidden()
-                assertThat(dialog).isHidden()
-                assertThat(displayOptions).hasAttribute("aria-haspopup", "dialog")
                 val newBox = newWishlist.boundingBox()
                 val optionsBox = displayOptions.boundingBox()
                 assertTrue(optionsBox.x >= newBox.x + newBox.width)
@@ -896,18 +891,22 @@ class ServedWebSmokeTest {
                     Locator.GetByRoleOptions().setName("Add Item").setExact(true),
                 ).boundingBox()
                 assertEquals(titleBox.y + titleBox.height / 2, addBox.y + addBox.height / 2, 1.0)
-                displayOptions.press("Enter")
-                assertThat(dialog).isVisible()
-                assertThat(page.locator("dialog:modal")).isVisible()
-                page.keyboard().press("Escape")
-                assertThat(dialog).isHidden()
-                assertThat(displayOptions).isFocused()
-                displayOptions.click()
-                capture(page, screenshots.resolve("overview-options-$width.png"))
             } else {
                 assertThat(profile).isVisible()
-                assertThat(displayOptions).isHidden()
             }
+            assertThat(sort).isHidden()
+            assertThat(currency).isHidden()
+            assertThat(button(page, "List")).isHidden()
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).hasAttribute("aria-haspopup", "dialog")
+            displayOptions.press("Enter")
+            assertThat(dialog).isVisible()
+            assertThat(page.locator("dialog:modal")).isVisible()
+            page.keyboard().press("Escape")
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).isFocused()
+            displayOptions.click()
+            capture(page, screenshots.resolve("overview-options-$width.png"))
             for ((selector, caption) in listOf(sort to "Sort", currency to "Currency")) {
                 val label = selector.locator("xpath=parent::label").getByText(
                     caption,
@@ -920,19 +919,12 @@ class ServedWebSmokeTest {
             assertShellFits(page, width)
             button(page, "List").click()
             assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
-            if (width <= 760) {
-                closeOptions.click()
-                assertThat(dialog).isHidden()
-                assertThat(displayOptions).isFocused()
-                assertThat(sort).isHidden()
-            }
+            closeOptions.click()
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).isFocused()
+            assertThat(sort).isHidden()
             assertShellFits(page, width)
             capture(page, screenshots.resolve("overview-list-$width.png"))
-            if (width == 1280) {
-                profile.click()
-                page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
-                continue
-            }
 
             displayOptions.click()
             assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
@@ -956,6 +948,11 @@ class ServedWebSmokeTest {
             open.click()
             page.waitForURL(account.wishlistUrl)
             openOverview()
+            if (width == 1280) {
+                profile.click()
+                page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
+                continue
+            }
             open.locator("xpath=../..").getByRole(
                 AriaRole.BUTTON,
                 Locator.GetByRoleOptions().setName("Add Item").setExact(true),

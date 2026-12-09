@@ -49,8 +49,6 @@ object UserWishlistsViewStylesheet : StyleSheet() {
     val overview by style {}
     val controls by style {}
     val desktopProfile by style {}
-    val optionsToggle by style {}
-    val desktopOptions by style {}
     val optionsDialog by style {
         property("width", "min(420px, calc(100% - 32px))")
         property("max-height", "calc(100dvh - 32px)")
@@ -88,11 +86,9 @@ object UserWishlistsViewStylesheet : StyleSheet() {
         }
         "$header h1, .$overview h3" style { property("overflow-wrap", "anywhere") }
 
-        val toggle = "$controlGrid .$optionsToggle"
         val actions = "$header .${calm.acts}"
         val dialogToolbar = ".$optionsDialog .${calm.toolbar}"
         val displaySwitch = "$dialogToolbar .${calm.seg}"
-        toggle style { property("display", "none") }
         ".$optionsDialog::backdrop" style {
             property("background", "rgba(24,24,27,.4)")
             property("backdrop-filter", "blur(3px)")
@@ -113,7 +109,7 @@ object UserWishlistsViewStylesheet : StyleSheet() {
 
         media(mediaMaxWidth(calm.compactMaxWidth)) {
             "$header > :first-child, $actions" style { property("width", "100%") }
-            "$controlGrid .$desktopProfile, $controlGrid .$desktopOptions" style { property("display", "none") }
+            "$controlGrid .$desktopProfile" style { property("display", "none") }
             "$actions > .${calm.btn}" style {
                 property("flex", "1 1 0")
                 property("justify-content", "center")
@@ -122,7 +118,6 @@ object UserWishlistsViewStylesheet : StyleSheet() {
                 property("text-align", "center")
                 property("white-space", "normal")
             }
-            toggle style { property("display", "inline-flex") }
             ".$sectionHead h3" style { property("margin", "0") }
             ".$sectionHead h3 > span, .$desktopOpen" style { property("display", "none") }
             ".$sectionTitle" style {
@@ -223,7 +218,7 @@ class UserWishlistsView(
                             if (showOptions) {
                                 Button({
                                     type(ButtonType.Button)
-                                    classes(CalmStudioStyleSheet.btn, UserWishlistsViewStylesheet.optionsToggle)
+                                    classes(CalmStudioStyleSheet.btn)
                                     attr("aria-haspopup", "dialog")
                                     onClick { optionsOpen = true }
                                 }) { Text(optionsTitle) }
@@ -236,11 +231,8 @@ class UserWishlistsView(
                             }
                         },
                     )
-                    if (showOptions) {
-                        Div({ classes(UserWishlistsViewStylesheet.desktopOptions) }) { selectors() }
-                        if (optionsOpen) {
-                            DisplayOptionsDialog(optionsTitle, onDismiss = { optionsOpen = false }, content = selectors)
-                        }
+                    if (showOptions && optionsOpen) {
+                        DisplayOptionsDialog(optionsTitle, onDismiss = { optionsOpen = false }, content = selectors)
                     }
                 }
 
