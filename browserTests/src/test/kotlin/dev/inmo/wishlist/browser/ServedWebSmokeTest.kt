@@ -339,15 +339,22 @@ class ServedWebSmokeTest {
                 if (width <= 760) {
                     back.tap()
                     assertThat(heading(page, "$ownerName's wishes")).isVisible()
-                    button(page, "Profile").click()
+                    discover.click()
+                    button(page, "My profile").click()
                     assertThat(name).isVisible()
                 }
 
                 discover.click()
                 button(page, visitorName).click()
                 assertThat(heading(page, "$visitorName's wishes")).isVisible()
-                button(page, "Profile").click()
-                page.waitForURL("${fixture.baseUrl}/user/$visitorId")
+                val visitorProfileUrl = "${fixture.baseUrl}/user/$visitorId"
+                if (width <= 760) {
+                    requests.waitForIdle()
+                    page.navigate(visitorProfileUrl)
+                } else {
+                    button(page, "Profile").click()
+                }
+                page.waitForURL(visitorProfileUrl)
                 assertThat(heading(page, visitorName)).isVisible()
                 assertThat(edit).hasCount(0)
                 val placeholder = header.locator("span").last()
@@ -833,7 +840,11 @@ class ServedWebSmokeTest {
         page.navigate(account.wishlistUrl)
         for (title in listOf(itemTitle, "Stoneware glaze set")) {
             button(page, "Add Item").first().click()
-            page.locator("#item-title").fill(title)
+            val titleInput = page.locator("#item-title")
+            titleInput.waitFor()
+            requests.waitForIdle()
+            titleInput.fill(title)
+            assertThat(titleInput).hasValue(title)
             button(page, "Save").click()
             page.locator(".content").getByText(title).waitFor()
         }
@@ -845,7 +856,8 @@ class ServedWebSmokeTest {
         val sort = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Sort"))
         val currency = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Currency"))
         val newWishlist = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("New Wishlist"))
-        val profile = button(page, "Profile")
+        val profile = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Profile").setExact(true))
+        val displayOptions = button(page, "Display options")
         fun openOverview() {
             requests.waitForIdle()
             page.navigate(overviewUrl)
@@ -863,6 +875,25 @@ class ServedWebSmokeTest {
                 )
             }
             open.waitFor()
+            if (width <= 760) {
+                assertThat(profile).isHidden()
+                assertThat(sort).isHidden()
+                assertThat(currency).isHidden()
+                assertThat(button(page, "List")).isHidden()
+                assertThat(displayOptions).hasAttribute("aria-expanded", "false")
+                val titleBox = open.boundingBox()
+                val addBox = open.locator("xpath=../..").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Add Item").setExact(true),
+                ).boundingBox()
+                assertEquals(titleBox.y + titleBox.height / 2, addBox.y + addBox.height / 2, 1.0)
+                displayOptions.press("Enter")
+                assertThat(displayOptions).hasAttribute("aria-expanded", "true")
+                capture(page, screenshots.resolve("overview-options-$width.png"))
+            } else {
+                assertThat(profile).isVisible()
+                assertThat(displayOptions).isHidden()
+            }
             for ((selector, caption) in listOf(sort to "Sort", currency to "Currency")) {
                 val label = selector.locator("xpath=parent::label").getByText(
                     caption,
@@ -873,17 +904,22 @@ class ServedWebSmokeTest {
                 assertTrue(labelBox.y + labelBox.height <= selector.boundingBox().y)
             }
             assertShellFits(page, width)
-            if (width <= 760) {
-                assertEquals(newWishlist.boundingBox().width, profile.boundingBox().width, 1.0)
-                assertEquals(newWishlist.boundingBox().x, sort.boundingBox().x, 1.0)
-                assertEquals(profile.boundingBox().x, currency.boundingBox().x, 1.0)
-            }
             button(page, "List").click()
             assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
+            if (width <= 760) {
+                displayOptions.click()
+                assertThat(sort).isHidden()
+            }
             assertShellFits(page, width)
             capture(page, screenshots.resolve("overview-list-$width.png"))
-            if (width == 1280) continue
+            if (width == 1280) {
+                profile.click()
+                page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
+                continue
+            }
 
+            displayOptions.click()
+            assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
             sort.selectOption("Title")
             assertThat(open).isHidden()
             assertThat(content.getByText("$itemTitle ($wishlistTitle)")).isVisible()
@@ -897,6 +933,7 @@ class ServedWebSmokeTest {
             button(page, "Grid").click()
             assertThat(button(page, "Grid")).hasAttribute("aria-pressed", "true")
             assertShellFits(page, width)
+            displayOptions.click()
             capture(page, screenshots.resolve("overview-grid-$width.png"))
 
             open.click()
@@ -915,9 +952,6 @@ class ServedWebSmokeTest {
                 button(page, "Save").click()
                 assertThat(page.locator("#wl-title")).isHidden()
             }
-            openOverview()
-            profile.click()
-            page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
         }
 
         withPage("user-wishlists-visitor", hasTouch = true) { _, visitor, _ ->

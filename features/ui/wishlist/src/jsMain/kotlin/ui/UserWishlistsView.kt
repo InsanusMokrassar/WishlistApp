@@ -4,6 +4,9 @@ import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
@@ -39,6 +42,9 @@ import org.koin.core.parameter.parametersOf
 object UserWishlistsViewStylesheet : StyleSheet() {
     val overview by style {}
     val controls by style {}
+    val desktopProfile by style {}
+    val optionsToggle by style {}
+    val closedOptions by style {}
     val sectionTitle by style { property("display", "none") }
     val desktopOpen by style { property("display", "inline-flex") }
 
@@ -68,33 +74,34 @@ object UserWishlistsViewStylesheet : StyleSheet() {
         val displaySwitch = "$toolbar .${calm.seg}"
         "$header h1, .$overview h3" style { property("overflow-wrap", "anywhere") }
 
+        val toggle = "$controlGrid .$optionsToggle"
+        toggle style { property("display", "none") }
+
         media(mediaMaxWidth(calm.compactMaxWidth)) {
-            controlGrid style {
-                property("display", "grid")
-                property("grid-template-columns", "repeat(2, minmax(0, 1fr))")
-                property("gap", "8px")
+            "$header > :first-child" style { property("width", "100%") }
+            "$controlGrid .$desktopProfile, $controlGrid .$closedOptions" style { property("display", "none") }
+            toggle style {
+                property("display", "inline-flex")
+                property("min-height", "44px")
             }
-            "$header, $header .${calm.acts}, $toolbar, $toolbar > .right" style {
-                property("display", "contents")
+            toolbar style {
+                property("background", "var(--cs-surface)")
+                property("border", "1px solid var(--cs-line)")
+                property("border-radius", "12px")
+                property("padding", "12px")
+                property("margin-top", "8px")
             }
             "$toolbar > :empty" style { property("display", "none") }
-            "$header > :first-child, $displaySwitch" style { property("grid-column", "1 / -1") }
-            "$header .${calm.btn}" style { property("grid-row", "2") }
-            selectorCaption style { property("grid-row", "3") }
-            "$header .${calm.btn}, $toolbar .${calm.select}" style {
+            "$toolbar > .right" style {
+                property("display", "grid")
                 property("width", "100%")
-                property("justify-content", "center")
+                property("gap", "8px")
+            }
+            "$toolbar .${calm.select}, $displaySwitch button" style {
                 property("min-width", "0")
                 property("min-height", "44px")
-                property("white-space", "normal")
             }
-            displaySwitch style { property("margin-top", "4px") }
-            "$displaySwitch button" style {
-                property("flex", "1 1 0")
-                property("min-height", "38px")
-                property("font-size", "13.5px")
-            }
-            ".$sectionHead" style { property("align-items", "flex-start") }
+            "$displaySwitch button" style { property("flex", "1 1 0") }
             ".$sectionHead h3" style { property("margin", "0") }
             ".$sectionHead h3 > span, .$desktopOpen" style { property("display", "none") }
             ".$sectionTitle" style {
@@ -165,6 +172,8 @@ class UserWishlistsView(
         val isOwner by viewModel.isOwnerState.collectAsState()
         val sortSelectorVisible by viewModel.sortSelectorVisibleState.collectAsState()
 
+        var optionsExpanded by remember { mutableStateOf(false) }
+
         ContentColumn {
             Div({ classes(UserWishlistsViewStylesheet.overview) }) {
                 Div({ classes(UserWishlistsViewStylesheet.controls) }) {
@@ -173,26 +182,38 @@ class UserWishlistsView(
                             ?: WishlistStrings.allItemsTitle.translation(),
                         actions = {
                             CreateWishlistButton(isOwner) { viewModel.onCreateWishlist() }
-                            CalmButton(
-                                text = WishlistStrings.profileButton.translation(),
-                                onClick = { viewModel.onOpenProfile() },
-                            )
+                            Div({ classes(UserWishlistsViewStylesheet.desktopProfile) }) {
+                                CalmButton(
+                                    text = WishlistStrings.profileButton.translation(),
+                                    onClick = { viewModel.onOpenProfile() },
+                                )
+                            }
                         },
                     )
                     if (!loading && sections.isNotEmpty()) {
-                        WishlistSelectorsRow(
-                            sortMode = sortMode,
-                            onSortModeSelected = viewModel::onSortModeSelected,
-                            costSortAvailable = costSortAvailable,
-                            showSortSelector = sortSelectorVisible,
-                            isCurrenciesFeatureEnabled = currencyEnabled,
-                            currencies = currencies,
-                            selectedCurrency = selectedCurrency,
-                            onCurrencySelected = viewModel::onCurrencySelected,
-                            viewMode = viewMode,
-                            onViewModeSelected = viewModel::onViewModeSelected,
-                            showCaptions = true,
-                        )
+                        Button({
+                            type(ButtonType.Button)
+                            classes(CalmStudioStyleSheet.btn, UserWishlistsViewStylesheet.optionsToggle)
+                            attr("aria-expanded", optionsExpanded.toString())
+                            onClick { optionsExpanded = !optionsExpanded }
+                        }) { Text(WishlistStrings.displayOptions.translation()) }
+                        Div({
+                            if (!optionsExpanded) classes(UserWishlistsViewStylesheet.closedOptions)
+                        }) {
+                            WishlistSelectorsRow(
+                                sortMode = sortMode,
+                                onSortModeSelected = viewModel::onSortModeSelected,
+                                costSortAvailable = costSortAvailable,
+                                showSortSelector = sortSelectorVisible,
+                                isCurrenciesFeatureEnabled = currencyEnabled,
+                                currencies = currencies,
+                                selectedCurrency = selectedCurrency,
+                                onCurrencySelected = viewModel::onCurrencySelected,
+                                viewMode = viewMode,
+                                onViewModeSelected = viewModel::onViewModeSelected,
+                                showCaptions = true,
+                            )
+                        }
                     }
                 }
 
