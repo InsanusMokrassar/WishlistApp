@@ -16,6 +16,7 @@ import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonSize
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonVariant
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.ItemGrid
+import dev.inmo.wishlist.features.common.client.ui.components.ModalHeader
 import dev.inmo.wishlist.features.common.client.ui.components.PageHead
 import dev.inmo.wishlist.features.common.client.ui.components.RowsList
 import dev.inmo.wishlist.features.common.client.ui.components.Subline
@@ -24,6 +25,7 @@ import dev.inmo.wishlist.features.currency.common.models.CurrencyRates
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistsFeatureItem
+import kotlinx.browser.document
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.type
 import org.jetbrains.compose.web.css.Style
@@ -32,11 +34,15 @@ import org.jetbrains.compose.web.css.media
 import org.jetbrains.compose.web.css.mediaMaxWidth
 import org.jetbrains.compose.web.dom.Button
 import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.ElementBuilder
 import org.jetbrains.compose.web.dom.H3
 import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.TagElement
 import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import org.w3c.dom.HTMLDialogElement
+import org.w3c.dom.HTMLElement
 
 /** Layout for the wishlist overview at desktop and phone widths. */
 object UserWishlistsViewStylesheet : StyleSheet() {
@@ -44,7 +50,16 @@ object UserWishlistsViewStylesheet : StyleSheet() {
     val controls by style {}
     val desktopProfile by style {}
     val optionsToggle by style {}
-    val closedOptions by style {}
+    val desktopOptions by style {}
+    val optionsDialog by style {
+        property("width", "min(420px, calc(100% - 32px))")
+        property("max-height", "calc(100dvh - 32px)")
+        property("border", "0")
+        property("padding", "0")
+        property("color", "inherit")
+        property("overflow-y", "auto")
+        property("overscroll-behavior", "contain")
+    }
     val sectionTitle by style { property("display", "none") }
     val desktopOpen by style { property("display", "inline-flex") }
 
@@ -71,37 +86,43 @@ object UserWishlistsViewStylesheet : StyleSheet() {
             property("min-width", "0")
             property("font-size", "13px")
         }
-        val displaySwitch = "$toolbar .${calm.seg}"
         "$header h1, .$overview h3" style { property("overflow-wrap", "anywhere") }
 
         val toggle = "$controlGrid .$optionsToggle"
+        val actions = "$header .${calm.acts}"
+        val dialogToolbar = ".$optionsDialog .${calm.toolbar}"
+        val displaySwitch = "$dialogToolbar .${calm.seg}"
         toggle style { property("display", "none") }
+        ".$optionsDialog::backdrop" style {
+            property("background", "rgba(24,24,27,.4)")
+            property("backdrop-filter", "blur(3px)")
+        }
+        dialogToolbar style {
+            property("display", "block")
+            property("margin", "0")
+        }
+        "$dialogToolbar > .right" style {
+            property("display", "grid")
+            property("gap", "8px")
+        }
+        "$dialogToolbar .${calm.select}, $displaySwitch button, .$optionsDialog .${calm.mfoot} button" style {
+            property("min-width", "0")
+            property("min-height", "44px")
+        }
+        "$displaySwitch button" style { property("flex", "1 1 0") }
 
         media(mediaMaxWidth(calm.compactMaxWidth)) {
-            "$header > :first-child" style { property("width", "100%") }
-            "$controlGrid .$desktopProfile, $controlGrid .$closedOptions" style { property("display", "none") }
-            toggle style {
-                property("display", "inline-flex")
-                property("min-height", "44px")
-            }
-            toolbar style {
-                property("background", "var(--cs-surface)")
-                property("border", "1px solid var(--cs-line)")
-                property("border-radius", "12px")
-                property("padding", "12px")
-                property("margin-top", "8px")
-            }
-            "$toolbar > :empty" style { property("display", "none") }
-            "$toolbar > .right" style {
-                property("display", "grid")
-                property("width", "100%")
-                property("gap", "8px")
-            }
-            "$toolbar .${calm.select}, $displaySwitch button" style {
+            "$header > :first-child, $actions" style { property("width", "100%") }
+            "$controlGrid .$desktopProfile, $controlGrid .$desktopOptions" style { property("display", "none") }
+            "$actions > .${calm.btn}" style {
+                property("flex", "1 1 0")
+                property("justify-content", "center")
                 property("min-width", "0")
                 property("min-height", "44px")
+                property("text-align", "center")
+                property("white-space", "normal")
             }
-            "$displaySwitch button" style { property("flex", "1 1 0") }
+            toggle style { property("display", "inline-flex") }
             ".$sectionHead h3" style { property("margin", "0") }
             ".$sectionHead h3 > span, .$desktopOpen" style { property("display", "none") }
             ".$sectionTitle" style {
@@ -172,7 +193,24 @@ class UserWishlistsView(
         val isOwner by viewModel.isOwnerState.collectAsState()
         val sortSelectorVisible by viewModel.sortSelectorVisibleState.collectAsState()
 
-        var optionsExpanded by remember { mutableStateOf(false) }
+        var optionsOpen by remember { mutableStateOf(false) }
+        val showOptions = !loading && sections.isNotEmpty()
+        val optionsTitle = WishlistStrings.displayOptions.translation()
+        val selectors: @Composable () -> Unit = {
+            WishlistSelectorsRow(
+                sortMode = sortMode,
+                onSortModeSelected = viewModel::onSortModeSelected,
+                costSortAvailable = costSortAvailable,
+                showSortSelector = sortSelectorVisible,
+                isCurrenciesFeatureEnabled = currencyEnabled,
+                currencies = currencies,
+                selectedCurrency = selectedCurrency,
+                onCurrencySelected = viewModel::onCurrencySelected,
+                viewMode = viewMode,
+                onViewModeSelected = viewModel::onViewModeSelected,
+                showCaptions = true,
+            )
+        }
 
         ContentColumn {
             Div({ classes(UserWishlistsViewStylesheet.overview) }) {
@@ -182,6 +220,14 @@ class UserWishlistsView(
                             ?: WishlistStrings.allItemsTitle.translation(),
                         actions = {
                             CreateWishlistButton(isOwner) { viewModel.onCreateWishlist() }
+                            if (showOptions) {
+                                Button({
+                                    type(ButtonType.Button)
+                                    classes(CalmStudioStyleSheet.btn, UserWishlistsViewStylesheet.optionsToggle)
+                                    attr("aria-haspopup", "dialog")
+                                    onClick { optionsOpen = true }
+                                }) { Text(optionsTitle) }
+                            }
                             Div({ classes(UserWishlistsViewStylesheet.desktopProfile) }) {
                                 CalmButton(
                                     text = WishlistStrings.profileButton.translation(),
@@ -190,29 +236,10 @@ class UserWishlistsView(
                             }
                         },
                     )
-                    if (!loading && sections.isNotEmpty()) {
-                        Button({
-                            type(ButtonType.Button)
-                            classes(CalmStudioStyleSheet.btn, UserWishlistsViewStylesheet.optionsToggle)
-                            attr("aria-expanded", optionsExpanded.toString())
-                            onClick { optionsExpanded = !optionsExpanded }
-                        }) { Text(WishlistStrings.displayOptions.translation()) }
-                        Div({
-                            if (!optionsExpanded) classes(UserWishlistsViewStylesheet.closedOptions)
-                        }) {
-                            WishlistSelectorsRow(
-                                sortMode = sortMode,
-                                onSortModeSelected = viewModel::onSortModeSelected,
-                                costSortAvailable = costSortAvailable,
-                                showSortSelector = sortSelectorVisible,
-                                isCurrenciesFeatureEnabled = currencyEnabled,
-                                currencies = currencies,
-                                selectedCurrency = selectedCurrency,
-                                onCurrencySelected = viewModel::onCurrencySelected,
-                                viewMode = viewMode,
-                                onViewModeSelected = viewModel::onViewModeSelected,
-                                showCaptions = true,
-                            )
+                    if (showOptions) {
+                        Div({ classes(UserWishlistsViewStylesheet.desktopOptions) }) { selectors() }
+                        if (optionsOpen) {
+                            DisplayOptionsDialog(optionsTitle, onDismiss = { optionsOpen = false }, content = selectors)
                         }
                     }
                 }
@@ -261,6 +288,40 @@ class UserWishlistsView(
                     viewMode == WishlistViewMode.Grid -> ItemsGrid(sortedItems.map { it.item to it.wishlistTitle })
                     else -> ItemRows(sortedItems.map { it.item to it.wishlistTitle }, selectedCurrency, rates)
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun DisplayOptionsDialog(
+        title: String,
+        onDismiss: () -> Unit,
+        content: @Composable () -> Unit,
+    ) {
+        TagElement(
+            elementBuilder = ElementBuilder.createBuilder<HTMLDialogElement>("dialog"),
+            applyAttrs = {
+                classes(CalmStudioStyleSheet.modal, UserWishlistsViewStylesheet.optionsDialog)
+                attr("aria-labelledby", "wishlist-display-options-title")
+                onClick { if (it.target == it.currentTarget) onDismiss() }
+                addEventListener("cancel") {
+                    it.preventDefault()
+                    onDismiss()
+                }
+                ref { dialog ->
+                    val opener = document.activeElement as? HTMLElement
+                    dialog.showModal()
+                    onDispose {
+                        dialog.close()
+                        if (opener?.isConnected == true) opener.focus()
+                    }
+                }
+            },
+        ) {
+            Div({ id("wishlist-display-options-title") }) { ModalHeader(title) }
+            Div({ classes(CalmStudioStyleSheet.mbody) }) { content() }
+            Div({ classes(CalmStudioStyleSheet.mfoot) }) {
+                CalmButton(text = WishlistStrings.closeDisplayOptions.translation(), onClick = onDismiss)
             }
         }
     }

@@ -320,7 +320,8 @@ exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
 navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
 overview check exercises title and item navigation, owner actions, sort and
 currency selections, and both display modes at 320 and 375 CSS pixels. It checks
-the collapsed and expanded Display options dropdown, localized control labels,
+the equal-sized New Wishlist and Display options actions, the Display options
+modal and its Close, Escape and backdrop dismissal, localized control labels,
 Add Item alignment and Profile visibility. It also checks the inline controls
 and Profile action at 1280 CSS pixels. The responsive fixtures create disposable accounts,
 avatars and a list. Discover checks loading and

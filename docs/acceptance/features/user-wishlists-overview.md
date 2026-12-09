@@ -21,7 +21,8 @@ The reviewed source is baseline `007520b` with the OpenProject 153 change.
 UWO-CK01 passed in served Chromium using the `responsiveUserWishlistsOverview`
 and `compactBreadcrumbsReachEveryParent` browser checks. UWO-E01 records route
 activation at 320, 375 and 1280 CSS pixels, plus adjacent item and owner-action
-checks. The overview test also checks the collapsed and expanded Display options
-dropdown and Add Item alignment at 320 and 375 CSS pixels. The Profile action
+checks. The overview test also checks equal-sized New Wishlist and Display options
+actions, the native Display options modal, immediate selector updates and dismissal
+by Close, Escape and backdrop, and Add Item alignment at 320 and 375 CSS pixels. The Profile action
 in the overview header is available above 760 CSS pixels, with navigation
 verified at 1280 CSS pixels. The overview test uses synthetic currency responses. [Browser checks](../../../browserTests/src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) · [Verification guide](../../../README.md#served-web-browser-verification)
