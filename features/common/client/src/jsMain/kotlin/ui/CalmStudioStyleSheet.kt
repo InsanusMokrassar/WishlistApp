@@ -571,6 +571,45 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         className(dot) style { property("width", "7px"); property("height", "7px"); property("border-radius", "999px") }
     }
 
+    val adminUserHeading by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("flex-direction", "column") }
+            className(acts) style {
+                property("order", "-1")
+                property("width", "100%")
+                property("justify-content", "space-between")
+                className(btn) style { property("min-height", "44px") }
+            }
+        }
+    }
+
+    val adminUserWishlistsHeading by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("flex-wrap", "wrap")
+                property("gap", "8px")
+                property("overflow-wrap", "anywhere")
+            }
+            className(btn) style { property("min-height", "44px") }
+        }
+    }
+
+    val adminUserWishlistLabel by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("display", "flex")
+                property("align-items", "center")
+                property("justify-content", "space-between")
+                property("gap", "12px")
+                property("overflow-wrap", "anywhere")
+            }
+            className(pill) style {
+                property("flex-shrink", "0")
+                property("white-space", "nowrap")
+            }
+        }
+    }
+
     /** `.listgrid` — auto-filling responsive grid of list cards. */
     val listgrid by style {
         property("display", "grid"); property("grid-template-columns", "repeat(auto-fill, minmax(260px, 1fr))"); property("gap", "var(--cs-gap)")
