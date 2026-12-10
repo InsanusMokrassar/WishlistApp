@@ -33,6 +33,8 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 
 ## Architecture Notes
 
+On the Web All Users screen, each row wraps long usernames and keeps its ID badge aligned at the trailing edge. Selecting a row opens the user detail. Add User opens the create form and stays available while users load or the list is empty.
+
 - All 8 views use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for titles, back buttons, and list rows. List rows with badges/prices use the `ListRow(onSelect, trailing) { content }` custom-primary overload; item edit/delete buttons are passed via the `trailing` slot.
 - Single `AdminPanelModel` interface consumed by all 8 ViewModels; implemented by `DefaultAdminPanelModel` in the common UI package and registered as an interface `single` in `Plugin.kt`. Its constructor receives `AdminFeature`, `EmailFeature`, and `AuthCredentialsStorage`.
 - All 8 `*ViewInteractor` interfaces are implemented in `client/src/commonMain/kotlin/ClientPlugin.kt` as stateless anonymous objects (push/pop on `node.chain`).

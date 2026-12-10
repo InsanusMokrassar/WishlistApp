@@ -811,6 +811,82 @@ class ServedWebSmokeTest {
         assertThat(button(page, "Admin Panel")).isEnabled()
     }
 
+    @Test
+    fun responsiveAdminUsersList() {
+        val longUsername = "AlexandriaChristopherMontgomeryLongUsernameForTesting"
+        val user = """{"id":9876,"username":"$longUsername","email":null}"""
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-users")
+        Files.createDirectories(screenshots)
+        for (width in listOf(320, 375, 1280)) {
+            withPage("admin-users-$width", prepare = { page ->
+                val requests = ActiveRequests(page)
+                page.navigate(fixture.baseUrl)
+                button(page, "Log in").first().click()
+                page.locator("#auth-username").fill("root")
+                page.locator("#auth-password").fill(fixture.rootPassword())
+                button(page, "Submit").click()
+                button(page, "Admin Panel").waitFor()
+                requests.waitForIdle()
+            }) { _, page, _ ->
+                val requests = ActiveRequests(page)
+                page.setViewportSize(width, 800)
+                if (width < 760) button(page, "More").click()
+                button(page, "Admin Panel").click()
+                heading(page, "Admin Panel").waitFor()
+                requests.waitForIdle()
+                val pending = mutableListOf<Route>()
+                var usersBody: String? = null
+                page.route("**/api/admin/users/getAll") { route ->
+                    val body = usersBody
+                    if (body == null) {
+                        pending.add(route)
+                    } else {
+                        route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+                    }
+                }
+                page.route("**/api/admin/users/getById/9876") { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(user))
+                }
+                val content = page.locator(".content")
+                content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Users").setExact(true)).click()
+                assertThat(heading(page, "All Users")).isVisible()
+                val addUser = button(page, "Add User")
+                assertThat(content.getByText("Loading...", Locator.GetByTextOptions().setExact(true))).isVisible()
+                assertThat(addUser).isInViewport()
+                if (width < 760) capture(page, screenshots.resolve("loading-$width.png"))
+
+                usersBody = "[]"
+                pending.forEach { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                }
+                assertThat(content.getByText("No users found.")).isVisible()
+                assertThat(addUser).isInViewport()
+                if (width < 760) capture(page, screenshots.resolve("empty-$width.png"))
+
+                addUser.click()
+                assertThat(heading(page, "New User")).isVisible()
+                usersBody = """[$user,{"id":9877,"username":"Morgan","email":null}]"""
+                content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Back").setExact(true)).click()
+                val name = content.getByText(longUsername, Locator.GetByTextOptions().setExact(true))
+                val badge = content.getByText("#9876", Locator.GetByTextOptions().setExact(true))
+                val shortBadge = content.getByText("#9877", Locator.GetByTextOptions().setExact(true))
+                assertThat(name).isVisible()
+                if (width < 760) {
+                    assertTrue(name.evaluate("(element) => element.getClientRects().length > 1") as Boolean)
+                }
+                assertThat(badge).isInViewport()
+                assertThat(shortBadge).isInViewport()
+                val badgeBounds = badge.boundingBox()
+                val shortBadgeBounds = shortBadge.boundingBox()
+                assertEquals(shortBadgeBounds.x + shortBadgeBounds.width, badgeBounds.x + badgeBounds.width, 0.5)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("users-$width.png"))
+                name.click()
+                assertThat(heading(page, longUsername)).isVisible()
+            }
+        }
+    }
+
     /** Exercises a four-level trail before other tests add accounts to the shared directory. */
     @Test @Order(0) fun compactBreadcrumbsReachEveryParent() {
         val listTitle = "Outdoor equipment for long-distance camping and hiking trips"
