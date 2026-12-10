@@ -840,9 +840,11 @@ class ServedWebSmokeTest {
             button(page, "My Lists").click()
             button(page, "New Wishlist").first().click()
             page.locator("#wl-title").fill(listTitle)
+            page.locator("#wl-default-units").fill("USD")
             button(page, "Save").click()
             page.locator(".content .listcard").getByText(listTitle).click()
             button(page, "Add Item").first().click()
+            assertThat(page.locator("#item-units")).hasValue("USD")
             page.locator("#item-title").fill(itemTitle)
             button(page, "Save").click()
             page.locator(".content").getByText(itemTitle).waitFor()
@@ -1109,6 +1111,94 @@ class ServedWebSmokeTest {
                 item.click()
                 heading(visitor, itemTitle).waitFor()
                 visitorRequests.waitForIdle()
+            }
+        }
+    }
+
+    @Test
+    fun responsiveItemCopyPicker() {
+        val sourceList = "Synthetic hiking equipment"
+        val sourceItem = "Synthetic trail compass"
+        val owner = fixture.newContext(trace = false).use { context ->
+            val page = context.newPage()
+            val username = register(page)
+            button(page, "Settings").click()
+            uploadAvatar(page)
+            button(page, "My Lists").click()
+            button(page, "New Wishlist").first().click()
+            page.locator("#wl-title").fill(sourceList)
+            page.locator("#wl-default-units").fill("USD")
+            button(page, "Save").click()
+            page.locator(".content .listcard").getByText(sourceList).click()
+            button(page, "Add Item").first().click()
+            assertThat(page.locator("#item-units")).hasValue("USD")
+            page.locator("#item-title").fill(sourceItem)
+            button(page, "Save").click()
+            page.locator(".content").getByText(sourceItem).waitFor()
+            username
+        }
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "item-copy")
+        Files.createDirectories(screenshots)
+
+        for (width in listOf(320, 375, 1280)) {
+            val compact = width < 760
+            val spacedName = "Birthday ideas for friends and family across three generations"
+            val unbrokenName = "WinterCampingEquipmentAndColdWeatherClothingChecklist"
+            val destination = if (width == 375) unbrokenName else spacedName
+            withPage("item-copy-$width", hasTouch = compact, prepare = { register(it) }) { _, page, _ ->
+                page.setViewportSize(width, 800)
+                button(page, if (compact) "Browse" else "Discover").click()
+                page.locator(".content .person").getByText(owner).click()
+                button(page, if (compact) sourceList else "Open").click()
+                page.locator(".content").getByText(sourceItem).click()
+                assertThat(heading(page, sourceItem)).isVisible()
+
+                val pending = mutableListOf<Route>()
+                val getTargets = "**/api/wishlist/getMy"
+                page.route(getTargets) { pending.add(it) }
+                button(page, "Copy to my wishlist").click()
+                assertThat(page.locator(".content [role=status]")).hasText("Loading...")
+                val create = button(page, "New Wishlist")
+                assertThat(create).isVisible()
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("loading-$width.png"))
+
+                pending.forEach { it.resume() }
+                page.unroute(getTargets)
+                assertThat(heading(page, "You have no wishlists yet. Create one first.")).isVisible()
+                capture(page, screenshots.resolve("empty-$width.png"))
+
+                fun destinationButton(title: String) = page.locator(".content")
+                    .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(title).setExact(true))
+
+                for (title in listOf(spacedName, unbrokenName)) {
+                    create.click()
+                    page.locator("#wl-title").fill(title)
+                    button(page, "Save").click()
+                    val entry = destinationButton(title)
+                    assertThat(entry).isVisible()
+                    assertThat(entry).hasCSS("display", if (compact) "grid" else "flex")
+                    assertThat(entry.locator(".cover")).hasCSS("height", if (compact) "32px" else "96px")
+                    assertTrue(entry.locator(".c").evaluate("(name) => name.scrollWidth <= name.clientWidth") as Boolean)
+                }
+                val target = destinationButton(destination)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("destination-$width.png"))
+
+                val copy = "**/api/wishlistItem/copy"
+                page.route(copy) { it.fulfill(Route.FulfillOptions().setStatus(300)) }
+                if (compact) target.tap() else target.press("Enter")
+                val alert = page.locator(".content [role=alert]")
+                assertThat(alert).hasText("Copy failed. Please try again.")
+                assertThat(target).isEnabled()
+                capture(page, screenshots.resolve("error-$width.png"))
+
+                page.unroute(copy)
+                target.click()
+                assertThat(heading(page, sourceItem)).isVisible()
+                button(page, if (compact) "Home" else "My Lists").click()
+                page.locator(".content .listcard").getByText(destination).click()
+                assertThat(page.locator(".content").getByText(sourceItem)).isVisible()
             }
         }
     }
