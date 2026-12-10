@@ -24,6 +24,25 @@ private fun globalObject(): dynamic = js("globalThis")
 private fun createBrowserDom(): dynamic =
     js("new (require('jsdom').JSDOM)('<!doctype html><html><body></body></html>', { pretendToBeVisual: true })")
 
+/** Supplies the CSSRuleList lookup that Compose uses after inserting a stylesheet rule. */
+private fun installCssRuleListLookup(browserWindow: dynamic) {
+    val install: dynamic = js("""(browserWindow) => {
+        const prototype = browserWindow.CSSStyleSheet.prototype;
+        const insertRule = prototype.insertRule;
+        prototype.insertRule = function() {
+            const ruleIndex = insertRule.apply(this, arguments);
+            const rules = this.cssRules;
+            if (typeof rules.item !== 'function') {
+                Object.defineProperty(rules, 'item', {
+                    value: function(index) { return this[index] || null; }
+                });
+            }
+            return ruleIndex;
+        };
+    }""")
+    install(browserWindow)
+}
+
 /** Stores browser constructor globals before jsdom replaces them for Kotlin runtime type checks. */
 private fun browserConstructors(global: dynamic): dynamic {
     val constructors: dynamic = js("({})")
@@ -90,6 +109,7 @@ private class BrowserDomEnvironment private constructor(
             installed?.let { return it }
             val global = globalObject()
             val dom = createBrowserDom()
+            installCssRuleListLookup(dom.window)
             val environment = BrowserDomEnvironment(
                 global,
                 global.window,

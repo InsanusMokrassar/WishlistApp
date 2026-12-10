@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.4.0
+
+- At the site root or on an unrecognized URL, the Web app opens Discover for signed-out visitors and My Lists for visitors with a stored session.
+- On narrow Web screens, Home, Browse, and Saved are available in the bottom navigation bar. More opens the remaining actions, including Settings and pinned lists. The breadcrumb shows the current page title and offers a Parent pages menu when ancestors are available.
+- On mobile Web, Log in opens a bottom sheet with a Register tab when the server allows registration.
+- Discover displays compact user rows on mobile and uses a matching layout for its loading and empty states. Mobile profiles center the avatar and username below the page actions.
+- The Web profile editor separates profile, email, and password settings into sections that stack as cards on narrow screens. Password-change links open a responsive form with inline validation and messages for completion and errors.
+
+### Server and API
+
+- Serve a bundled browser icon at `/favicon.ico`. Set `faviconPath` in the server configuration to use a custom ICO file. The server uses the bundled icon when the configured file is unavailable.
+- A `jdbc:sqlite:` URL automatically selects the Xerial JDBC driver when `driver` is omitted. SQLite connections enable foreign-key enforcement and use exclusive transactions with serializable isolation.
+- `GET /api/files/avatar/{userId}` returns `204 No Content` when no avatar is assigned. Clients can omit the `optional=true` query parameter.
+
+### Development
+
+- Use OpenProject for task intake, reservations, and status updates, with GitHub for pull requests and CI. Link pull requests to their work packages and include screenshots for visual changes.
+- Apply a 5% tolerance to the aggregate review score while enforcing each review role's target.
+- Split `/api` and site-root route registration. Document dependency visibility for reusable Gradle modules and add separate navigation diagrams for Web, Android, and Desktop.
+- Extend Playwright coverage for responsive navigation, authentication, the user directory, profiles, and password changes. Expand server regression coverage for favicon delivery and avatar lookup responses.
+
 ## 0.3.0
 
 - Manage your email address in the profile editor and request verification when email delivery is enabled. When you verify a replacement, it takes over from the previous verified address. The editor shows verification status and when you can change the address again.

@@ -39,7 +39,8 @@ import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /**
- * Styles the avatar, responsive panels and action controls for [UserEditView], including narrow shell adjustments.
+ * Styles the avatar, responsive cards and action controls for [UserEditView].
+ * The shared shell handles the editor's outer padding, scrolling and navigation.
  * Self-registers into the [StyleSheetsAggregator].
  */
 object UserEditViewStylesheet : StyleSheet() {
@@ -187,6 +188,18 @@ object UserEditViewStylesheet : StyleSheet() {
             "gap",
             "10px",
         )
+    }
+
+    /** Separates the footer from the last card in the compact stack. */
+    val footer by style {
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            self style {
+                property(
+                    "margin-top",
+                    "20px",
+                )
+            }
+        }
     }
 
     /** Space between verification controls and the editable address. */
@@ -703,7 +716,7 @@ class UserEditView(
             }
             Div(
                 {
-                    classes(UserEditViewStylesheet.actions)
+                    classes(UserEditViewStylesheet.actions, UserEditViewStylesheet.footer)
                 },
             ) {
                 if (isRoot) {
