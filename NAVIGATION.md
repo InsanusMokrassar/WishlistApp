@@ -159,8 +159,8 @@ flowchart TB
     PasswordCompleted -- "Click Continue from the confirmation page" --x UsersListView
 
     UserWishlistsView -- "Click a wish" --> WishlistItemView
-    UserWishlistsView -- "Click a wishlist" --> WishlistView
-    UserWishlistsView -- "Click Profile" --> UserView
+    UserWishlistsView -- "Click the wishlist title through 760 CSS pixels or Open on desktop" --> WishlistView
+    UserWishlistsView -- "Click Profile above 760 CSS pixels" --> UserView
     UserWishlistsView -- "Click Create wishlist as the owner" --> WishlistEditView
     UserWishlistsView -- "Click Add item on an owned wishlist" --> WishlistItemEditView
 
