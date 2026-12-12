@@ -9,7 +9,6 @@ import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonVariant
-import dev.inmo.wishlist.features.common.client.ui.components.CalmForm
 import dev.inmo.wishlist.features.common.client.ui.components.CalmTextField
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.FormHint
@@ -19,9 +18,52 @@ import dev.inmo.wishlist.features.ui.users.UsersListStrings
 import org.jetbrains.compose.web.attributes.ButtonType
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.onSubmit
+import org.jetbrains.compose.web.css.Style
+import org.jetbrains.compose.web.css.StyleSheet
+import org.jetbrains.compose.web.dom.Div
 import org.jetbrains.compose.web.dom.Form
+import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+
+private object PasswordChangeStyles : StyleSheet() {
+    val card by style {
+        property("max-width", "540px")
+        property("padding", "14px")
+        property("background", "var(--cs-surface)")
+        property("border", "1px solid var(--cs-line-2)")
+        property("border-radius", "var(--cs-radius-lg)")
+
+        "h1" style { property("line-height", "1.2") }
+        "button" style { property("min-height", "44px") }
+        "input" style { property("min-height", "44px") }
+    }
+
+    val fields by style {
+        property("display", "grid")
+        property("gap", "14px")
+        property("margin-top", "14px")
+
+        "> div" style { property("margin-bottom", "0") }
+    }
+
+    val feedback by style {
+        property("margin-top", "-10px")
+    }
+
+    val result by style {
+        property("margin", "14px 0")
+        property("padding", "10px 12px")
+        property("border-radius", "var(--cs-radius)")
+        property("background", "var(--cs-ok-soft)")
+        property("color", "var(--cs-ink)")
+    }
+
+    val failure by style {
+        property("background", "color-mix(in srgb, var(--cs-danger) 8%, var(--cs-surface))")
+        property("color", "var(--cs-danger)")
+    }
+}
 
 /**
  * JS Calm Studio screen for a pending or completed email-authorized password change.
@@ -57,39 +99,41 @@ class PasswordChangeView(
         val mismatch by viewModel.passwordsMismatchState.collectAsState()
         val invalidPassword by viewModel.passwordInvalidState.collectAsState()
 
+        val completed = viewModel.completedState
+
+        Style(PasswordChangeStyles)
         ContentColumn {
-            if (viewModel.completedState) {
-                PageHead(UsersListStrings.passwordChangeTitle.translation())
-                FormHint(UsersListStrings.passwordChanged.translation())
-                CalmButton(
-                    text = UsersListStrings.continueButton.translation(),
-                    onClick = viewModel::onContinue,
-                    variant = CalmButtonVariant.Primary,
-                )
-                return@ContentColumn
-            }
-
-            if (stopped) {
-                PageHead(UsersListStrings.passwordChangeTitle.translation())
-                passwordChangeHint(result)?.let { FormHint(it.first, it.second) }
-                CalmButton(
-                    text = UsersListStrings.continueButton.translation(),
-                    onClick = viewModel::onContinue,
-                    variant = CalmButtonVariant.Primary,
-                )
-                return@ContentColumn
-            }
-
-            // CalmForm is a layout primitive; native Form is the narrow exception required so Enter
-            // follows the same guarded submission path as the visible submit button.
-            Form(attrs = {
-                onSubmit {
-                    it.preventDefault()
-                    viewModel.onSubmitPasswordChange()
+            Div({ classes(PasswordChangeStyles.card) }) {
+                PageHead(title)
+                if (completed || stopped) {
+                    val message = if (completed) {
+                        UsersListStrings.passwordChanged.translation()
+                    } else {
+                        passwordChangeHint(result)
+                    }
+                    message?.let {
+                        Div({
+                            classes(PasswordChangeStyles.result)
+                            if (!completed) classes(PasswordChangeStyles.failure)
+                            attr("role", if (completed) "status" else "alert")
+                        }) { Text(it) }
+                    }
+                    CalmButton(
+                        text = UsersListStrings.continueButton.translation(),
+                        onClick = viewModel::onContinue,
+                        variant = CalmButtonVariant.Primary,
+                        block = true,
+                    )
+                    return@Div
                 }
-            }) {
-                CalmForm {
-                    PageHead(UsersListStrings.passwordChangeTitle.translation())
+
+                Form(attrs = {
+                    classes(PasswordChangeStyles.fields)
+                    onSubmit {
+                        it.preventDefault()
+                        viewModel.onSubmitPasswordChange()
+                    }
+                }) {
                     CalmTextField(
                         value = password,
                         onValueChange = viewModel::onPasswordChanged,
@@ -107,21 +151,24 @@ class PasswordChangeView(
                         disabled = loading,
                         id = "password-change-confirmation",
                     )
-                    passwordChangeHint(result)?.let { hint -> FormHint(hint.first, hint.second) }
-                    if (mismatch && result != PasswordChangeSubmissionState.Mismatch) {
-                        passwordChangeHint(PasswordChangeSubmissionState.Mismatch)?.let { hint ->
-                            FormHint(hint.first, hint.second)
-                        }
-                    }
-                    if (invalidPassword && result != PasswordChangeSubmissionState.InvalidPassword) {
-                        passwordChangeHint(PasswordChangeSubmissionState.InvalidPassword)?.let { hint ->
-                            FormHint(hint.first, hint.second)
+                    val showMismatch = mismatch || result == PasswordChangeSubmissionState.Mismatch
+                    val showInvalidPassword = invalidPassword || result == PasswordChangeSubmissionState.InvalidPassword
+                    if (showMismatch || showInvalidPassword) {
+                        Div({
+                            classes(PasswordChangeStyles.feedback)
+                            attr("role", "status")
+                        }) {
+                            if (showMismatch) FormHint(UsersListStrings.passwordMismatch.translation(), error = true)
+                            if (showInvalidPassword) {
+                                FormHint(UsersListStrings.passwordChangeInvalidPassword.translation(), error = true)
+                            }
                         }
                     }
                     CalmButton(
                         text = UsersListStrings.changePasswordButton.translation(),
                         onClick = {},
                         variant = CalmButtonVariant.Primary,
+                        block = true,
                         disabled = !canSubmit,
                         type = ButtonType.Submit,
                     )
@@ -130,13 +177,13 @@ class PasswordChangeView(
         }
     }
 
-    /** Maps presentation state to translated inline feedback and its error treatment. */
+    /** Maps submission state to translated feedback. */
     @Composable
-    private fun passwordChangeHint(result: PasswordChangeSubmissionState?): Pair<String, Boolean>? = when (result) {
-        PasswordChangeSubmissionState.Mismatch -> UsersListStrings.passwordMismatch.translation() to true
-        PasswordChangeSubmissionState.InvalidPassword -> UsersListStrings.passwordChangeInvalidPassword.translation() to true
-        PasswordChangeSubmissionState.InvalidApproval -> UsersListStrings.passwordChangeInvalidApproval.translation() to true
-        PasswordChangeSubmissionState.Unconfirmed -> UsersListStrings.passwordChangeUnconfirmed.translation() to true
+    private fun passwordChangeHint(result: PasswordChangeSubmissionState?): String? = when (result) {
+        PasswordChangeSubmissionState.Mismatch -> UsersListStrings.passwordMismatch.translation()
+        PasswordChangeSubmissionState.InvalidPassword -> UsersListStrings.passwordChangeInvalidPassword.translation()
+        PasswordChangeSubmissionState.InvalidApproval -> UsersListStrings.passwordChangeInvalidApproval.translation()
+        PasswordChangeSubmissionState.Unconfirmed -> UsersListStrings.passwordChangeUnconfirmed.translation()
         null -> null
     }
 }

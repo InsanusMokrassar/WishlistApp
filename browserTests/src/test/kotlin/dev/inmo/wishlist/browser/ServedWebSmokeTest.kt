@@ -334,20 +334,33 @@ class ServedWebSmokeTest {
                 page.waitForURL("${fixture.baseUrl}/user/$ownerId/edit")
                 heading(page, "Edit profile").waitFor()
                 requests.waitForIdle()
+                assertThat(page.locator("#settings-username")).isDisabled()
+                assertThat(page.locator("#settings-password")).hasCount(0)
+                assertThat(button(page, "Upload photo")).isEnabled()
+                assertThat(button(page, "Save")).hasCount(0)
+                assertThat(button(page, "Delete")).hasCount(0)
+                assertThat(heading(page, "Email")).isVisible()
                 button(page, "Back").click()
                 assertThat(name).isVisible()
                 if (width <= 760) {
                     back.tap()
                     assertThat(heading(page, "$ownerName's wishes")).isVisible()
-                    button(page, "Profile").click()
+                    discover.click()
+                    button(page, "My profile").click()
                     assertThat(name).isVisible()
                 }
 
                 discover.click()
                 button(page, visitorName).click()
                 assertThat(heading(page, "$visitorName's wishes")).isVisible()
-                button(page, "Profile").click()
-                page.waitForURL("${fixture.baseUrl}/user/$visitorId")
+                val visitorProfileUrl = "${fixture.baseUrl}/user/$visitorId"
+                if (width <= 760) {
+                    requests.waitForIdle()
+                    page.navigate(visitorProfileUrl)
+                } else {
+                    button(page, "Profile").click()
+                }
+                page.waitForURL(visitorProfileUrl)
                 assertThat(heading(page, visitorName)).isVisible()
                 assertThat(edit).hasCount(0)
                 val placeholder = header.locator("span").last()
@@ -381,8 +394,132 @@ class ServedWebSmokeTest {
                 page.waitForURL("${fixture.baseUrl}/user/$visitorId/edit")
                 heading(page, "Edit profile").waitFor()
                 requests.waitForIdle()
+                assertThat(page.locator("#settings-username")).isEditable()
+                assertThat(page.locator("#settings-password")).isEditable()
+                assertThat(heading(page, "Email")).hasCount(0)
+                assertThat(button(page, "Email me a password-change link")).hasCount(0)
+                assertThat(button(page, "Delete")).isEnabled()
             }
+            val updatedName = "Morgan Lee-Winterbourne Updated"
+            page.locator("#settings-username").fill(updatedName)
+            button(page, "Save").click()
+            assertThat(heading(page, updatedName)).isVisible()
         }
+    }
+
+    @Test
+    fun responsiveProfileEditor() = withPage("profile-editor") { _, page, _ ->
+        page.navigate(fixture.baseUrl)
+        button(page, "Log in").first().click()
+        page.locator("#auth-username").fill("root")
+        page.locator("#auth-password").fill(fixture.rootPassword())
+        button(page, "Submit").click()
+        button(page, "Settings").click()
+        heading(page, "Edit profile").waitFor()
+        val ownerId = page.locator(".content .pagehead .subline").innerText().removePrefix("#").toLong()
+        button(page, "My Lists").click()
+
+        // Supply the approved and pending addresses without enabling real mail delivery.
+        page.route("**/api/email/enabled") { route ->
+            route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("true"))
+        }
+        page.route("**/api/email/myEmail") { route ->
+            route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(
+                """{"userId":$ownerId,"email":"jamie@example.test","emailApproved":true,"pendingEmail":"jamie.new@example.test"}"""
+            ))
+        }
+        page.route("**/api/auth/requestPasswordChangeEmail") { route ->
+            route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("\"Sent\""))
+        }
+
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "profile-editor")
+        Files.createDirectories(screenshots)
+        val content = page.locator(".content")
+        val settings = button(page, "Settings")
+        val footerBack = button(page, "Back")
+        val draft = page.locator("#settings-email")
+        val username = page.locator("#settings-username")
+        val profileCard = heading(page, "Profile").locator("..")
+        val emailCard = heading(page, "Email").locator("..")
+        val newWishlist = content.getByRole(
+            AriaRole.BUTTON,
+            Locator.GetByRoleOptions().setName("New Wishlist").setExact(true),
+        ).first()
+
+        for ((width, height) in listOf(320 to 800, 375 to 812, 1280 to 800)) {
+            val compact = width <= 760
+            page.setViewportSize(width, height)
+            assertThat(newWishlist).isVisible()
+            val wishlistLayout = content.locator(".content-inner").evaluate(
+                "element => [getComputedStyle(element).padding, getComputedStyle(element).display, element.clientWidth]"
+            )
+            val more = button(page, "More")
+            if (compact) more.click()
+            settings.click()
+            assertThat(username).isEditable()
+            assertThat(button(page, "Email me a password-change link")).isEnabled()
+            assertThat(button(page, "Resend verification")).isEnabled()
+            assertThat(button(page, "Refresh email status")).isEnabled()
+            assertThat(page.locator("#settings-email-saved")).hasValue("jamie@example.test")
+            assertThat(page.locator("#settings-email-pending")).hasValue("jamie.new@example.test")
+            assertThat(profileCard).hasCSS("padding", if (compact) "16px" else "24px")
+            assertThat(profileCard).hasCSS("border-radius", "16px")
+            val profile = profileCard.boundingBox()
+            val email = emailCard.boundingBox()
+            if (compact) {
+                assertEquals(profile.x, email.x, 1.0)
+                assertEquals(profile.width, email.width, 1.0)
+                assertTrue(email.y >= profile.y + profile.height)
+            } else {
+                assertTrue(email.x >= profile.x + profile.width)
+                assertEquals(profile.y, email.y, 1.0)
+            }
+            assertShellFits(page, width)
+            capture(page, screenshots.resolve("editor-$width.png"))
+
+            button(page, "Email me a password-change link").click()
+            assertThat(page.getByText("Password-change email sent.")).isVisible()
+            page.waitForResponse("**/api/email/myEmail") {
+                button(page, "Refresh email status").click()
+            }
+            draft.fill("jamie.next@example.test")
+            assertThat(button(page, "Save and send verification")).isEnabled()
+            username.fill("Jamie")
+            assertThat(button(page, "Save")).isEnabled()
+            footerBack.scrollIntoViewIfNeeded()
+            if (compact) {
+                assertThat(footerBack.locator("..")).hasCSS("margin-top", "20px")
+                assertThat(more).isInViewport()
+                assertTrue(content.evaluate("element => element.scrollTop > 0") as Boolean)
+                capture(page, screenshots.resolve("footer-$width.png"))
+            }
+            assertThat(button(page, "Save")).isInViewport()
+            assertThat(button(page, "Delete")).isInViewport()
+            footerBack.click()
+            assertThat(page.getByText("Discard changes?")).isVisible()
+            button(page, "Cancel").click()
+            assertThat(draft).hasValue("jamie.next@example.test")
+            assertThat(username).hasValue("Jamie")
+            val myLists = button(page, if (compact) "Home" else "My Lists")
+            myLists.click()
+            assertThat(myLists).hasAttribute("aria-current", "page")
+            assertThat(newWishlist).isVisible()
+            assertThat(profileCard).hasCount(0)
+            assertEquals(wishlistLayout, content.locator(".content-inner").evaluate(
+                "element => [getComputedStyle(element).padding, getComputedStyle(element).display, element.clientWidth]"
+            ))
+            assertShellFits(page, width)
+        }
+
+        page.setViewportSize(375, 812)
+        page.navigate("${fixture.baseUrl}/user/$ownerId")
+        heading(page, "root").waitFor()
+        button(page, "Edit").click()
+        username.fill("Jamie")
+        footerBack.click()
+        assertThat(page.getByText("Discard changes?")).isVisible()
+        button(page, "Confirm").click()
+        assertThat(heading(page, "root")).isVisible()
     }
 
     /** Uploads an avatar for the signed-in directory fixture account and returns its profile ID. */
@@ -703,9 +840,11 @@ class ServedWebSmokeTest {
             button(page, "My Lists").click()
             button(page, "New Wishlist").first().click()
             page.locator("#wl-title").fill(listTitle)
+            page.locator("#wl-default-units").fill("USD")
             button(page, "Save").click()
             page.locator(".content .listcard").getByText(listTitle).click()
             button(page, "Add Item").first().click()
+            assertThat(page.locator("#item-units")).hasValue("USD")
             page.locator("#item-title").fill(itemTitle)
             button(page, "Save").click()
             page.locator(".content").getByText(itemTitle).waitFor()
@@ -734,7 +873,9 @@ class ServedWebSmokeTest {
             Files.createDirectories(screenshots)
 
             val ownerCard = page.locator(".content .person").getByText(owner)
-            val openWishlist = button(page, "Open")
+            val openWishlist = button(page, listTitle)
+                .or(button(page, "Open"))
+                .filter(Locator.FilterOptions().setVisible(true))
             val itemCard = page.locator(".content").getByText(
                 itemTitle,
                 Locator.GetByTextOptions().setExact(true),
@@ -749,6 +890,8 @@ class ServedWebSmokeTest {
 
             fun openItemFromDirectory() {
                 ownerCard.click()
+                assertThat(button(page, "New Wishlist")).isHidden()
+                assertThat(button(page, "Add Item")).isHidden()
                 openWishlist.click()
                 openItem()
             }
@@ -808,6 +951,255 @@ class ServedWebSmokeTest {
             )
             desktop.nth(2).click()
             heading(page, listTitle).waitFor()
+        }
+    }
+
+    @Test
+    fun responsiveUserWishlistsOverview() = withPage("user-wishlists-overview", hasTouch = true) { _, page, _ ->
+        val requests = ActiveRequests(page)
+        val wishlistTitle = "Weekend pottery and printmaking supplies for the studio"
+        val itemTitle = "WatercolorPaperSamplerWithTexturedFinishesAndLargeSheets"
+        page.route("**/api/currency/**") { route ->
+            val options = Route.FulfillOptions().setContentType("application/json")
+            when (route.request().url().substringAfterLast('/')) {
+                "enabled" -> route.fulfill(options.setBody("true"))
+                "currencies" -> route.fulfill(options.setBody("""[{"code":"EUR","name":"Euro"}]"""))
+                "rates" -> route.fulfill(options.setStatus(204))
+                else -> route.resume()
+            }
+        }
+        val account = prepareResponsiveAccount(page, wishlistTitle)
+        page.navigate(account.wishlistUrl)
+        for (title in listOf(itemTitle, "Stoneware glaze set")) {
+            button(page, "Add Item").first().click()
+            val titleInput = page.locator("#item-title")
+            titleInput.waitFor()
+            requests.waitForIdle()
+            titleInput.fill(title)
+            assertThat(titleInput).hasValue(title)
+            button(page, "Save").click()
+            page.locator(".content").getByText(title).waitFor()
+        }
+
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "user-wishlists-overview")
+        Files.createDirectories(screenshots)
+        val overviewUrl = "${fixture.baseUrl}/user/${account.profileId}/wishlists"
+        val content = page.locator(".content")
+        val sort = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Sort"))
+        val currency = content.getByRole(AriaRole.COMBOBOX, Locator.GetByRoleOptions().setName("Currency"))
+        val newWishlist = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("New Wishlist"))
+        val profile = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Profile").setExact(true))
+        val displayOptions = button(page, "Display options")
+        val dialog = page.getByRole(AriaRole.DIALOG, Page.GetByRoleOptions().setName("Display options"))
+        val closeOptions = dialog.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Close"))
+        fun openOverview() {
+            requests.waitForIdle()
+            page.navigate(overviewUrl)
+        }
+
+        for (width in listOf(320, 375, 1280)) {
+            page.setViewportSize(width, 760)
+            openOverview()
+            val open = if (width <= 760) {
+                button(page, wishlistTitle)
+            } else {
+                heading(page, wishlistTitle).locator("xpath=..").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Open").setExact(true),
+                )
+            }
+            open.waitFor()
+            if (width <= 760) {
+                assertThat(profile).isHidden()
+                val newBox = newWishlist.boundingBox()
+                val optionsBox = displayOptions.boundingBox()
+                assertTrue(optionsBox.x >= newBox.x + newBox.width)
+                assertEquals(newBox.y, optionsBox.y, 1.0)
+                assertEquals(newBox.width, optionsBox.width, 1.0)
+                assertEquals(newBox.height, optionsBox.height, 1.0)
+                val titleBox = open.boundingBox()
+                val addBox = open.locator("xpath=../..").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Add Item").setExact(true),
+                ).boundingBox()
+                assertEquals(titleBox.y + titleBox.height / 2, addBox.y + addBox.height / 2, 1.0)
+            } else {
+                assertThat(profile).isVisible()
+            }
+            assertThat(sort).isHidden()
+            assertThat(currency).isHidden()
+            assertThat(button(page, "List")).isHidden()
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).hasAttribute("aria-haspopup", "dialog")
+            displayOptions.press("Enter")
+            assertThat(dialog).isVisible()
+            assertThat(page.locator("dialog:modal")).isVisible()
+            page.keyboard().press("Escape")
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).isFocused()
+            displayOptions.click()
+            capture(page, screenshots.resolve("overview-options-$width.png"))
+            for ((selector, caption) in listOf(sort to "Sort", currency to "Currency")) {
+                val label = selector.locator("xpath=parent::label").getByText(
+                    caption,
+                    Locator.GetByTextOptions().setExact(true),
+                )
+                assertThat(label).isVisible()
+                val labelBox = label.boundingBox()
+                assertTrue(labelBox.y + labelBox.height <= selector.boundingBox().y)
+            }
+            assertShellFits(page, width)
+            button(page, "List").click()
+            assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
+            closeOptions.click()
+            assertThat(dialog).isHidden()
+            assertThat(displayOptions).isFocused()
+            assertThat(sort).isHidden()
+            assertShellFits(page, width)
+            capture(page, screenshots.resolve("overview-list-$width.png"))
+
+            displayOptions.click()
+            assertThat(button(page, "List")).hasAttribute("aria-pressed", "true")
+            sort.selectOption("Title")
+            assertThat(open).isHidden()
+            assertThat(content.getByText("$itemTitle ($wishlistTitle)")).isVisible()
+            sort.selectOption("Priority")
+            sort.selectOption("Cost")
+            sort.selectOption("None")
+            currency.selectOption("EUR")
+            assertThat(currency).hasValue("EUR")
+            currency.selectOption("")
+            button(page, "Grid").click()
+            assertThat(button(page, "Grid")).hasAttribute("aria-pressed", "true")
+            assertShellFits(page, width)
+            page.mouse().click(2.0, 2.0)
+            assertThat(dialog).isHidden()
+            assertThat(open).isVisible()
+            capture(page, screenshots.resolve("overview-grid-$width.png"))
+
+            open.click()
+            page.waitForURL(account.wishlistUrl)
+            openOverview()
+            if (width == 1280) {
+                profile.click()
+                page.waitForURL("${fixture.baseUrl}/user/${account.profileId}")
+                continue
+            }
+            open.locator("xpath=../..").getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Add Item").setExact(true),
+            ).click()
+            assertThat(page.locator("#item-title")).isVisible()
+            openOverview()
+            newWishlist.click()
+            assertThat(page.locator("#wl-title")).isVisible()
+            if (width == 320) {
+                page.locator("#wl-title").fill("Books for the train")
+                button(page, "Save").click()
+                assertThat(page.locator("#wl-title")).isHidden()
+            }
+        }
+
+        withPage("user-wishlists-visitor", hasTouch = true) { _, visitor, _ ->
+            val visitorRequests = ActiveRequests(visitor)
+            register(visitor)
+            val item = visitor.locator(".content").getByText(itemTitle, Locator.GetByTextOptions().setExact(true))
+            for (width in listOf(320, 375)) {
+                visitor.setViewportSize(width, 760)
+                visitorRequests.waitForIdle()
+                visitor.navigate(overviewUrl)
+                item.click()
+                heading(visitor, itemTitle).waitFor()
+                visitorRequests.waitForIdle()
+            }
+        }
+    }
+
+    @Test
+    fun responsiveItemCopyPicker() {
+        val sourceList = "Synthetic hiking equipment"
+        val sourceItem = "Synthetic trail compass"
+        val owner = fixture.newContext(trace = false).use { context ->
+            val page = context.newPage()
+            val username = register(page)
+            button(page, "Settings").click()
+            uploadAvatar(page)
+            button(page, "My Lists").click()
+            button(page, "New Wishlist").first().click()
+            page.locator("#wl-title").fill(sourceList)
+            page.locator("#wl-default-units").fill("USD")
+            button(page, "Save").click()
+            page.locator(".content .listcard").getByText(sourceList).click()
+            button(page, "Add Item").first().click()
+            assertThat(page.locator("#item-units")).hasValue("USD")
+            page.locator("#item-title").fill(sourceItem)
+            button(page, "Save").click()
+            page.locator(".content").getByText(sourceItem).waitFor()
+            username
+        }
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "item-copy")
+        Files.createDirectories(screenshots)
+
+        for (width in listOf(320, 375, 1280)) {
+            val compact = width < 760
+            val spacedName = "Birthday ideas for friends and family across three generations"
+            val unbrokenName = "WinterCampingEquipmentAndColdWeatherClothingChecklist"
+            val destination = if (width == 375) unbrokenName else spacedName
+            withPage("item-copy-$width", hasTouch = compact, prepare = { register(it) }) { _, page, _ ->
+                page.setViewportSize(width, 800)
+                button(page, if (compact) "Browse" else "Discover").click()
+                page.locator(".content .person").getByText(owner).click()
+                button(page, if (compact) sourceList else "Open").click()
+                page.locator(".content").getByText(sourceItem).click()
+                assertThat(heading(page, sourceItem)).isVisible()
+
+                val pending = mutableListOf<Route>()
+                val getTargets = "**/api/wishlist/getMy"
+                page.route(getTargets) { pending.add(it) }
+                button(page, "Copy to my wishlist").click()
+                assertThat(page.locator(".content [role=status]")).hasText("Loading...")
+                val create = button(page, "New Wishlist")
+                assertThat(create).isVisible()
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("loading-$width.png"))
+
+                pending.forEach { it.resume() }
+                page.unroute(getTargets)
+                assertThat(heading(page, "You have no wishlists yet. Create one first.")).isVisible()
+                capture(page, screenshots.resolve("empty-$width.png"))
+
+                fun destinationButton(title: String) = page.locator(".content")
+                    .getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(title).setExact(true))
+
+                for (title in listOf(spacedName, unbrokenName)) {
+                    create.click()
+                    page.locator("#wl-title").fill(title)
+                    button(page, "Save").click()
+                    val entry = destinationButton(title)
+                    assertThat(entry).isVisible()
+                    assertThat(entry).hasCSS("display", if (compact) "grid" else "flex")
+                    assertThat(entry.locator(".cover")).hasCSS("height", if (compact) "32px" else "96px")
+                    assertTrue(entry.locator(".c").evaluate("(name) => name.scrollWidth <= name.clientWidth") as Boolean)
+                }
+                val target = destinationButton(destination)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("destination-$width.png"))
+
+                val copy = "**/api/wishlistItem/copy"
+                page.route(copy) { it.fulfill(Route.FulfillOptions().setStatus(300)) }
+                if (compact) target.tap() else target.press("Enter")
+                val alert = page.locator(".content [role=alert]")
+                assertThat(alert).hasText("Copy failed. Please try again.")
+                assertThat(target).isEnabled()
+                capture(page, screenshots.resolve("error-$width.png"))
+
+                page.unroute(copy)
+                target.click()
+                assertThat(heading(page, sourceItem)).isVisible()
+                button(page, if (compact) "Home" else "My Lists").click()
+                page.locator(".content .listcard").getByText(destination).click()
+                assertThat(page.locator(".content").getByText(sourceItem)).isVisible()
+            }
         }
     }
 
@@ -991,6 +1383,76 @@ class ServedWebSmokeTest {
             button(page, "Upload photo").click()
         }.setFiles(FilePayload("avatar.png", "image/png", image.toByteArray()))
         page.locator(".content img[alt=Photo]").waitFor()
+    }
+
+    /** Checks direct entry, validation, and both result layouts with synthetic completion responses. */
+    @Test @Order(5) fun passwordChangeFitsMobileAndWorksOnDesktop() {
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "password-change")
+        Files.createDirectories(screenshots)
+        val pending = "${fixture.baseUrl}/password-change/7/123e4567-e89b-42d3-a456-426614174000"
+
+        for (width in listOf(320, 375, 1280)) {
+            withPage("password-change-$width", hasTouch = width < 760) { _, page, _ ->
+                page.setViewportSize(width, 700)
+                var outcome = "Changed"
+                var submissions = 0
+                page.route("**/api/auth/completePasswordChange") { route ->
+                    assertEquals("POST", route.request().method())
+                    submissions++
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("\"$outcome\""))
+                }
+
+                page.navigate(pending)
+                val password = page.getByLabel("New password", Page.GetByLabelOptions().setExact(true))
+                val confirmation = page.getByLabel("Confirm password", Page.GetByLabelOptions().setExact(true))
+                val submit = button(page, "Change password")
+                assertThat(heading(page, "Choose a new password")).isVisible()
+                assertThat(submit).isDisabled()
+
+                password.fill("short")
+                confirmation.fill("different")
+                assertThat(page.getByText("Passwords do not match")).isVisible()
+                assertThat(page.getByText("Choose a password that meets the policy.")).isVisible()
+                assertThat(submit).isDisabled()
+                assertEquals(0, submissions)
+                assertShellFits(page, width)
+
+                password.fill("Synthetic-passphrase-42")
+                assertThat(page.getByText("Choose a password that meets the policy.")).hasCount(0)
+                capture(page, screenshots.resolve("$width-mismatch.png"))
+                confirmation.fill("Synthetic-passphrase-42")
+                assertThat(submit).isEnabled()
+                if (width == 1280) confirmation.press("Enter") else submit.click()
+
+                assertThat(page.getByRole(AriaRole.STATUS).filter(
+                    Locator.FilterOptions().setHasText("Password changed. You can now sign in with the new password.")
+                )).isVisible()
+                assertThat(page).hasURL("${fixture.baseUrl}/password-changed")
+                assertThat(password).hasCount(0)
+                assertThat(confirmation).hasCount(0)
+                assertEquals(1, submissions)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("$width-success.png"))
+                button(page, "Continue").click()
+                assertThat(heading(page, "Users")).isVisible()
+
+                outcome = "InvalidApproval"
+                page.navigate(pending)
+                password.fill("Synthetic-passphrase-42")
+                confirmation.fill("Synthetic-passphrase-42")
+                submit.click()
+                assertThat(page.getByRole(AriaRole.ALERT).filter(
+                    Locator.FilterOptions().setHasText("This password-change link is no longer valid. Request a new email.")
+                )).isVisible()
+                assertThat(password).hasCount(0)
+                assertThat(submit).hasCount(0)
+                assertEquals(2, submissions)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("$width-invalid-link.png"))
+                button(page, "Continue").click()
+                assertThat(heading(page, "Users")).isVisible()
+            }
+        }
     }
 
     private fun capture(page: Page, path: Path) {
