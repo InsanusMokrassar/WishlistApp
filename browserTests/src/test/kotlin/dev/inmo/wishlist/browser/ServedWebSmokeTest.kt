@@ -44,11 +44,13 @@ class ServedWebSmokeTest {
 
     /** Verifies that Compose renders and checks the site-root and API route boundaries. */
     @Test @Order(1) fun rendersApplication() = withPage("renders-application") { context, page, errors ->
+        val activeRequests = ActiveRequests(page)
         page.navigate(fixture.baseUrl)
         page.locator(".app").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         page.locator(".topbar").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         assertThat(heading(page, "Users")).isVisible()
         assertThat(heading(page, "My Wishlists")).hasCount(0)
+        activeRequests.waitForIdle()
         page.reload()
         assertThat(heading(page, "Users")).isVisible()
         assertThat(page.locator(".content .person").first()).isVisible()
@@ -97,8 +99,10 @@ class ServedWebSmokeTest {
 
     /** Registers an isolated account and confirms the authenticated wishlist action is rendered. */
     @Test @Order(2) fun registersAndReachesAuthenticatedUi() = withPage("registers-and-reaches-authenticated-ui") { _, page, _ ->
+        val requests = ActiveRequests(page)
         register(page)
         assertThat(button(page, "My Lists")).isEnabled()
+        requests.waitForIdle()
         page.reload()
         assertThat(heading(page, "My Wishlists")).isVisible()
         button(page, "New Wishlist").first().waitFor()
