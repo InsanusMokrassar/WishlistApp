@@ -34,6 +34,7 @@ Run `./gradlew :wishlist.features.ui.booking:jvmTest` from the repository root t
 
 - View A (`BookingView`) is compact and embedded inline — renders `.btn` / `.pill` as `.actbar` flex siblings; owns NO top-bar title and NO back button. View B (`MyPresentsBooksView`) is now a primary sidebar section; renders `.content-inner` + `.pagehead` shell + `.grid` card layout (web-only Calm Studio).
 - The server booking feature owns authorization, privacy, persistence and other booking business rules. The views render `BookingState` and forward user intents. The wishlist UI owns the inline provider and host. [Booking feature](../../booking/README.md#architecture-notes) · [Wishlist UI](../wishlist/README.md#architecture-notes)
+- On Web, the wishlist item host mounts the booking provider only after the parent wishlist resolves and the caller is an authenticated non-owner. Other providers are unaffected. [Wishlist UI](../wishlist/README.md#architecture-notes)
 - View A self-gates: when server hides booking state (owner / anonymous) `bookingState` is `null` and view renders nothing (defense-in-depth on top of server gate).
 - `BookingViewModel` / `MyPresentsBooksViewModel` are Koin `factory` registrations; both views registered as `NavigationNodeFactory.Typed` in each platform plugin (`JSPlugin`, `JVMPlugin`, `AndroidPlugin`).
 - Web (JS) views use Calm Studio markup (`.btn`, `.pill`, `.card`, `.reserved-flag`, `.content-inner`, `.grid`). JVM and Android views unchanged; Material v2 and Material3 copy untouched.

@@ -117,11 +117,15 @@ class WishlistItemView(
                                 }
                             }
 
-                            // Each registered WishlistAdditionalConfigsProvider (e.g. booking/reserve)
-                            // is drawn inline through the shared WishlistItemAdditionalConfigView.
-                            if (viewModel.additionalConfigsProviders.isNotEmpty()) {
+                            // Booking and copying both require a signed-in visitor to another user's list.
+                            val providers = viewModel.additionalConfigsProviders.filter {
+                                provider ->
+                                provider !is BookingConfigsProvider || canCopy
+                            }
+                            if (providers.isNotEmpty()) {
                                 ActionBar {
-                                    viewModel.additionalConfigsProviders.forEach { provider ->
+                                    providers.forEach {
+                                        provider ->
                                         WishlistItemAdditionalConfigView(provider, it, this@WishlistItemView)
                                     }
                                 }

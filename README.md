@@ -311,7 +311,7 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs sixteen
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs 17
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
@@ -343,6 +343,7 @@ exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
 compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
 including destination creation, feedback, and copy into the selected wishlist.
+The continuous item-editor journey covers creation and editing at 320, 375 and 1280 CSS pixels, including price and quantity preview and persistence, priority, links and images, duplicate validation, upload progress, discard, deletion and owner/visitor controls. Short viewports exercise confirmations. Common price tests cover quantity-sensitive exact and fallback decisions across configured targets. See the [wishlist UI guide](features/ui/wishlist/README.md#architecture-notes) and [browser test module](browserTests/README.md).
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch

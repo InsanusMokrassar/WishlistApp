@@ -2,7 +2,9 @@ package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
+import dev.inmo.micro_utils.strings.translation
 import dev.inmo.wishlist.features.currency.common.utils.PriceUnitsResolver
+import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.attributes.placeholder
@@ -48,6 +50,10 @@ fun PriceUnitsSelector(
             }
             Select({
                 classes(CalmStudioStyleSheet.select)
+                attr(
+                    "aria-label",
+                    WishlistStrings.currencyPresets.translation(),
+                )
                 onChange { event ->
                     val picked = event.value
                     if (!picked.isNullOrEmpty()) onValueChange(picked)

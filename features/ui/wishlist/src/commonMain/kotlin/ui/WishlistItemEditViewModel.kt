@@ -18,6 +18,78 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+
+/** Price and quantity selected for saving, with a flag for disclosing conversions in the form. */
+internal data class ItemPriceDecision(
+    val quantity: UInt,
+    val price: Amount?,
+    val showPreview: Boolean,
+)
+
+/** Selects an exact or safely reduced legacy price for the same quantity submitted on save. */
+internal fun itemPriceDecision(
+    input: String,
+    quantityInput: String,
+): ItemPriceDecision {
+    val text = input.trim()
+    val quantity = quantityInput.trim().toUIntOrNull()?.coerceAtLeast(1u) ?: 1u
+    val legacy = text.toDoubleOrNull()?.takeIf {
+        it.isFinite()
+    }?.let {
+        Amount(it)
+    }
+    val exact = exactItemPrice(text)?.takeIf {
+        legacy != null && it.decimalPlaces <= legacy.decimalPlaces && it.fitsQuantity(quantity)
+    }
+    if (exact != null) {
+        return ItemPriceDecision(
+            quantity,
+            exact,
+            false,
+        )
+    }
+    var fallback = legacy
+    while (fallback != null && !fallback.fitsQuantity(quantity) && fallback.decimalPlaces > 0) {
+        fallback = fallback.copy(
+            decimalPart = fallback.decimalPart / 10uL,
+            decimalPlaces = fallback.decimalPlaces - 1,
+        )
+    }
+    return ItemPriceDecision(
+        quantity,
+        fallback?.takeIf {
+            it.fitsQuantity(quantity)
+        },
+        text.isNotBlank(),
+    )
+}
+
+/** Checks the scaled magnitude against the multiplication budget without forming an overflowing product. */
+private fun Amount.fitsQuantity(quantity: UInt): Boolean {
+    val budget = ULong.MAX_VALUE / quantity.toULong()
+    var scale = 1uL
+    repeat(decimalPlaces) {
+        scale *= 10uL
+    }
+    return decimalPart <= budget && integerPart <= (budget - decimalPart) / scale
+}
+
+/** Ordinary signed decimal notation, with the fractional digits captured separately. */
+private val itemPricePattern = Regex("^(-?[0-9]+)(?:\\.([0-9]*))?$")
+
+/** Restricts the decimal scale and whole part to the bounds of the existing numeric conversion. */
+internal fun exactItemPrice(text: String): Amount? {
+    val match = itemPricePattern.matchEntire(text) ?: return null
+    val whole = match.groupValues[1].toIntOrNull() ?: return null
+    val decimals = match.groupValues[2].trimEnd('0')
+    if (decimals.length > 14 || whole == Int.MIN_VALUE) {
+        return null
+    }
+    // Keep the original sign for fractions between -1 and 0.
+    val signedWhole = if (whole == 0 && decimals.isNotEmpty()) match.groupValues[1] else whole.toString()
+    return Amount.fromString(signedWhole + if (decimals.isEmpty()) "" else ".$decimals")
+}
 
 /**
  * ViewModel for the wishlist item create/edit screen.
@@ -25,8 +97,9 @@ import kotlinx.coroutines.flow.takeWhile
  * When [WishlistItemEditViewConfig.wishlistItemId] is null, operates in create mode.
  * When non-null, loads the existing item and pre-fills all fields.
  *
- * [priceState] holds the price as a decimal string (e.g. `"19.99"`). On save it is parsed
- * with [Amount.invoke(Double)] and stored as `null` when blank or not a valid number.
+ * [priceState] holds decimal text. Save and preview use bounded exact parsing and the effective
+ * quantity; other finite inputs use the legacy numeric conversion, reducing fractional precision
+ * when necessary to avoid quantity overflow. Blank, invalid or unsafe prices become `null`.
  *
  * Back navigation shows a discard-changes confirmation modal when [isDirtyState] is `true`.
  * Navigation side-effects are delegated to [interactor].
@@ -315,14 +388,21 @@ class WishlistItemEditViewModel(
         if (_isDirtyState.value) {
             _showConfirmDialogState.value = true
         } else {
-            scope.launchLoggingDropExceptions { interactor.onNavigateBackToParent(node) }
+            navigateToParent()
         }
     }
 
     /** Confirms discarding changes and navigates to the logical parent (see [onBack]). */
     fun onConfirmBack() {
         _showConfirmDialogState.value = false
-        scope.launchLoggingDropExceptions { interactor.onNavigateBackToParent(node) }
+        navigateToParent()
+    }
+
+    /** Dropping the editor cancels its own scope during navigation. Let normal cancellation propagate. */
+    private fun navigateToParent() {
+        scope.launch {
+            interactor.onNavigateBackToParent(node)
+        }
     }
 
     /** Cancels the confirm dialog, returning the user to the form. */
@@ -374,15 +454,17 @@ class WishlistItemEditViewModel(
             if (links.size != links.distinctBy { it.url.trim() }.size) return@launchLoggingDropExceptions
             _loadingState.value = true
             try {
-                val price = _priceState.value.trim().toDoubleOrNull()?.let { Amount(it) }
-                val amount = _amountState.value.trim().toUIntOrNull()?.coerceAtLeast(1u) ?: 1u
+                val decision = itemPriceDecision(
+                    _priceState.value,
+                    _amountState.value,
+                )
                 val item = NewWishlistItem(
                     wishlistId = node.config.wishlistId,
                     title = title,
-                    amount = amount,
+                    amount = decision.quantity,
                     description = _descriptionState.value.trim(),
                     priceUnits = _priceUnitsState.value.trim(),
-                    approximatePrice = price,
+                    approximatePrice = decision.price,
                     links = _linksState.value,
                     priority = _priorityState.value,
                     imageIds = _imageIdsState.value

@@ -28,7 +28,15 @@ object WishlistStrings {
     val descriptionLabel = buildStringResource("Description") { IetfLang.Russian("Описание") }
     val amountLabel = buildStringResource("Amount") { IetfLang.Russian("Количество") }
     val priceLabel = buildStringResource("Approximate price") { IetfLang.Russian("Примерная цена") }
+    /** Introduces the resulting price when free-form input needs numeric conversion. */
+    val convertedPrice = buildStringResource("Price to save") {
+        IetfLang.Russian("Цена при сохранении")
+    }
     val priceUnitsLabel = buildStringResource("Currency / Units") { IetfLang.Russian("Валюта / Единицы") }
+    /** Accessible name for the preset selector beside a currency text field. */
+    val currencyPresets = buildStringResource("Currency presets") {
+        IetfLang.Russian("Варианты валют")
+    }
     val defaultCurrencyLabel = buildStringResource("Default currency") { IetfLang.Russian("Валюта по умолчанию") }
     val linksLabel = buildStringResource("Links") { IetfLang.Russian("Ссылки") }
     val addLinkButton = buildStringResource("Add link") { IetfLang.Russian("Добавить ссылку") }
@@ -88,6 +96,10 @@ object WishlistStrings {
     val imagesLabel = buildStringResource("Images") { IetfLang.Russian("Изображения") }
     val addImageButton = buildStringResource("Add image") { IetfLang.Russian("Добавить изображение") }
     val removeImageButton = buildStringResource("Remove image") { IetfLang.Russian("Удалить изображение") }
+    /** Accessible label for removing an individual link. */
+    val removeLinkButton = buildStringResource("Remove link") {
+        IetfLang.Russian("Удалить ссылку")
+    }
     val uploadingImage = buildStringResource("Uploading image...") { IetfLang.Russian("Загрузка изображения...") }
     val noImages = buildStringResource("No images") { IetfLang.Russian("Нет изображений") }
     val deleteButton = buildStringResource("Delete") { IetfLang.Russian("Удалить") }
