@@ -19,6 +19,8 @@ object WishlistStrings {
     val usersListBackLabel = buildStringResource("Users") { IetfLang.Russian("Пользователи") }
     val editButton = buildStringResource("Edit") { IetfLang.Russian("Редактировать") }
     val shareButton = buildStringResource("Share") { IetfLang.Russian("Поделиться") }
+    val optionsButton = buildStringResource("Options") { IetfLang.Russian("Параметры") }
+    val closeOptionsButton = buildStringResource("Close") { IetfLang.Russian("Закрыть") }
     val saveButton = CommonStrings.save
     val addItemButton = buildStringResource("Add Item") { IetfLang.Russian("Добавить товар") }
     val createWishlistButton = buildStringResource("New Wishlist") { IetfLang.Russian("Новый список") }
