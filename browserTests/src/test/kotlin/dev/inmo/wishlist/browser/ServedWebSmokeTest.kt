@@ -824,6 +824,110 @@ class ServedWebSmokeTest {
         assertThat(button(page, "Admin Panel")).isEnabled()
     }
 
+    /**
+     * Enters user details through All Users and checks compact actions at 320 and 375 pixels
+     * and the populated desktop layout at 1280 pixels.
+     */
+    @Test fun adminUserDetailUsesCompactRows() {
+        val owner = "AlexandriaMontgomeryDelaCruz"
+        val wishlist = "BackcountryEquipmentAndWinterCampingChecklist"
+        withPage("admin-user-detail", prepare = { page ->
+            val requests = ActiveRequests(page)
+            register(page, owner)
+            button(page, "Log out").first().click()
+            button(page, "Log in").first().click()
+            page.locator("#auth-username").fill("root")
+            page.locator("#auth-password").fill(fixture.rootPassword())
+            button(page, "Submit").click()
+            button(page, "Admin Panel").waitFor()
+            requests.waitForIdle()
+        }) { _, page, _ ->
+            val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-user-detail")
+            Files.createDirectories(screenshots)
+            val content = page.locator(".content")
+            val back = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Back").setExact(true))
+            val userRow = content.locator(".row").filter(Locator.FilterOptions().setHasText(owner))
+            val wishlistRow = content.locator(".row").filter(Locator.FilterOptions().setHasText(wishlist))
+            button(page, "Admin Panel").click()
+            content.getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Users").setExact(true),
+            ).click()
+            assertThat(
+                heading(
+                    page,
+                    "All Users",
+                ),
+            ).isVisible()
+            userRow.click()
+            assertThat(
+                heading(
+                    page,
+                    owner,
+                ),
+            ).isVisible()
+            for (width in listOf(320, 375)) {
+                page.setViewportSize(width, 800)
+                assertThat(content.getByText("No wishlists.", Locator.GetByTextOptions().setExact(true))).isVisible()
+                val edit = button(page, "Edit")
+                val add = button(page, "Add Wishlist")
+                val usernameBox = heading(page, owner).boundingBox()
+                val sectionBox = heading(page, "Wishlists").boundingBox()
+                val addBox = add.boundingBox()
+                assertTrue(back.boundingBox().y < usernameBox.y)
+                assertTrue(edit.boundingBox().y < usernameBox.y)
+                assertTrue(addBox.x > sectionBox.x && addBox.y < sectionBox.y + sectionBox.height)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("empty-$width.png"))
+
+                edit.click()
+                assertThat(heading(page, "Edit User")).isVisible()
+                back.click()
+                add.click()
+                assertThat(heading(page, "New Wishlist")).isVisible()
+                val ownerOption = page.locator("#wl-owner option:checked")
+                assertThat(ownerOption).containsText(owner)
+                if (width == 375) {
+                    page.locator("#wl-title").fill(wishlist)
+                    button(page, "Save").click()
+                } else {
+                    back.click()
+                }
+            }
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 800)
+                assertThat(wishlistRow).isVisible()
+                assertShellFits(page, width)
+                if (width == 1280) {
+                    assertTrue(button(page, "Edit").boundingBox().x > heading(page, owner).boundingBox().x)
+                } else {
+                    val label = wishlistRow.getByText(wishlist, Locator.GetByTextOptions().setExact(true))
+                    val id = wishlistRow.locator(".pill")
+                    assertTrue(label.boundingBox().x + label.boundingBox().width <= id.boundingBox().x)
+                }
+                capture(page, screenshots.resolve("populated-$width.png"))
+                wishlistRow.click()
+                assertThat(heading(page, wishlist)).isVisible()
+                back.click()
+                assertThat(heading(page, owner)).isVisible()
+                back.click()
+                assertThat(
+                    heading(
+                        page,
+                        "All Users",
+                    ),
+                ).isVisible()
+                userRow.click()
+                assertThat(
+                    heading(
+                        page,
+                        owner,
+                    ),
+                ).isVisible()
+            }
+        }
+    }
+
     @Test @Order(6)
     fun responsiveAdminDashboard() {
         val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-dashboard")
@@ -1052,6 +1156,7 @@ class ServedWebSmokeTest {
         }
         val owner = fixture.newContext(trace = false).use { context ->
             val page = context.newPage()
+            val requests = ActiveRequests(page)
             val username = register(page)
             button(page, "Settings").click()
             uploadAvatar(page)
@@ -1062,6 +1167,8 @@ class ServedWebSmokeTest {
             button(page, "Save").click()
             page.locator(".content .listcard").getByText(listTitle).click()
             button(page, "Add Item").first().click()
+            page.locator("#item-title").waitFor()
+            requests.waitForIdle()
             assertThat(page.locator("#item-units")).hasValue("USD")
             page.locator("#item-title").fill(itemTitle)
             button(page, "Save").click()

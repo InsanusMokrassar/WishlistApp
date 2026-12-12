@@ -109,9 +109,9 @@ flowchart TB
     AdminUsersListView -- "Click Add User" --> AdminUserEditView
 
     AdminUserView -. "Click Back" .-> Previous
-    AdminUserView -- "Click Edit user" --> AdminUserEditView
+    AdminUserView -- "Click Edit" --> AdminUserEditView
     AdminUserView -- "Click one of the user’s wishlists" --> AdminWishlistView
-    AdminUserView -- "Click Add wishlist for this user" --> AdminWishlistEditView
+    AdminUserView -- "Click Add Wishlist" --> AdminWishlistEditView
 
     AdminUserEditView -. "Click Back with no changes, confirm discard, finish saving, or sign out" .-> Previous
 
