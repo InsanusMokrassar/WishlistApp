@@ -44,11 +44,13 @@ class ServedWebSmokeTest {
 
     /** Verifies that Compose renders and checks the site-root and API route boundaries. */
     @Test @Order(1) fun rendersApplication() = withPage("renders-application") { context, page, errors ->
+        val activeRequests = ActiveRequests(page)
         page.navigate(fixture.baseUrl)
         page.locator(".app").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         page.locator(".topbar").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.VISIBLE).setTimeout(15_000.0))
         assertThat(heading(page, "Users")).isVisible()
         assertThat(heading(page, "My Wishlists")).hasCount(0)
+        activeRequests.waitForIdle()
         page.reload()
         assertThat(heading(page, "Users")).isVisible()
         assertThat(page.locator(".content .person").first()).isVisible()
@@ -97,8 +99,10 @@ class ServedWebSmokeTest {
 
     /** Registers an isolated account and confirms the authenticated wishlist action is rendered. */
     @Test @Order(2) fun registersAndReachesAuthenticatedUi() = withPage("registers-and-reaches-authenticated-ui") { _, page, _ ->
+        val requests = ActiveRequests(page)
         register(page)
         assertThat(button(page, "My Lists")).isEnabled()
+        requests.waitForIdle()
         page.reload()
         assertThat(heading(page, "My Wishlists")).isVisible()
         button(page, "New Wishlist").first().waitFor()
@@ -702,6 +706,7 @@ class ServedWebSmokeTest {
                 page.setViewportSize(width, 700)
                 page.navigate(account.wishlistUrl, Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, listTitle).waitFor()
+                requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, listTitle).waitFor()
                 assertShellFits(page, width)
@@ -772,6 +777,7 @@ class ServedWebSmokeTest {
                 page.navigate("${fixture.baseUrl}/user/${account.profileId}/edit",
                     Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, "Edit profile").waitFor()
+                requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, "Edit profile").waitFor()
                 page.locator(".content").getByRole(AriaRole.BUTTON,
@@ -950,6 +956,82 @@ class ServedWebSmokeTest {
                     assertThat(page.getByText("SMTP email delivery is not configured.")).isVisible()
                     assertThat(recipient).hasCount(0)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun responsiveAdminUsersList() {
+        val longUsername = "AlexandriaChristopherMontgomeryLongUsernameForTesting"
+        val user = """{"id":9876,"username":"$longUsername","email":null}"""
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-users")
+        Files.createDirectories(screenshots)
+        for (width in listOf(320, 375, 1280)) {
+            withPage("admin-users-$width", prepare = { page ->
+                val requests = ActiveRequests(page)
+                page.navigate(fixture.baseUrl)
+                button(page, "Log in").first().click()
+                page.locator("#auth-username").fill("root")
+                page.locator("#auth-password").fill(fixture.rootPassword())
+                button(page, "Submit").click()
+                button(page, "Admin Panel").waitFor()
+                requests.waitForIdle()
+            }) { _, page, _ ->
+                val requests = ActiveRequests(page)
+                page.setViewportSize(width, 800)
+                if (width < 760) button(page, "More").click()
+                button(page, "Admin Panel").click()
+                heading(page, "Admin Panel").waitFor()
+                requests.waitForIdle()
+                val pending = mutableListOf<Route>()
+                var usersBody: String? = null
+                page.route("**/api/admin/users/getAll") { route ->
+                    val body = usersBody
+                    if (body == null) {
+                        pending.add(route)
+                    } else {
+                        route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+                    }
+                }
+                page.route("**/api/admin/users/getById/9876") { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(user))
+                }
+                val content = page.locator(".content")
+                content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Users").setExact(true)).click()
+                assertThat(heading(page, "All Users")).isVisible()
+                val addUser = button(page, "Add User")
+                assertThat(content.getByText("Loading...", Locator.GetByTextOptions().setExact(true))).isVisible()
+                assertThat(addUser).isInViewport()
+                if (width < 760) capture(page, screenshots.resolve("loading-$width.png"))
+
+                usersBody = "[]"
+                pending.forEach { route ->
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                }
+                assertThat(content.getByText("No users found.")).isVisible()
+                assertThat(addUser).isInViewport()
+                if (width < 760) capture(page, screenshots.resolve("empty-$width.png"))
+
+                addUser.click()
+                assertThat(heading(page, "New User")).isVisible()
+                usersBody = """[$user,{"id":9877,"username":"Morgan","email":null}]"""
+                content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Back").setExact(true)).click()
+                val name = content.getByText(longUsername, Locator.GetByTextOptions().setExact(true))
+                val badge = content.getByText("#9876", Locator.GetByTextOptions().setExact(true))
+                val shortBadge = content.getByText("#9877", Locator.GetByTextOptions().setExact(true))
+                assertThat(name).isVisible()
+                if (width < 760) {
+                    assertTrue(name.evaluate("(element) => element.getClientRects().length > 1") as Boolean)
+                }
+                assertThat(badge).isInViewport()
+                assertThat(shortBadge).isInViewport()
+                val badgeBounds = badge.boundingBox()
+                val shortBadgeBounds = shortBadge.boundingBox()
+                assertEquals(shortBadgeBounds.x + shortBadgeBounds.width, badgeBounds.x + badgeBounds.width, 0.5)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("users-$width.png"))
+                name.click()
+                assertThat(heading(page, longUsername)).isVisible()
             }
         }
     }
@@ -1529,6 +1611,7 @@ class ServedWebSmokeTest {
 
         for (width in listOf(320, 375, 1280)) {
             withPage("password-change-$width", hasTouch = width < 760) { _, page, _ ->
+                val requests = ActiveRequests(page)
                 page.setViewportSize(width, 700)
                 var outcome = "Changed"
                 var submissions = 0
@@ -1571,6 +1654,7 @@ class ServedWebSmokeTest {
                 capture(page, screenshots.resolve("$width-success.png"))
                 button(page, "Continue").click()
                 assertThat(heading(page, "Users")).isVisible()
+                requests.waitForIdle()
 
                 outcome = "InvalidApproval"
                 page.navigate(pending)
@@ -1587,6 +1671,7 @@ class ServedWebSmokeTest {
                 capture(page, screenshots.resolve("$width-invalid-link.png"))
                 button(page, "Continue").click()
                 assertThat(heading(page, "Users")).isVisible()
+                requests.waitForIdle()
             }
         }
     }

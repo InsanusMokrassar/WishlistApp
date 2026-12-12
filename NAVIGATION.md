@@ -106,7 +106,7 @@ flowchart TB
     AdminPanelView -- "Select a recent user" --> AdminUserView
 
     AdminUsersListView -- "Click a user row" --> AdminUserView
-    AdminUsersListView -- "Click Create user" --> AdminUserEditView
+    AdminUsersListView -- "Click Add User" --> AdminUserEditView
 
     AdminUserView -. "Click Back" .-> Previous
     AdminUserView -- "Click Edit user" --> AdminUserEditView
