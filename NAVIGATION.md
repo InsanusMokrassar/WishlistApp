@@ -102,8 +102,8 @@ flowchart TB
     WishlistsListView -- "Click Profile when the signed-in profile is available" --> UserView
 
     AdminPanelView -- "Click Users" --> AdminUsersListView
-    AdminPanelView -- "Click Manage wishlists" --> AdminWishlistsListView
-    AdminPanelView -- "Click a user in quick search" --> AdminUserView
+    AdminPanelView -- "Click Wishlists" --> AdminWishlistsListView
+    AdminPanelView -- "Select a recent user" --> AdminUserView
 
     AdminUsersListView -- "Click a user row" --> AdminUserView
     AdminUsersListView -- "Click Add User" --> AdminUserEditView
