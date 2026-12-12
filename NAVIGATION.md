@@ -101,17 +101,17 @@ flowchart TB
     WishlistsListView -- "Click Create wishlist" --> WishlistEditView
     WishlistsListView -- "Click Profile when the signed-in profile is available" --> UserView
 
-    AdminPanelView -- "Click Manage users" --> AdminUsersListView
-    AdminPanelView -- "Click Manage wishlists" --> AdminWishlistsListView
-    AdminPanelView -- "Click a user in quick search" --> AdminUserView
+    AdminPanelView -- "Click Users" --> AdminUsersListView
+    AdminPanelView -- "Click Wishlists" --> AdminWishlistsListView
+    AdminPanelView -- "Select a recent user" --> AdminUserView
 
     AdminUsersListView -- "Click a user row" --> AdminUserView
-    AdminUsersListView -- "Click Create user" --> AdminUserEditView
+    AdminUsersListView -- "Click Add User" --> AdminUserEditView
 
     AdminUserView -. "Click Back" .-> Previous
-    AdminUserView -- "Click Edit user" --> AdminUserEditView
+    AdminUserView -- "Click Edit" --> AdminUserEditView
     AdminUserView -- "Click one of the user’s wishlists" --> AdminWishlistView
-    AdminUserView -- "Click Add wishlist for this user" --> AdminWishlistEditView
+    AdminUserView -- "Click Add Wishlist" --> AdminWishlistEditView
 
     AdminUserEditView -. "Click Back with no changes, confirm discard, finish saving, or sign out" .-> Previous
 
@@ -142,7 +142,7 @@ flowchart TB
     WishlistView -- "Restore a wishlist edit route" --> WishlistEditView
     WishlistView -- "Restore the new item route" --> WishlistItemEditView
     WishlistView -- "Restore an item or item edit route" --> WishlistItemView
-    WishlistView -- "Click Edit wishlist as the owner" --> WishlistEditView
+    WishlistView -- "Click Edit as the owner, under Options on compact screens" --> WishlistEditView
     WishlistView -- "Click a wishlist item" --> WishlistItemView
     WishlistView -- "Click Add item as the owner" --> WishlistItemEditView
     WishlistView -. "Load a missing wishlist and pop to the previous entry" .-> Previous
@@ -159,8 +159,8 @@ flowchart TB
     PasswordCompleted -- "Click Continue from the confirmation page" --x UsersListView
 
     UserWishlistsView -- "Click a wish" --> WishlistItemView
-    UserWishlistsView -- "Click a wishlist" --> WishlistView
-    UserWishlistsView -- "Click Profile" --> UserView
+    UserWishlistsView -- "Click the wishlist title through 760 CSS pixels or Open on desktop" --> WishlistView
+    UserWishlistsView -- "Click Profile above 760 CSS pixels" --> UserView
     UserWishlistsView -- "Click Create wishlist as the owner" --> WishlistEditView
     UserWishlistsView -- "Click Add item on an owned wishlist" --> WishlistItemEditView
 

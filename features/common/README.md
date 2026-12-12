@@ -30,6 +30,10 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 ## Architecture Notes
 
+- The Web Calm Studio segmented control exposes the active option through
+  `aria-pressed` on its buttons. The consuming screen owns the selection and
+  controls where the switch appears. [Shared control](client/src/jsMain/kotlin/ui/components/CalmPage.kt) · [Wishlist overview](../ui/wishlist/README.md#architecture-notes)
+
 - The Web stylesheet owns the shared `compactMaxWidth` breakpoint (760 CSS
   pixels inclusive) used by the shell, profile editor and Web auth dialog. It supplies compact
   navigation, breadcrumb disclosure and scrolling geometry. The compact breadcrumb styles

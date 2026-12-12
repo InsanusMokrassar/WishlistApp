@@ -29,6 +29,7 @@ fun CurrencySelector(
 ) {
     Select({
         classes(CalmStudioStyleSheet.select)
+        attr("aria-label", WishlistStrings.currencyLabel.translation())
         onChange { event ->
             val value = event.value
             onCurrencySelected(if (value.isNullOrEmpty()) null else CurrencyCode(value))

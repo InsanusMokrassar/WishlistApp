@@ -311,14 +311,20 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs twelve
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs seventeen
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
 validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
-navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The responsive
-fixtures create disposable accounts, avatars and a list. Discover checks loading and
+navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
+overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
+including sort, currency, both display modes, localized labels, and dismissal by
+Close, Escape and backdrop. It covers section navigation at all three widths,
+item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
+at 1280 CSS pixels. The compact checks also cover equal-sized New Wishlist and
+Display options actions and Add Item alignment. The responsive fixtures create disposable accounts,
+avatars and a list. Discover checks loading and
 empty states at 320 and 375 CSS pixels, compact directory rows and the desktop grid
 at 1280 CSS pixels, including full button names and navigation to another user’s
 wishlists and the signed-in user’s profile. Profile checks cover long names, uploaded
@@ -326,13 +332,20 @@ avatars and placeholders, mobile Back, Edit permissions for owners, visitors, an
 SuperAdmins, and desktop breadcrumb navigation. Editor checks cover the stacked
 cards, private email and password actions with synthetic addresses, discard
 confirmation, the return to My Wishlists, and administrator editing on desktop.
-The isolated server provides a synthetic root account to check Admin Panel visibility
-and admin user detail. The user-detail check exercises Back, Edit, Add Wishlist,
+The isolated server provides a synthetic root account to check Admin Panel visibility.
+All Users checks cover long usernames, aligned IDs, loading and empty states, and
+navigation to user details and the create form at 320, 375 and 1280 CSS pixels.
+Admin dashboard checks cover management shortcuts, recent-user selection, loading and
+retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. They also check desktop
+navigation, disabled SMTP, and the Admin Panel entry's absence for a regular account.
+The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
-and invalid-link states using synthetic completion responses.
+and invalid-link states using synthetic completion responses. Item-copy checks cover
+compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
+including destination creation, feedback, and copy into the selected wishlist.
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
