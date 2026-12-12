@@ -818,6 +818,142 @@ class ServedWebSmokeTest {
         assertThat(button(page, "Admin Panel")).isEnabled()
     }
 
+    @Test @Order(6)
+    fun responsiveAdminDashboard() {
+        val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-dashboard")
+        Files.createDirectories(screenshots)
+        var recentUsername = ""
+        withPage("admin-dashboard-regular-user") { _, page, _ ->
+            recentUsername = register(page)
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 800)
+                if (width < 1280) button(page, "More").click()
+                assertThat(button(page, "Admin Panel")).hasCount(0)
+                if (width < 1280) button(page, "More").click()
+            }
+        }
+
+        for (width in listOf(320, 375, 1280)) {
+            val compact = width < 1280
+            withPage("admin-dashboard-$width", trace = false, prepare = { page ->
+                val requests = ActiveRequests(page)
+                page.navigate(fixture.baseUrl)
+                button(page, "Log in").first().click()
+                page.locator("#auth-username").fill("root")
+                page.locator("#auth-password").fill(fixture.rootPassword())
+                button(page, "Submit").click()
+                button(page, "Admin Panel").waitFor()
+                requests.waitForIdle()
+            }) { _, page, errors ->
+                val requests = ActiveRequests(page)
+                fun assertRequestsSettled(stage: String) {
+                    requests.waitForIdle()
+                    assertTrue(errors.unexpectedErrors().isEmpty(), "$width px $stage: ${errors.unexpectedErrors()}")
+                }
+                val pendingUsers = mutableListOf<Route>()
+                val pendingEmail = mutableListOf<Route>()
+                var holdUsers = compact
+                page.route("**/api/admin/users/getAll") { route ->
+                    if (holdUsers) pendingUsers.add(route) else route.resume()
+                }
+                if (compact) {
+                    page.route("**/api/email/enabled") {
+                        it.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("true"))
+                    }
+                    page.route("**/api/email/sendTest") { pendingEmail.add(it) }
+                }
+                page.setViewportSize(width, 800)
+                fun openAdminDashboard() {
+                    if (compact) button(page, "More").click()
+                    button(page, "Admin Panel").click()
+                }
+                openAdminDashboard()
+                val recentHeading = page.getByRole(
+                    AriaRole.HEADING,
+                    Page.GetByRoleOptions().setName("Recent users").setExact(true),
+                )
+                val recent = page.locator("section").filter(Locator.FilterOptions().setHas(recentHeading))
+                val recentUser = recent.getByRole(AriaRole.BUTTON).filter(
+                    Locator.FilterOptions().setHasText(recentUsername),
+                )
+                if (compact) {
+                    page.waitForCondition { pendingUsers.isNotEmpty() }
+                    assertThat(recent.getByText("Loading...")).isVisible()
+                    capture(page, screenshots.resolve("loading-$width.png"))
+                    holdUsers = false
+                    pendingUsers.forEach {
+                        it.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("{}"))
+                    }
+                    assertThat(recent.getByText("Could not load registered users.")).isVisible()
+                    capture(page, screenshots.resolve("retry-$width.png"))
+                    button(page, "Retry").click()
+                }
+                assertThat(recentUser).isVisible()
+                assertRequestsSettled("dashboard loaded")
+                assertTrue(recent.getByRole(AriaRole.BUTTON).count() <= 5)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("dashboard-$width.png"))
+
+                val dashboard = page.locator(".content")
+                fun dashboardButton(name: String) =
+                    dashboard.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName(name).setExact(true))
+
+                val users = dashboardButton("Users")
+                val wishlists = dashboardButton("Wishlists")
+                if (compact) {
+                    val usersBounds = users.boundingBox()
+                    val wishlistsBounds = wishlists.boundingBox()
+                    assertEquals(usersBounds.y, wishlistsBounds.y, 1.0)
+                    assertEquals(usersBounds.width, wishlistsBounds.width, 1.0)
+                    assertTrue(usersBounds.height >= 44 && wishlistsBounds.height >= 44)
+                }
+                users.click()
+                assertThat(heading(page, "All Users")).isVisible()
+                assertRequestsSettled("users management")
+                openAdminDashboard()
+                assertThat(recentUser).isVisible()
+                assertRequestsSettled("returned from users management")
+                wishlists.click()
+                assertThat(heading(page, "All Wishlists")).isVisible()
+                assertRequestsSettled("wishlist management")
+                openAdminDashboard()
+                assertThat(recentUser).isVisible()
+                assertRequestsSettled("returned from wishlist management")
+                recentUser.press("Enter")
+                assertThat(heading(page, recentUsername)).isVisible()
+                assertRequestsSettled("user detail")
+                dashboardButton("Back").click()
+                assertThat(recentUser).isVisible()
+                assertRequestsSettled("returned from user detail")
+
+                val recipient = page.getByLabel("SMTP test recipient")
+                if (compact) {
+                    assertThat(button(page, "Send")).isDisabled()
+                    recipient.fill("invalid")
+                    assertThat(page.getByText("Invalid email address.")).isVisible()
+                    assertThat(button(page, "Send")).isDisabled()
+                    recipient.fill("dashboard@example.test")
+                    button(page, "Send").click()
+                    assertThat(button(page, "Sending...")).isDisabled()
+                    assertThat(recipient).isDisabled()
+                    page.waitForCondition { pendingEmail.isNotEmpty() }
+                    pendingEmail.removeAt(0).fulfill(Route.FulfillOptions().setStatus(204))
+                    assertThat(page.getByText("Test email sent.")).isVisible()
+                    assertShellFits(page, width)
+                    capture(page, screenshots.resolve("email-sent-$width.png"))
+                    button(page, "Send").click()
+                    page.waitForCondition { pendingEmail.isNotEmpty() }
+                    pendingEmail.removeAt(0).fulfill(Route.FulfillOptions().setStatus(304))
+                    assertThat(page.getByText("Failed to send test email.")).isVisible()
+                    assertThat(button(page, "Send")).isEnabled()
+                } else {
+                    assertThat(page.getByText("SMTP email delivery is not configured.")).isVisible()
+                    assertThat(recipient).hasCount(0)
+                }
+            }
+        }
+    }
+
     /** Exercises a four-level trail before other tests add accounts to the shared directory. */
     @Test @Order(0) fun compactBreadcrumbsReachEveryParent() {
         val listTitle = "Outdoor equipment for long-distance camping and hiking trips"
