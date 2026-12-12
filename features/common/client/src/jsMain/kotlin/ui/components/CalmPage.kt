@@ -125,6 +125,7 @@ fun <T> SegmentedControl(
         options.forEach { option ->
             Button(attrs = {
                 type(ButtonType.Button)
+                attr("aria-pressed", (option == selected).toString())
                 if (option == selected) classes(CalmStudioStyleSheet.on)
                 onClick { onSelect(option) }
             }) { Text(label(option)) }

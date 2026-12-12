@@ -54,6 +54,8 @@ object WishlistStrings {
     val openWishlistButton = buildStringResource("Open") { IetfLang.Russian("Открыть") }
     val profileButton = buildStringResource("Profile") { IetfLang.Russian("Профиль") }
     val emptyItems = buildStringResource("No items yet") { IetfLang.Russian("Нет товаров") }
+    val displayOptions = buildStringResource("Display options") { IetfLang.Russian("Настройки отображения") }
+    val closeDisplayOptions = buildStringResource("Close") { IetfLang.Russian("Закрыть") }
     val sortLabel = buildStringResource("Sort") { IetfLang.Russian("Сортировка") }
     val sortNone = buildStringResource("Grouped") { IetfLang.Russian("По спискам") }
     val sortDefault = buildStringResource("Default") { IetfLang.Russian("По умолчанию") }
