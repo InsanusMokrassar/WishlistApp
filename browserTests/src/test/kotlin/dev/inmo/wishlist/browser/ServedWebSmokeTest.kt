@@ -702,6 +702,7 @@ class ServedWebSmokeTest {
                 page.setViewportSize(width, 700)
                 page.navigate(account.wishlistUrl, Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, listTitle).waitFor()
+                requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, listTitle).waitFor()
                 assertShellFits(page, width)
@@ -772,6 +773,7 @@ class ServedWebSmokeTest {
                 page.navigate("${fixture.baseUrl}/user/${account.profileId}/edit",
                     Page.NavigateOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, "Edit profile").waitFor()
+                requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 heading(page, "Edit profile").waitFor()
                 page.locator(".content").getByRole(AriaRole.BUTTON,
