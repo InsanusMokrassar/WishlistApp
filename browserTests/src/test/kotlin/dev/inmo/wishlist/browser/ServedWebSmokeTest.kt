@@ -1124,13 +1124,9 @@ class ServedWebSmokeTest {
                 button(
                     page,
                     "Log in",
-                ).first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(
-                    page,
-                    "Submit",
-                ).click()
+                ).first().waitFor()
+                requests.waitForIdle()
+                loginAsRoot(page)
                 button(
                     page,
                     "Admin Panel",
@@ -1155,7 +1151,9 @@ class ServedWebSmokeTest {
                 "Admin Panel",
             ).click()
             action("Wishlists").click()
-            content.locator(".row").getByText(wishlist).click()
+            content.locator(".adminWishlistRow").filter(
+                Locator.FilterOptions().setHasText(wishlist),
+            ).click()
             val add = action("Add Item")
             add.waitFor()
 
@@ -1176,6 +1174,13 @@ class ServedWebSmokeTest {
             val writes = mutableListOf<Route>()
             page.route("**/api/admin/wishlistItems/**") { route ->
                 if (route.request().method() == "GET") route.resume() else writes.add(route)
+            }
+
+            fun enterCamera() {
+                title.fill(camera)
+                description.fill(details)
+                price.fill("1249.95")
+                units.fill("CAD")
             }
 
             fun snapshot(name: String) {
@@ -1280,18 +1285,12 @@ class ServedWebSmokeTest {
                 snapshot("create-$width")
                 title.fill("   ")
                 assertThat(save).isDisabled()
-                title.fill(camera)
-                description.fill(details)
-                price.fill("1249.95")
-                units.fill("CAD")
+                enterCamera()
                 checkDiscard(width)
 
                 add.click()
                 assertThat(title).hasValue("")
-                title.fill(camera)
-                description.fill(details)
-                price.fill("1249.95")
-                units.fill("CAD")
+                enterCamera()
                 val id = saveItem("create")
                 reopen(
                     camera,
@@ -1327,10 +1326,37 @@ class ServedWebSmokeTest {
                 )
 
                 reopenTripod()
-                title.fill(camera)
-                description.fill(details)
-                price.fill("1249.95")
-                units.fill("CAD")
+                enterCamera()
+                if (width == 1280) {
+                    for (resized in listOf(
+                        760,
+                        761,
+                        1600,
+                        width,
+                    )) {
+                        page.setViewportSize(
+                            resized,
+                            800,
+                        )
+                        assertThat(title).hasValue(camera)
+                        assertThat(price).hasValue("1249.95")
+                        assertThat(back).hasCount(1)
+                        assertThat(save).hasCount(1)
+                        if (resized == 760) {
+                            assertAdminItemDock(page)
+                        } else {
+                            assertEquals(
+                                title.boundingBox().x,
+                                back.boundingBox().x,
+                            )
+                            assertEquals(
+                                price.boundingBox().y,
+                                units.boundingBox().y,
+                            )
+                        }
+                        snapshot("resize-$resized")
+                    }
+                }
                 checkDiscard(width)
                 reopenTripod()
                 back.click()

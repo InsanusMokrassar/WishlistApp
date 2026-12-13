@@ -29,8 +29,17 @@ import org.koin.core.parameter.parametersOf
 
 /** Keeps compact fields scrollable independently of actions and the shell navigation. */
 private object AdminWishlistItemEditViewStylesheet : StyleSheet() {
-    /** Scope compact overrides to the admin item editor, including its shared controls. */
+    /** Center the fields and actions together on desktop and dock the actions in compact mode. */
     val editor by style {
+        property(
+            "max-width",
+            "var(--cs-content-max)",
+        )
+        property(
+            "margin",
+            "0 auto",
+        )
+
         cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
             self style {
                 // Extend into the compact content pane's side and bottom padding.
@@ -188,7 +197,10 @@ private object AdminWishlistItemEditViewStylesheet : StyleSheet() {
 class AdminWishlistItemEditView(
     chain: NavigationChain<ViewConfig>,
     config: AdminWishlistItemEditViewConfig,
-) : ComposeView<AdminWishlistItemEditViewConfig, ViewConfig, AdminWishlistItemEditViewModel>(config, chain), TopBarTitleProvider {
+) : ComposeView<AdminWishlistItemEditViewConfig, ViewConfig, AdminWishlistItemEditViewModel>(
+    config,
+    chain,
+), TopBarTitleProvider {
     /** Owns loading, draft changes and discard confirmation. */
     override val viewModel: AdminWishlistItemEditViewModel by inject(mode = LazyThreadSafetyMode.SYNCHRONIZED) {
         parametersOf(this@AdminWishlistItemEditView)
@@ -196,8 +208,11 @@ class AdminWishlistItemEditView(
 
     /** Translated create or edit heading used by the shell and form. */
     override val title: String
-        @Composable get() = if (viewModel.isCreating) AdminPanelStrings.newItemTitle.translation()
-            else AdminPanelStrings.editItemTitle.translation()
+        @Composable get() = if (viewModel.isCreating) {
+            AdminPanelStrings.newItemTitle.translation()
+        } else {
+            AdminPanelStrings.editItemTitle.translation()
+        }
 
     /** Renders fields in keyboard order and keeps the discard modal above the dock. */
     @Composable
