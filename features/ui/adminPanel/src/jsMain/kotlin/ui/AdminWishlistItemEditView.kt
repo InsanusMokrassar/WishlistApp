@@ -193,7 +193,12 @@ private object AdminWishlistItemEditViewStylesheet : StyleSheet() {
     }
 }
 
-/** Shares one draft and one pair of actions across compact and desktop layouts. */
+/**
+ * Shares one draft and one pair of actions across compact and desktop layouts.
+ *
+ * @param chain Navigation chain hosting the admin editor.
+ * @param config Identifies the parent wishlist and the optional item to edit.
+ */
 class AdminWishlistItemEditView(
     chain: NavigationChain<ViewConfig>,
     config: AdminWishlistItemEditViewConfig,
@@ -238,9 +243,11 @@ class AdminWishlistItemEditView(
         }
 
         // ContentColumn cannot host a sibling dock or take a view-specific layout class.
-        Div({
-            classes(AdminWishlistItemEditViewStylesheet.editor)
-        }) {
+        Div(
+            {
+                classes(AdminWishlistItemEditViewStylesheet.editor)
+            },
+        ) {
             ContentColumn {
                 PageHead(title)
 
@@ -291,9 +298,11 @@ class AdminWishlistItemEditView(
             }
 
             // Calm Studio exposes the action row as a layout utility.
-            Div({
-                classes(CalmStudioStyleSheet.formactions)
-            }) {
+            Div(
+                {
+                    classes(CalmStudioStyleSheet.formactions)
+                },
+            ) {
                 BackButton(AdminPanelStrings.backButton.translation()) {
                     viewModel.onBack()
                 }

@@ -144,29 +144,50 @@ class AdminWishlistItemEditViewModel(
     }
 
     /**
-     * Saves the wishlist item (create or update) and delegates to
-     * [AdminWishlistItemEditViewInteractor.onSaved] on success.
-     * Preserves decimal price digits while retaining numeric input such as .5 or 1e3.
+     * Preserves plain decimal digits within the limits of the legacy Amount(Double) conversion.
+     * That conversion formats the fraction to 14 places and takes the absolute value of a
+     * truncated Int. Int.MIN_VALUE has no positive Int counterpart, so it also uses the fallback.
+     *
+     * @return The draft price, or null when the trimmed text is blank or nonnumeric.
+     */
+    private fun parsePrice(text: String): Amount? {
+        val number = text.toDoubleOrNull() ?: return null
+        val whole = text.substringBefore('.').toIntOrNull()
+        if (whole == null || whole == Int.MIN_VALUE) {
+            return Amount(number)
+        }
+
+        val fraction = text.substringAfter(
+            '.',
+            "",
+        )
+        return if (fraction.length <= 14 && fraction.all(Char::isDigit)) {
+            Amount.fromString(text)
+        } else {
+            Amount(number)
+        }
+    }
+
+    /**
+     * Creates or updates the item and calls [AdminWishlistItemEditViewInteractor.onSaved]
+     * after any normal model return, including null on create or false on update.
+     * A thrown model exception skips navigation. Loading clears in either case.
+     *
+     * [parsePrice] omits blank or invalid prices and falls back to Amount(Double) for
+     * numeric input outside the exact decimal limits, including .5 and 1e3.
      * Blank titles prevent submission. The view disables Save during loading.
      */
     fun onSave() {
         scope.launchLoggingDropExceptions {
             val title = _titleState.value.trim()
             if (title.isBlank()) return@launchLoggingDropExceptions
-            val priceText = _priceState.value.trim()
-            val price = priceText.toDoubleOrNull()?.let { number ->
-                try {
-                    Amount.fromString(priceText)
-                } catch (_: NumberFormatException) {
-                    Amount(number)
-                }
-            }
+
             val units = _priceUnitsState.value.trim()
             val description = _descriptionState.value.trim()
             val item = NewWishlistItem(
                 wishlistId = node.config.wishlistId,
                 title = title,
-                approximatePrice = price,
+                approximatePrice = parsePrice(_priceState.value.trim()),
                 priceUnits = units,
                 description = description
             )
@@ -176,7 +197,10 @@ class AdminWishlistItemEditViewModel(
                 if (id == null) {
                     model.createWishlistItem(item)
                 } else {
-                    model.updateWishlistItem(id, item)
+                    model.updateWishlistItem(
+                        id,
+                        item,
+                    )
                 }
                 interactor.onSaved(node)
             } finally {

@@ -1092,14 +1092,15 @@ class ServedWebSmokeTest {
         }
     }
 
-    /** Exercises the admin item routes on another user's list with real create and update responses. */
+    /** Checks admin saves and discard on another user's list, including reopened prices at numeric limits. */
     @Test
     fun responsiveAdminWishlistItemEditor() {
         val wishlist = "Trail equipment"
         withPage(
             "admin-item-editor",
             trace = false,
-            prepare = { page ->
+            prepare = {
+                page ->
                 val requests = ActiveRequests(page)
                 register(page)
                 button(
@@ -1133,7 +1134,8 @@ class ServedWebSmokeTest {
                 ).waitFor()
                 requests.waitForIdle()
             },
-        ) { _, page, _ ->
+        ) {
+            _, page, _ ->
             val screenshots = Files.createDirectories(
                 Path.of(
                     System.getProperty("browser.artifactsDir"),
@@ -1172,7 +1174,8 @@ class ServedWebSmokeTest {
             val camera = "Trail camera with solar panel"
             val details = "Forest green, with a 128 GB card and a spare strap. Please check that the kit includes a tree mount."
             val writes = mutableListOf<Route>()
-            page.route("**/api/admin/wishlistItems/**") { route ->
+            page.route("**/api/admin/wishlistItems/**") {
+                route ->
                 if (route.request().method() == "GET") route.resume() else writes.add(route)
             }
 
@@ -1196,9 +1199,11 @@ class ServedWebSmokeTest {
 
             fun saveItem(path: String): String {
                 save.click()
-                page.waitForCondition({
-                    writes.isNotEmpty()
-                })
+                page.waitForCondition(
+                    {
+                        writes.isNotEmpty()
+                    },
+                )
                 val write = writes.single()
                 val request = write.request()
                 assertEquals(
@@ -1318,10 +1323,10 @@ class ServedWebSmokeTest {
                     id,
                     saveItem("update/$id"),
                 )
-                fun reopenTripod() = reopen(
+                fun reopenTripod(expectedPrice: String = "32.75") = reopen(
                     updated,
                     "Foldable",
-                    "32.75",
+                    expectedPrice,
                     "USD",
                 )
 
@@ -1359,6 +1364,19 @@ class ServedWebSmokeTest {
                 }
                 checkDiscard(width)
                 reopenTripod()
+                if (width == 320) {
+                    for ((input, expected) in listOf(
+                        "0." + "0".repeat(63) + "1" to "0",
+                        "2147483648" to "2147483647",
+                    )) {
+                        price.fill(input)
+                        assertEquals(
+                            id,
+                            saveItem("update/$id"),
+                        )
+                        reopenTripod(expected)
+                    }
+                }
                 back.click()
                 add.waitFor()
                 assertTrue(writes.isEmpty())
