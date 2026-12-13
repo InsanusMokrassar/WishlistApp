@@ -350,6 +350,12 @@ Admin wishlist detail checks cover empty and populated lists, long titles, Back,
 wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
 pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
 deletion followed by retry and refresh. These checks do not verify server persistence.
+
+The separate [admin item editor check](browserTests/README.md#admin-wishlist-item-editor)
+creates and updates items through the running server at 320, 375 and 1280 CSS pixels.
+It reopens each saved item to verify all four fields and checks discard confirmation
+and access to Back and Save on short screens.
+
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover

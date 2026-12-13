@@ -33,6 +33,25 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 | `AdminPanelModel.isEmailFeatureEnabled(): Boolean` | Delegates to `EmailFeature.isFeatureEnabled` |
 | `AdminPanelModel.updateUsername(id, username)` | Delegates to the safe username-only admin endpoint, preserving email approval state |
 
+## Wishlist item editor
+
+From wishlist detail, **Add Item** opens a blank form and **Edit** loads the selected item.
+Through 760 CSS pixels, the [Web editor](src/jsMain/kotlin/ui/AdminWishlistItemEditView.kt)
+stacks title, description, price and currency in a scrollable area. Back and Save stay
+above bottom navigation as the fields scroll. Wider layouts place price and currency
+side by side with the actions below the form. Resizing keeps the same draft.
+
+A blank title disables Save. Loading disables all four fields and Save. Back returns
+directly for an unchanged form. With unsaved changes, Cancel keeps the draft and
+Confirm returns to wishlist detail without writing.
+
+On Web, Android and Desktop, the [admin ViewModel](src/commonMain/kotlin/ui/AdminWishlistItemEditViewModel.kt)
+trims the price before creating or updating an item. Blank or nonnumeric input omits
+the price. For plain decimals with a whole part from −2147483647 to 2147483647
+and up to 14 fractional digits, `Amount.fromString` preserves the entered value,
+including `1249.95`. Other accepted numbers, including `.5` and `1e3`, use the
+existing `Amount(Double)` conversion, which can round or clamp the value.
+
 ## Architecture Notes
 
 On the Web All Wishlists screen, loading takes precedence over the empty or populated
