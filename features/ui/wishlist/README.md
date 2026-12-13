@@ -39,6 +39,7 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
 
 ## Architecture Notes
 
+- **Web wishlist index.** At widths up to 760 CSS pixels, wishlists appear as a single grouped list of native buttons with gift icons, dividers, chevrons and wrapping titles. The owner creation action stays in the header, including the empty state. Above 760 pixels, wishlists appear as cover cards and owners also get a trailing creation tile, or an empty-state action when no lists exist. Rows and the desktop tile support keyboard activation. The public `/user/<id>/wishlists` URL opens the separate All Items overview. An index configured with a user ID offers All items and Profile actions. [Web index](src/jsMain/kotlin/ui/WishlistsListView.kt) · [Served browser verification](../../../README.md#served-web-browser-verification).
 - **List loading and publication:** `WishlistsListViewModel` reloads the own list on authorization changes and resume, and a configured public owner on startup and resume. Anonymous own-list startup and logout clear caller-derived rows, profile, name and loading state without a protected list request. A public target uses `getUserWishlists` without requiring authorization. The UI-confined loader uses a generation token and rechecks authorization before each publication; stale or noncooperative responses cannot restore private rows after logout. It publishes fetched rows in their original order, then the profile ID, then the name after lookup. A name failure leaves the rows and profile published; the generic title is used when no name is resolved. Loading resets in the caller's `finally` for the current generation. Non-cancellation failures are logged per trigger, cancellation propagates, and the collector remains available for later triggers. [List ViewModel](src/commonMain/kotlin/ui/WishlistsListViewModel.kt) · [Focused tests](src/commonTest/kotlin/ui/WishlistsListViewModelTest.kt).
 - **List ownership and navigation.** `isOwnerState` derives reactively from the current user ID and the fixed target, including cold-start identity resolution and later login or logout. A null target denotes the caller's own context. A concrete target is owned only when it matches the caller. Each view shows New Wishlist when the caller owns the list context. The profile action uses the published profile ID, and the all-items action requires a concrete target. Screen actions delegate to the list interactor. [Model contract](src/commonMain/kotlin/ui/WishlistsModel.kt) · [List ViewModel](src/commonMain/kotlin/ui/WishlistsListViewModel.kt)
 - **Strict served-browser diagnostics:** `BrowserErrorCollector` records every console error, page exception, and HTTP 401 as a failure. No anonymous bootstrap response or transformation diagnostic is tolerated; classifier tests cover strict rejection and exact protected own-list request counting.
@@ -54,7 +55,7 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
   - **Copy whole wishlist:** `WishlistViewModel` exposes `canCopyState` (authenticated non-owner), `copyRequestedState`, `copyFailedState`, and `onCopyWishlist()` which calls `model.enqueueWishlistCopy(config.wishlistId)` and flips the state flags. `WishlistView` (all platforms) shows a "Copy to my profile" button (disabled after request) plus a transient success/error message. The copy itself runs in the server-side queue (see `features/wishlist` README).
   - Interactors `WishlistItemCopyViewInteractor` (back/copied → pop) and the new `WishlistItemViewInteractor.onCopyItem` are bound in `client/ClientPlugin`. Node factories for `WishlistItemCopyView` are registered in all three platform plugins.
   - New `WishlistStrings` keys (EN+RU): `copyItemButton`, `copyWishlistButton`, `copyTargetTitle`, `copySelectTargetPrompt`, `copyNoTargets`, `copyQueued`, `copyFailed`.
-- All views (`WishlistsListView`, `UserWishlistsView`, `WishlistView`, `WishlistItemView`, `WishlistEditView`, `WishlistItemEditView`) use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for the screen title, back button, and list rows instead of hand-rolling them per platform.
+- Views use shared title, back and row components where appropriate. The Web wishlist index uses native buttons for its responsive rows and cards and for its desktop creation tile.
 - Screen ViewModels delegate navigation to their respective interactor interfaces; the application client supplies their implementations. [MVVM interactor pattern](../../../agents/patterns/mvvm.md#interactor).
 - `DefaultWishlistsModel.getWishlist(id)` delegates to `WishlistsFeature.getById(id)`. [Model implementation](src/commonMain/kotlin/ui/DefaultWishlistsModel.kt).
 - `WishlistItemEditViewModel` loads item by calling `getWishlistItems(wishlistId).find { it.id == itemId }` — requires wishlistId in config.
@@ -89,9 +90,9 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
     (`ui/WishlistImagePlaceholder.kt`, all 3 platforms): three small item cards stacked behind each
     other, each offset by +x/+y (rearmost faintest). Wishlists have NO image field
     (`RegisteredWishlist` carries no image), so this placeholder is the wishlist thumbnail and is
-    rendered as a new 48dp `leading` slot on every `WishlistsListView` row (JS/JVM/Android); `ListRow`
-    already supports `leading` on all platforms. Same JS/(JVM/Android) signature split as the item
-    placeholder.
+    used in the native-client `WishlistsListView` rows. The Web index shows gift icons in compact
+    rows and tinted covers on desktop. The placeholder has the same platform-specific
+    signatures as the item placeholder.
   - New `WishlistStrings` keys (EN+RU): `itemImagePlaceholderAlt`, `wishlistImagePlaceholderAlt`
     (used as JS `alt` / JVM/Android `contentDescription`).
 - **Item cards and view mode (list / grid):**

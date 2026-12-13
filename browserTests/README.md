@@ -1,4 +1,4 @@
-# Feature: Browser Tests
+# Feature: Served Web browser tests
 
 ## Operator Notes
 
@@ -6,8 +6,14 @@
 
 ## Overview
 
-The served Chromium suite exercises the built Web application against an isolated local server. The module also tests browser response classification. The continuous item-editor journey covers responsive create and edit, attachments, confirmations, price preview and persistence, and owner and visitor controls.
+This module owns Playwright checks against the Web bundle served by a disposable Ktor server. The suite includes the owner wishlist index at compact and desktop widths, including navigation, creation and keyboard access. The public `/user/<id>/wishlists` route opens the separate All Items overview. See the [wishlist UI guide](../features/ui/wishlist/README.md) for screen behavior.
+
+The continuous item-editor journey checks creation and editing at 320, 375 and 1280 CSS pixels. It covers attachments, confirmations, price preview and persistence, and owner and visitor controls.
+
+## Architecture Notes
+
+The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
 
 ## Verification
 
-Run `./gradlew browserTest` from the repository root. The [root verification guide](../README.md#served-web-browser-verification) documents prerequisites, isolation, artifacts, diagnostics and the suite coverage.
+Run `./gradlew browserTest` from the repository root. Follow the [environment and verification guide](../README.md#development-and-test-environment) for prerequisites and failure artifacts.
