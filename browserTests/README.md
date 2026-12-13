@@ -15,3 +15,7 @@ The root `browserTest` task builds the Web bundle, provisions the pinned Chromiu
 ## Verification
 
 Run `./gradlew browserTest` from the repository root. Follow the [environment and verification guide](../README.md#development-and-test-environment) for prerequisites and failure artifacts.
+
+Before copying a public item, [`responsiveItemCopyPicker`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) checks [reservation controls](../features/ui/booking/README.md#screens) at 320, 375 and 1280 CSS pixels. Owners and guests see no reservation controls. A signed-in visitor reserves and cancels by touch on phones or Enter on desktop. The test checks focus, disabled actions while requests are pending, one request per action, persistence after reload and anonymous status for another visitor.
+
+The test checks alignment and bounds against the surrounding fields and saves `free-<width>.png`, `mine-<width>.png` and `other-<width>.png` under `browserTests/build/artifacts/<invocation>/reservation/`.

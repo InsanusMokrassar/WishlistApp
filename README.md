@@ -348,6 +348,9 @@ exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
 compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
 including destination creation, feedback, and copy into the selected wishlist.
+The same item-copy fixture checks [inline reservations](features/ui/booking/README.md#screens)
+at all three widths, including role visibility and persistence after reserve and cancel.
+See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
