@@ -51,3 +51,19 @@ captures under `browserTests/build/artifacts/<invocation>/wishlist-editor/`.
 The test intercepts one delete with HTTP 300 to exercise the client's false
 result, reopens the surviving detail and retries against the real server.
 Server authorization requires separate verification.
+
+## Admin wishlist item editor
+
+[`responsiveAdminWishlistItemEditor`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt)
+uses the [admin editor](../features/ui/adminPanel/README.md#wishlist-item-editor)
+on another synthetic user's wishlist at 320, 375 and 1280 CSS pixels. It pauses
+each write to check disabled controls, then forwards it to Ktor. Each Save sends
+one POST to create or one PUT for the same item ID. Reopening checks title,
+description, price and currency. The test verifies `1249.95` exactly. At 320 px
+it also checks that a fraction with 63 zeros followed by 1 reopens as `0` and
+`2147483648` reopens as `2147483647`.
+
+The test checks blank titles, Cancel retaining edits, discard without writes and
+draft retention across 760 and 761 px. At both mobile widths it checks keyboard
+access to the docked buttons at 400 px tall. Screenshots appear under
+`browserTests/build/artifacts/<invocation>/admin-item-editor/`.
