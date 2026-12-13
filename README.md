@@ -343,6 +343,10 @@ navigation, disabled SMTP, and the Admin Panel entry's absence for a regular acc
 The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
+Admin wishlist detail checks cover empty and populated lists, long titles, Back,
+wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
+pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
+deletion followed by retry and refresh. These checks do not verify server persistence.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
