@@ -24,6 +24,16 @@ The root `browserTest` task builds the Web bundle, provisions the pinned Chromiu
 
 Run `./gradlew browserTest` from the repository root. Follow the [environment and verification guide](../README.md#development-and-test-environment) for prerequisites and failure artifacts.
 
+[`adminWishlistEditor`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt)
+checks the [Web wishlist editor](../features/ui/adminPanel/README.md#web-wishlist-editor)
+at 320, 375 and 1280 CSS pixels. It distinguishes similar long usernames by ID,
+checks keyboard selection and clearing, and pauses creation to verify disabled
+controls. At each width it sends one POST and one PUT to the disposable server,
+reopens the editor to verify the trimmed titles and owner, and checks cancellation,
+discard and clean Back. Compact checks also measure Save against the title field
+and bottom navigation. Create, expanded picker, edit and discard screenshots appear
+under `browserTests/build/artifacts/<invocation>/admin-wishlist-editor/`.
+
 [ServedWebSmokeTest.reservedCards](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) enters [Reserved](../features/ui/booking/README.md#reserved-on-web) through signed-in navigation at 320, 375 and 1280 px. It delays and fulfills `myPresentsBooks` with synthetic responses to check loading, empty and populated states. The fixture tests rendering and leaves server authorization outside its scope.
 
 At both mobile widths the test checks header alignment, optional fields, long unbroken text and clearance above navigation after scrolling. At 1280 px it checks the grid and body price, then resizes to 760 px and verifies the compact layout without another list request. Screenshots appear under `reserved/` in the run’s artifact directory.
