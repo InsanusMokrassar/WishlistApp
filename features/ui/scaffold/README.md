@@ -40,7 +40,8 @@ None — client-only UI feature, no server routes.
   [Shared stylesheet and components](../../common/README.md#architecture-notes) · [Responsive navigation](../sidebar/README.md#architecture-notes)
 - Downstream Web views can use `CalmStudioStyleSheet.compactMaxWidth` for view-local
   reflow and let `.content` handle page scrolling. JVM and Android use `Column`,
-  `Row`, and `Box` with weighted remaining space.
+  `Row`, and `Box` with weighted remaining space in
+  [their shared view](src/androidJvmMain/kotlin/ui/ScaffoldView.kt).
 - **Stable slot chain ids (all platforms):** every slot's chain is created with a stable
   `NavigationChainId` — `TopNavigationChainId` / `LeftNavigationChainId` / `MainNavigationChainId` —
   so chains are addressable by slot (the top bar finds the main chain by id; a restored hierarchy can

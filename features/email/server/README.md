@@ -16,6 +16,8 @@ The server installs the Email routes. Authenticated routes resolve the bearer id
 
 The server owns the account coordinator, private verification decision, invite sender and request-local link compensation. It consumes Users common for profile state, Roles for authorization and Deeplinks for link storage. See the [feature architecture](../README.md#architecture-notes) for their boundaries and SMTP configuration.
 
+A present non-null `email` section registers `EmailConfig` lazily. On first resolution, malformed `email.smtp` produces the fixed diagnostic described in the [feature guide](../README.md#architecture-notes), without decoder details. A missing injected `Json` remains a separate dependency error. Absent or null `email` disables the SMTP graph.
+
 ## Verification
 
 Run the following command from the repository root after preparing the disposable PostgreSQL fixture described in the [project verification guide](../../../README.md#verification-commands-and-evidence).

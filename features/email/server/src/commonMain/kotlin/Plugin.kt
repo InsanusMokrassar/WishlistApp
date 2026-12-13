@@ -48,6 +48,8 @@ import org.koin.core.module.Module
  *   non-null `"email"` JSON object is present at `config["email"]` in the root server config). When
  *   absent (or explicitly JSON `null`), none of the three are registered — "email delivery disabled"
  *   is a DI-graph-shape fact rather than a runtime value check.
+ *   Invalid SMTP input fails on first resolution with a safe diagnostic and no decoder cause;
+ *   a missing application [Json] remains a separate dependency failure.
  * - [EmailVerificationAccountCoordinator], registered exactly once and unconditionally so account
  *   mutation and verification share one atomicity boundary in both SMTP graph shapes.
  * - [EmailFeature], always registered unconditionally via an inline `single<EmailFeature>` block
@@ -73,7 +75,19 @@ object Plugin : StartPlugin {
             .decodeFromJsonElement(EmailChangePolicyConfig.serializer(), config)
         val cooldownMillis = policy.validatedCooldownMillis()
         if (emailConfigElement != null) {
-            single { get<Json>().decodeFromJsonElement(EmailConfig.serializer(), emailConfigElement) }
+            single {
+                val json = get<Json>()
+                try {
+                    json.decodeFromJsonElement(
+                        EmailConfig.serializer(),
+                        emailConfigElement,
+                    )
+                } catch (_: IllegalArgumentException) {
+                    throw IllegalArgumentException(
+                        "Invalid email.smtp configuration. Check the SMTP host, sender address, and field types.",
+                    )
+                }
+            }
             single { SmtpEmailService(get<EmailConfig>()) }
             single<EmailsService> { get<SmtpEmailService>() }
         }

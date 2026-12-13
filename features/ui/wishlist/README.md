@@ -85,22 +85,22 @@ While the item loads, the view hides its actions. Owners see Edit. Signed-in non
 - **Image support:**
   - `WishlistItemEditViewModel` exposes `imageIdsState: StateFlow<List<FileId>>`, `uploadingImageState: StateFlow<Boolean>`, `onAddImage(file: MPPFile)`, `onRemoveImage(index)`, `imageUrl(id: FileId): String`, `loadImageBytes(id: FileId): ByteArray?`. On `onSave()`, `NewWishlistItem` is built with current `imageIds`.
   - `WishlistItemViewModel` exposes `imageUrl(id)` and `loadImageBytes(id)` for read-only view to display item images.
-  - Image picking is platform-specific: `expect suspend fun pickImageFile(): MPPFile?` in `commonMain/utils/PickImageFile.kt`; JS uses hidden `<input type="file">` element; JVM uses Swing `JFileChooser`; Android uses `ActivityResultContracts.GetContent` through `AndroidImagePicker`, which `MainActivity` registers in `onCreate()`.
-  - Image preview: JS renders `<img src=imageUrl>` directly. JVM/Android use a `RemoteImage` composable that calls `loadImageBytes` and decodes via platform codec (Skia on desktop, BitmapFactory on Android). No third-party image-loader dependency.
+  - Image picking is platform-specific: `expect suspend fun pickImageFile(): MPPFile?` in `commonMain/utils/PickImageFile.kt`; JS uses hidden `<input type="file">` element; JVM uses Swing `JFileChooser`; Android uses `ActivityResultContracts.GetContent` through `AndroidImagePicker`, which `MainActivity` registers in `onCreate()`. The platform implementations delegate to the [common client image utilities and Android host lifecycle](../../common/client/README.md#android-picker-lifecycle).
+  - Image preview: JS renders `<img src=imageUrl>` directly. JVM/Android delegate to the common client `RemoteImage` composable, which calls `loadImageBytes` and decodes via platform codec (Skia on desktop, BitmapFactory on Android). No third-party image-loader dependency.
   - New `WishlistStrings` keys: `imagesLabel`, `addImageButton`, `removeImageButton`, `uploadingImage`, `noImages` (English + Russian translations).
 - **Default placeholder images (issue #39):**
   - Strategy: Compose-drawn vector placeholders (no static assets, no image-loader dependency),
     matching the existing image stance. JS renders inline-SVG `data:` URIs through `Img`; JVM/Android
     draw with `androidx.compose.foundation.Canvas` using neutral `Color` literals so one body compiles
     under both material v2 (jvm) and material3 (android). JS and Compose-Foundation have no common
-    drawing API, so each placeholder is a small per-platform file (`jsMain`/`jvmMain`/`androidMain`).
-  - **Item gift-box placeholder** `WishlistItemImagePlaceholder` (`ui/WishlistItemImagePlaceholder.kt`,
+    drawing API, so each placeholder has a Web implementation in `jsMain` and a shared Android/Desktop implementation in `androidJvmMain`.
+  - **Item gift-box placeholder** `WishlistItemImagePlaceholder` (`src/{jsMain,androidJvmMain}/kotlin/ui/WishlistItemImagePlaceholder.kt`,
     all 3 platforms): a present/gift box (body + lid + ribbon + bow). Used for items without images in `WishlistItemCard` media area (replaces the previously-omitted
     media; full width × 160dp/180px), `UserWishlistsView` item-row 48dp leading (replaces the neutral
     box), and the JVM and Android `WishlistItemView` detail "Images" section (replaces the bare `noImages` text with a
     160dp placeholder). JS signature `(alt, attrs)`; JVM/Android `(modifier, contentDescription)`. On JVM/Android, the bow is drawn with rounded Compose `Path.cubicTo` bezier loops (mirroring the JS SVG bezier) instead of sharp triangles, so the bow has no sharp corners. The JVM/Android Compose `Canvas` draws the whole gift inside a centered square (`side = min(width, height)`), so the icon keeps its aspect ratio and never stretches in non-square containers like the full-width card media — matching the JS `object-fit: contain` behavior. On JS, the `<img>` defaults to `object-fit: contain` plus the gift's neutral background `#eef1f4`, so the whole gift icon always fits (never cropped or stretched) regardless of the container's aspect ratio; callers may override via `attrs`.
   - **Wishlist stacked-items placeholder** `WishlistImagePlaceholder`
-    (`ui/WishlistImagePlaceholder.kt`, all 3 platforms): three small item cards stacked behind each
+    (`src/{jsMain,androidJvmMain}/kotlin/ui/WishlistImagePlaceholder.kt`, all 3 platforms): three small item cards stacked behind each
     other, each offset by +x/+y (rearmost faintest). Wishlists have NO image field
     (`RegisteredWishlist` carries no image), so this placeholder is the wishlist thumbnail and is
     used in the native-client `WishlistsListView` rows. The Web index shows gift icons in compact
