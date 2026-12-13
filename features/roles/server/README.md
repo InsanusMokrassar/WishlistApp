@@ -27,9 +27,8 @@ and `UserRoleAuthorization` ports. [Shared role contracts](../README.md#models)
 The configured `dev.inmo.wishlist.features.roles.server.JVMPlugin` registers the common and server
 bindings, runs their startup lifecycles and resolves `UsersRepo`, `RolesRepo`, the application
 `CoroutineScope` and `VersionsRepo<Database>`. It delegates to internal `startRoles`, which launches
-the creation and deletion collectors on the shared scope in that order and awaits the versioned
-backfill. The application owns the shared scope. Its dispatcher controls when each collector
-becomes active. [Feature startup contract](../README.md#architecture-notes)
+the creation and deletion collectors on the application-owned scope in that order. Each
+subscription is installed before the version check and backfill snapshot. [Feature startup contract](../README.md#architecture-notes)
 
 The module depends on Roles common, Common server, Users common and Auth server. The sample
 configuration registers the JVM plugin. [Sample server configuration](../../../server/sample.config.json)
