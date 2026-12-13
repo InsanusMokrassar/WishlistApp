@@ -174,8 +174,8 @@ class WishlistEditViewModel(
     }
 
     /**
-     * Confirms deletion: removes the wishlist via the model, then navigates back exactly as a
-     * plain "back" would (delegates to [WishlistEditViewInteractor.onNavigateBack]).
+     * Skips the detail screen only when the model confirms deletion. A rejected request
+     * keeps the original back destination.
      */
     fun onConfirmDelete() {
         val id = node.config.wishlistId ?: run {
@@ -185,12 +185,12 @@ class WishlistEditViewModel(
         scope.launchLoggingDropExceptions {
             _showDeleteDialogState.value = false
             _loadingState.value = true
-            try {
+            val deleted = try {
                 model.deleteWishlist(id)
             } finally {
                 _loadingState.value = false
             }
-            interactor.onNavigateBack(node)
+            if (deleted) interactor.onDeleted(node) else interactor.onNavigateBack(node)
         }
     }
 

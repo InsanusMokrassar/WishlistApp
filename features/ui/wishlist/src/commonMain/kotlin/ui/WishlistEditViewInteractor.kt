@@ -11,12 +11,15 @@ import dev.inmo.wishlist.features.common.client.models.ViewConfig
  */
 interface WishlistEditViewInteractor {
     /**
-     * Called when the user leaves the create form (CREATE mode back, or after save/delete): pops
+     * Called when the user leaves the create form or deletion was rejected. Pops
      * the current node off the chain, returning to wherever the user came from.
      *
      * @param node Current navigation node.
      */
     suspend fun onNavigateBack(node: NavigationNode<WishlistEditViewConfig, ViewConfig>)
+
+    /** Leaves the editor and skips the deleted wishlist's detail screen after a successful deletion. */
+    suspend fun onDeleted(node: NavigationNode<WishlistEditViewConfig, ViewConfig>)
 
     /**
      * Called when the user navigates back from EDIT mode: replaces the current node with the edited

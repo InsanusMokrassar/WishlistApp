@@ -24,6 +24,12 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
 | Item Copy Target | `WishlistItemCopyViewConfig(sourceItemId, sourceWishlistId)` | `WishlistItemCopyViewModel` | Target-wishlist picker for copying a single item: lists the caller's own wishlists; selecting one deep-copies the source item into it (server-side) and pops back; offers New Wishlist in the header, refreshes destinations on return from creation, and shows loading, empty and copy error feedback |
 | Item Edit | `WishlistItemEditViewConfig(itemId?, wishlistId)` | `WishlistItemEditViewModel` | Create (null id) or edit item; amount input (desired quantity, defaults to 1, min 1 — JS Bootstrap `form-control` numeric input, JVM/Android `OutlinedTextField`); priority selector (4 options: Low/Medium/High/Custom) plus custom weight text field (shown when Custom selected); price-units field rendered via `PriceUnitsSelector` (dropdown of preset currency symbols plus custom free-text entry); in CREATE mode, price-units field pre-fills from parent wishlist's `defaultPriceUnits`; links editor accepts a url plus an **optional title** per link (issue #38); back triggers discard modal if dirty; edit mode shows danger Delete (confirm modal → delete → back) |
 
+### Web wishlist editor
+
+[Editor states and navigation](../../../docs/acceptance/features/wishlist-editor.md)
+
+At widths up to 760 CSS pixels, [WishlistEditView](src/jsMain/kotlin/ui/WishlistEditView.kt) keeps the custom unit and preset side by side. Save fills the remaining width beside Cancel and, for existing lists, Delete. The shared preset selector uses the localized field label as its accessible name. The item editor shares that label behavior and retains its own layout.
+
 ## Models
 
 | Type | Description |
@@ -139,7 +145,7 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
   - New `WishlistStrings` key: `amountLabel` ("Amount").
 - JS modal rendered via Bootstrap classes (`modal d-block` + `modal-backdrop`); JVM/Android use `AlertDialog`.
 - **Deletion** (owner only; server enforces ownership, returning `403`/`false` for non-owners):
-  - `WishlistEditViewModel` / `WishlistItemEditViewModel` expose `canDelete` (= `!isCreating`), `showDeleteDialogState`, and `onDelete()` / `onConfirmDelete()` / `onCancelDelete()`. `onConfirmDelete()` calls `model.deleteWishlist(id)` / `model.deleteWishlistItem(id)` then delegates to the same `interactor.onNavigateBack(node)` as a plain back. The edit views render a danger Delete button (shown only when `canDelete`) plus a dedicated delete confirmation modal.
+  - `WishlistEditViewModel` / `WishlistItemEditViewModel` expose `canDelete` (= `!isCreating`), `showDeleteDialogState`, and `onDelete()` / `onConfirmDelete()` / `onCancelDelete()`. After `model.deleteWishlist(id)` succeeds, `WishlistEditViewInteractor.onDeleted` removes the matching detail directly beneath the editor before returning to the previous screen. A rejected deletion closes only the editor, leaving the existing detail available. Item deletion still delegates to `onNavigateBack`. The edit views render a danger Delete button (shown only when `canDelete`) plus a dedicated delete confirmation modal.
   - `WishlistViewModel` / `WishlistItemViewModel` reload on every resume and call `interactor.onBack(node)` automatically when the loaded wishlist / item is `null` (deleted here or elsewhere), so a reopened read screen for a removed entity navigates back.
 - JS view packages: `dev.inmo.wishlist.features.ui.wishlist.ui.js`
 - JVM view packages: `dev.inmo.wishlist.features.ui.wishlist.ui.jvm`
@@ -186,5 +192,7 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
 - **Logout exits open editors (issue #53):** `WishlistEditViewModel` and `WishlistItemEditViewModel` route logout-exit through `WishlistsModel.userAuthorisedState` and subscribe `model.userAuthorisedState.subscribeOnLoggedOut(scope) { ... }` (helper in `features/common/client` `utils/`) in `init`. On logout the editor exits to its non-edit view, **bypassing the dirty-changes confirm dialog** (logout is forced, not user-cancelable): `WishlistEditViewModel` → `onNavigateBack` (CREATE) / `onNavigateBackToParent` (EDIT, → wishlist detail); `WishlistItemEditViewModel` → `onNavigateBackToParent` (EDIT → item read view, CREATE → containing wishlist). The model exposes `userAuthorisedState: StateFlow<Boolean>` so edit ViewModels exit via the model layer (MVVM boundary) instead of importing auth storage directly. No new interactor methods; reuses the existing contextual-Back surface. The subscription is scoped to the ViewModel, so it dies when the node is removed.
 
 ## Verification
+
+Run `./gradlew browserTest --console=plain` for the served Web checks. The `responsiveWishlistEditor` test covers 320, 375 and 1280 CSS pixels, keyboard access, preset and custom units, save and reopen, discard, and canceled, rejected and successful deletion.
 
 Run the focused ViewModel tests with `./gradlew :wishlist.features.ui.wishlist:jvmTest :wishlist.features.ui.wishlist:jsBrowserTest`. The tests cover authorization transitions, public loading, stale responses, failure recovery, cancellation and model ordering. The broader build and served-browser setup are documented in the root verification guide. [Verification commands](../../../README.md#verification-commands-and-evidence).

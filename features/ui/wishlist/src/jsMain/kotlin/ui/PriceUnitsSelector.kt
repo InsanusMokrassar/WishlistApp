@@ -48,6 +48,7 @@ fun PriceUnitsSelector(
             }
             Select({
                 classes(CalmStudioStyleSheet.select)
+                attr("aria-label", label)
                 onChange { event ->
                     val picked = event.value
                     if (!picked.isNullOrEmpty()) onValueChange(picked)

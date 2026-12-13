@@ -80,6 +80,7 @@ import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistItemId
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
 import org.koin.core.Koin
 import org.koin.core.module.Module
@@ -377,11 +378,27 @@ object ClientPlugin : StartPlugin {
                 ) {
                     node.chain.pop()
                 }
+                override suspend fun onDeleted(
+                    node: NavigationNode<WishlistEditViewConfig, ViewConfig>
+                ) {
+                    val deletedId = node.config.wishlistId ?: return
+                    val chain = node.chain
+                    val stack = chain.stackFlow.value
+                    if (stack.lastOrNull() !== node) return
+                    val parent = stack.getOrNull(stack.lastIndex - 1)
+                    if (parent != null && parent.config == WishlistViewConfig(deletedId)) {
+                        // Let the stack settle before popping, so the deleted detail cannot resume.
+                        chain.drop(parent)
+                        chain.stackFlow.first { parent !in it }
+                    }
+                    if (chain.stackFlow.value.lastOrNull() === node) chain.pop()
+                }
                 override suspend fun onNavigateBackToParent(
                     node: NavigationNode<WishlistEditViewConfig, ViewConfig>
                 ) {
                     val wishlistId = node.config.wishlistId
-                    if (wishlistId == null) {
+                    val stack = node.chain.stackFlow.value
+                    if (wishlistId == null || stack.getOrNull(stack.lastIndex - 1)?.config == WishlistViewConfig(wishlistId)) {
                         node.chain.pop()
                     } else {
                         node.chain.replaceLastOrBackUntil(WishlistViewConfig(wishlistId))

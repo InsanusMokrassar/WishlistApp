@@ -166,7 +166,7 @@ flowchart TB
 
     UserEditView -. "Click Back with no changes, confirm discard, finish saving or deleting the profile, or sign out" .-> Previous
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
+    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
     WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
@@ -271,7 +271,7 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
+    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
     WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
@@ -374,7 +374,7 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
+    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
     WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
