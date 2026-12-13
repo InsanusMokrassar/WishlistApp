@@ -311,14 +311,16 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs sixteen
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs eighteen
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
 validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
 navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
-overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
+index check covers empty and populated owner lists, long titles, selection, profile
+and creation at compact and desktop widths, including keyboard access to the desktop
+creation tile. The wishlist overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
 including sort, currency, both display modes, localized labels, and dismissal by
 Close, Escape and backdrop. It covers section navigation at all three widths,
 item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
@@ -336,11 +338,13 @@ The isolated server provides a synthetic root account to check Admin Panel visib
 All Users checks cover long usernames, aligned IDs, loading and empty states, and
 navigation to user details and the create form at 320, 375 and 1280 CSS pixels.
 Admin dashboard checks cover management shortcuts, recent-user selection, loading and
-retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. The served admin
-wishlist scenario checks loading, empty and populated lists, long titles and owner
-IDs, selection, creation and return at both compact widths and at 1280 CSS pixels.
-The dashboard checks also cover desktop navigation, disabled SMTP, and the
-absence of the Admin Panel entry for a regular account.
+retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. They also check desktop
+navigation, disabled SMTP, and the Admin Panel entry's absence for a regular account.
+The user-detail check exercises Back, Edit, Add Wishlist,
+and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
+layout at 1280 CSS pixels.
+The admin dashboard suite checks wishlist loading, empty and populated states,
+long titles with owner IDs, selection, creation and return at 320, 375 and 1280 CSS pixels.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
