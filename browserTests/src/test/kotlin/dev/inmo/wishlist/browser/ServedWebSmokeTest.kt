@@ -2486,19 +2486,21 @@ class ServedWebSmokeTest {
             assertTrue(reads.isEmpty())
         }
 
+        lateinit var visitorRequests: ActiveRequests
         withPage(
             "item-detail-visitor",
             hasTouch = true,
             prepare = {
+                visitorRequests = ActiveRequests(it)
                 register(it)
             },
         ) { _, page, _ ->
-            val requests = ActiveRequests(page)
+            visitorRequests.waitForIdle()
             serveDetailCurrencies(page)
             page.navigate("${fixture.baseUrl}/user/${owner.profileId}/wishlists")
             val lamp = page.locator(".content").getByText(title)
             lamp.waitFor()
-            requests.waitForIdle()
+            visitorRequests.waitForIdle()
             lamp.click()
             val photos = page.locator(".gallery button")
             val actions = page.locator(".detail .actbar button")
