@@ -108,6 +108,181 @@ class ServedWebSmokeTest {
         button(page, "New Wishlist").first().waitFor()
     }
 
+    /** Enters Reserved through signed-in navigation and checks both outcomes of a delayed read. */
+    @Test
+    fun reservedCards() {
+        val screenshots = Files.createDirectories(
+            Path.of(
+                System.getProperty("browser.artifactsDir"),
+                "reserved",
+            )
+        )
+        val token = "Stoneware".repeat(10)
+        fun gifts(longText: String? = null) = """
+            [
+              {"id":8,"wishlistId":1,"title":"Handmade stoneware espresso cups with matching saucers",
+               "description":"Speckled oat glaze, 90 ml. Choose the low, wide handles so the cups fit under the machine.",
+               "approximatePrice":{"integerPart":28,"decimalPart":0,"negative":false},"priceUnits":"USD",
+               "amount":2,"priority":50,"links":[],"imageIds":[]},
+              {"id":6,"wishlistId":1,"title":"Pocket field notebook","description":"Dot grid, forest green cover.",
+               "approximatePrice":null,"priceUnits":"USD","amount":2,"priority":50,"links":[],"imageIds":[]},
+              {"id":7,"wishlistId":1,"title":"Noise-cancelling headphones",
+               "description":"Midnight blue, with the travel case and a detachable cable.",
+               "approximatePrice":{"integerPart":249,"decimalPart":0,"negative":false},"priceUnits":"USD",
+               "amount":1,"priority":50,"links":[],"imageIds":[]},
+              {"id":4,"wishlistId":1,"title":"${longText ?: "Linen tea towels"}","description":"${longText.orEmpty()}",
+               "approximatePrice":{"integerPart":16,"decimalPart":0,"negative":false},"priceUnits":"USD",
+               "amount":3,"priority":50,"links":[],"imageIds":[]}
+            ]
+        """.trimIndent()
+
+        val widths = listOf(
+            320,
+            375,
+            1280,
+        )
+        for (width in widths) {
+            withPage("reserved-$width") { _, page, _ ->
+                val requests = ActiveRequests(page)
+                register(page)
+                requests.waitForIdle()
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                val compact = width <= 760
+                val saved = page.getByRole(
+                    AriaRole.BUTTON,
+                    Page.GetByRoleOptions().setName(if (compact) "Saved" else "Reserved"),
+                )
+                val content = page.locator(".content")
+                val loading = content.getByText("Loading...")
+                val cards = content.locator(".grid .card")
+                val pending = mutableListOf<Route>()
+                var response: String? = null
+                var reads = 0
+                val endpoint = "**/api/wishlistItemBooking/myPresentsBooks"
+                page.route(endpoint) { route ->
+                    reads++
+                    val body = response
+                    if (body == null) {
+                        pending.add(route)
+                    } else {
+                        route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+                    }
+                }
+
+                fun snapshot(state: String) {
+                    assertShellFits(
+                        page,
+                        width,
+                    )
+                    capture(
+                        page,
+                        screenshots.resolve("$state-$width.png"),
+                    )
+                }
+
+                saved.click()
+                assertThat(
+                    heading(
+                        page,
+                        "Reserved",
+                    )
+                ).isVisible()
+                assertThat(content.getByText("Only you can see these.")).isVisible()
+                assertThat(loading).isVisible()
+                assertThat(cards).hasCount(0)
+                assertThat(content.locator(".empty")).hasCount(0)
+                snapshot("loading")
+
+                // Release both the list and the sidebar count, regardless of request order.
+                response = "[]"
+                pending.forEach {
+                    it.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                }
+                assertThat(content.getByText("No reservations yet")).isVisible()
+                assertThat(content.locator(".empty svg")).isVisible()
+                assertThat(loading).hasCount(0)
+                assertThat(cards).hasCount(0)
+                snapshot("empty")
+
+                val home = button(
+                    page,
+                    if (compact) "Home" else "My Lists",
+                )
+                home.click()
+                assertThat(content.getByText("No reservations yet")).hasCount(0)
+                requests.waitForIdle()
+                response = gifts()
+                saved.click()
+                assertThat(cards).hasCount(4)
+                requests.waitForIdle()
+                assertThat(cards.locator(".reserved-flag")).hasCount(4)
+                assertThat(cards.locator(".price")).hasCount(3)
+                assertThat(cards.first().locator(".price")).hasText("≈ 28 USD · ×2")
+                assertThat(cards.nth(1).locator(".price")).hasCount(0)
+                assertThat(cards.nth(2).locator(".price")).hasText("≈ 249 USD")
+                assertThat(cards.last().locator(".price")).hasText("≈ 16 USD · ×3")
+                assertThat(cards.last().locator(".desc")).hasCount(0)
+                assertThat(loading).hasCount(0)
+                snapshot("populated")
+
+                if (compact) {
+                    assertCompactReservations(cards)
+                    home.click()
+                    assertThat(cards).hasCount(0)
+                    response = gifts(token)
+                    saved.click()
+                    assertThat(cards).hasCount(4)
+                    assertThat(cards.last().locator("h3")).hasText(token)
+                    content.evaluate("container => container.scrollTop = container.scrollHeight")
+                    assertCompactReservations(cards)
+                    val last = cards.last().boundingBox()
+                    assertTrue(last.y + last.height <= page.locator(".sidebar").boundingBox().y + 1)
+                    snapshot("wrapped")
+                } else {
+                    assertTrue(cards.nth(1).boundingBox().x > cards.first().boundingBox().x)
+                    val media = cards.first().locator(".media").boundingBox()
+                    assertTrue(cards.first().locator(".price").boundingBox().y >= media.y + media.height)
+                    val beforeResize = reads
+                    page.setViewportSize(
+                        760,
+                        800,
+                    )
+                    requests.waitForIdle()
+                    assertCompactReservations(cards)
+                    assertEquals(
+                        beforeResize,
+                        reads,
+                    )
+                }
+                page.unroute(endpoint)
+            }
+        }
+    }
+
+    /** Checks each visible field for clipping and ensures prices share the flag row without overlap. */
+    private fun assertCompactReservations(cards: Locator) {
+        assertTrue(
+            cards.evaluateAll(
+                """cards => cards.length === 4 && cards.every(card => {
+                    const bounds = selector => card.querySelector(selector)?.getBoundingClientRect();
+                    const flag = bounds('.reserved-flag');
+                    const price = bounds('.price');
+                    const band = bounds('.media');
+                    return card.offsetWidth === cards[0].offsetWidth &&
+                        card.getBoundingClientRect().left === cards[0].getBoundingClientRect().left &&
+                        bounds('h3').top >= band.bottom && band.height >= 40 &&
+                        (!price || (price.left >= flag.right && price.top >= band.top && price.bottom <= band.bottom)) &&
+                        [...card.querySelectorAll('h3,.desc,.price,.reserved-flag')].every(field =>
+                            field.scrollWidth <= field.clientWidth && field.scrollHeight <= field.clientHeight);
+                })"""
+            ) as Boolean,
+            "Reserved cards must wrap in one column with prices inside their headers",
+        )
+    }
+
     /** Covers compact Discover states and the desktop tile layout through their normal entry points. */
     @Test
     fun responsiveUserDirectory() {
