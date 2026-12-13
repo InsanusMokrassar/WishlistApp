@@ -2,9 +2,7 @@ package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
-import dev.inmo.micro_utils.strings.translation
 import dev.inmo.wishlist.features.currency.common.utils.PriceUnitsResolver
-import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
 import org.jetbrains.compose.web.attributes.InputType
 import org.jetbrains.compose.web.attributes.disabled
 import org.jetbrains.compose.web.attributes.placeholder
@@ -22,11 +20,12 @@ import org.jetbrains.compose.web.dom.Text
  * its code (e.g. `USD` → `$`); picking an option overwrites the text with its symbol. The user may also
  * type any custom value into the field.
  *
- * @param label Localized caption for the input.
+ * @param label Localized caption for the text input and accessible name for the preset selector.
  * @param value Current units string.
  * @param enabled Disables both controls while a request is in flight.
  * @param onValueChange Invoked with the new units string (preset pick or manual edit).
  * @param id DOM id linking the [Label] to the text input.
+ * @param presetLabel Accessible name for the preset selector.
  */
 @Composable
 fun PriceUnitsSelector(
@@ -35,6 +34,7 @@ fun PriceUnitsSelector(
     enabled: Boolean,
     onValueChange: (String) -> Unit,
     id: String = "price-units",
+    presetLabel: String = label,
 ) {
     val entries = PriceUnitsResolver.entries
     Div({ classes(CalmStudioStyleSheet.fieldset) }) {
@@ -48,18 +48,21 @@ fun PriceUnitsSelector(
                 onInput { onValueChange(it.value) }
                 if (!enabled) disabled()
             }
-            Select({
-                classes(CalmStudioStyleSheet.select)
-                attr(
-                    "aria-label",
-                    WishlistStrings.currencyPresets.translation(),
-                )
-                onChange { event ->
-                    val picked = event.value
-                    if (!picked.isNullOrEmpty()) onValueChange(picked)
+            Select(
+                {
+                    classes(CalmStudioStyleSheet.select)
+                    attr(
+                        "aria-label",
+                        presetLabel,
+                    )
+                    onChange {
+                        event ->
+                        val picked = event.value
+                        if (!picked.isNullOrEmpty()) onValueChange(picked)
+                    }
+                    if (!enabled) disabled()
                 }
-                if (!enabled) disabled()
-            }) {
+            ) {
                 Option("") { Text("▾") }
                 entries.forEach { (code, symbol) ->
                     Option(symbol) { Text("${code.code}  $symbol") }

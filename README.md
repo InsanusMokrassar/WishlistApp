@@ -44,6 +44,7 @@ Multiplatform codebase.
   client's `Main` entry point.
 - **Client MVVM** — `dev.inmo:navigation.mvvm` + Koin DI, with the
   `ViewConfig / ViewModel / View / Model / Interactor` pattern shared across all three clients.
+  See the [client guide](client/README.md) for navigation bindings and tests.
 
 ### Timestamp rules
 
@@ -325,13 +326,16 @@ including sort, currency, both display modes, localized labels, and dismissal by
 Close, Escape and backdrop. It covers section navigation at all three widths,
 item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
 at 1280 CSS pixels. The compact checks also cover equal-sized New Wishlist and
-Display options actions and Add Item alignment. The responsive fixtures create disposable accounts,
+Display options actions and Add Item alignment.
+The [wishlist editor check](browserTests/README.md#wishlist-editor) covers preset
+and custom units, saved values, discard and deletion at all three widths.
+The responsive fixtures create disposable accounts,
 avatars and a list. Discover checks loading and
 empty states at 320 and 375 CSS pixels, compact directory rows and the desktop grid
 at 1280 CSS pixels, including full button names and navigation to another user’s
 wishlists and the signed-in user’s profile. Profile checks cover long names, uploaded
 avatars and placeholders, mobile Back, Edit permissions for owners, visitors, and
-SuperAdmins, and desktop breadcrumb navigation. Editor checks cover the stacked
+SuperAdmins, and desktop breadcrumb navigation. Profile editor checks cover the stacked
 cards, private email and password actions with synthetic addresses, discard
 confirmation, the return to My Wishlists, and administrator editing on desktop.
 The isolated server provides a synthetic root account to check Admin Panel visibility.

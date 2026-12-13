@@ -206,7 +206,8 @@ class WishlistItemEditView(
                         onValueChange = {
                             viewModel.onPriceUnitsChanged(it)
                         },
-                        id = "item-units"
+                        id = "item-units",
+                        presetLabel = WishlistStrings.currencyPresets.translation(),
                     )
 
                     // The shared priority control lacks native keyboard and disabled semantics.
