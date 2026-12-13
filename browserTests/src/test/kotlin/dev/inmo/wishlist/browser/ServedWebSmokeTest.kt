@@ -3839,6 +3839,438 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises the same continuous item editor through create, update and guarded actions. */
+    @Test
+    fun continuousItemEditor() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "item-editor",
+        )
+        Files.createDirectories(screenshots)
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            val item = "Canvas weekender $width"
+            lateinit var account: ResponsiveAccount
+            withPage(
+                "item-editor-$width",
+                hasTouch = width <= 760,
+                prepare = {
+                    account = prepareResponsiveAccount(
+                        it,
+                        "Editor list $width",
+                    )
+                },
+            ) {
+                _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    700,
+                )
+                fun captureState(state: String) {
+                    capture(
+                        page,
+                        screenshots.resolve("$state-$width.png"),
+                    )
+                }
+
+                val requests = ActiveRequests(page)
+                page.navigate(account.wishlistUrl)
+                page.itemEditorButton("Add Item").first().click()
+                page.itemEditorButton("Cancel").click()
+                assertThat(heading(
+                    page,
+                    "Editor list $width",
+                )).isVisible()
+                page.itemEditorButton("Add Item").first().click()
+                assertThat(page.itemEditorButton("Delete")).hasCount(0)
+                assertThat(page.itemEditorButton("Save")).isDisabled()
+                page.locator("#item-title").fill(item)
+                page.locator("#item-title").press("Tab")
+                assertThat(page.locator("#item-desc")).isFocused()
+                page.locator("#item-desc").fill("Carry-on with a padded strap")
+                page.locator("#item-price").fill("0.123456789012345")
+                assertThat(page.locator(".content")).containsText("Price to save")
+                page.locator("#item-price").fill("129.95")
+                page.locator("#item-amount").fill("1")
+                val presets = page.getByRole(
+                    AriaRole.COMBOBOX,
+                    Page.GetByRoleOptions().setName("Currency presets"),
+                )
+                presets.selectOption("$")
+                assertThat(page.locator("#item-units")).hasValue("$")
+                page.locator("#item-units").fill("USD")
+                page.itemEditorButton("High").click()
+                assertThat(page.itemEditorButton("High")).hasAttribute(
+                    "aria-pressed",
+                    "true",
+                )
+                page.itemEditorButton("Custom").press("Space")
+                page.getByLabel("Weight").fill("85")
+                val url = "https://carry.example/collections/travel/weekender-olive-42l"
+                val link = page.getByLabel("https://...")
+                link.fill(url)
+                page.itemEditorButton("Add link").click()
+                link.fill(url)
+                page.itemEditorButton("Add link").click()
+                assertThat(page.itemEditorButton("Save")).isDisabled()
+                assertThat(page.getByText("Remove duplicate links to save")).isVisible()
+                captureState("duplicate")
+                page.itemEditorButton("Remove link: $url").last().click()
+                assertThat(page.itemEditorButton("Save")).isEnabled()
+                page.getByLabel("Title (optional)").fill("Canvas Co.")
+                link.fill("https://carry.example/olive")
+                page.itemEditorButton("Add link").click()
+                repeat(2) {
+                    index ->
+                    val image = editorImage(index)
+                    val pending = mutableListOf<Route>()
+                    if (index == 0) {
+                        page.route("**/api/files/finalize") {
+                            route -> pending.add(route)
+                        }
+                    }
+                    page.waitForFileChooser {
+                        page.itemEditorButton("Add image").click()
+                    }
+                        .setFiles(FilePayload(
+                            "image$index.png",
+                            "image/png",
+                            image,
+                        ))
+                    if (index == 0) {
+                        page.waitForCondition {
+                            pending.isNotEmpty()
+                        }
+                        assertThat(page.itemEditorButton("Uploading image...")).isDisabled()
+                        assertThat(page.itemEditorButton("Save")).isDisabled()
+                        captureState("uploading")
+                        assertEquals(
+                            1,
+                            pending.size,
+                        )
+                        pending.single().resume()
+                        page.unroute("**/api/files/finalize")
+                    }
+                    assertThat(page.itemEditorButton("Remove image ${index + 1}")).isVisible()
+                }
+                assertShellFits(
+                    page,
+                    width,
+                )
+                assertEquals(
+                    1,
+                    (page.evaluate("window.devicePixelRatio") as Number).toInt(),
+                )
+                assertEquals(
+                    false,
+                    page.evaluate("async () => { await document.fonts.ready; return Array.from(document.fonts).some(face => face.family.includes('Manrope') && face.status === 'loaded'); }"),
+                )
+                checkEditorKeyboard(
+                    page,
+                    url,
+                )
+                captureState("create")
+                page.itemEditorButton("Save").click()
+                page.locator(".content").getByText(
+                    item,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                assertThat(heading(
+                    page,
+                    item,
+                )).isVisible()
+                if (width == 320) {
+                    lateinit var visitorRequests: ActiveRequests
+                    withPage(
+                        "item-editor-visitor",
+                        prepare = {
+                            visitorRequests = ActiveRequests(it)
+                            register(it)
+                        },
+                    ) {
+                        _, visitor, _ ->
+                        visitor.setViewportSize(
+                            width,
+                            700,
+                        )
+                        visitorRequests.waitForIdle()
+                        visitor.navigate(account.wishlistUrl)
+                        visitor.locator(".content").getByText(item).click()
+                        assertThat(button(
+                            visitor,
+                            "Copy to my wishlist",
+                        )).isVisible()
+                        assertThat(button(
+                            visitor,
+                            "Reserve this gift",
+                        )).isVisible()
+                        assertThat(button(
+                            visitor,
+                            "Edit",
+                        )).hasCount(0)
+                    }
+                }
+                page.itemEditorButton("Edit").click()
+                assertThat(page.locator("#item-title")).hasValue(item)
+                requests.waitForIdle()
+                page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
+                assertThat(page.locator("#item-amount")).hasValue("1")
+                assertThat(page.locator("#item-price")).hasValue("129.95")
+                assertThat(page.locator("#item-units")).hasValue("USD")
+                assertThat(page.getByLabel("Weight")).hasValue("85")
+                assertThat(page.itemEditorButton("Remove link: Canvas Co.")).isVisible()
+                assertThat(page.itemEditorButton("Remove image 2")).isVisible()
+                checkEditorKeyboard(
+                    page,
+                    url,
+                )
+                page.locator("#item-title").scrollIntoViewIfNeeded()
+                captureState("edit")
+                page.locator("#item-weight").scrollIntoViewIfNeeded()
+                captureState("priority")
+                page.itemEditorButton("Save").scrollIntoViewIfNeeded()
+                captureState("attachments")
+                page.itemEditorButton("Remove image 2").click()
+                page.itemEditorButton("Remove link: $url").click()
+                page.locator("#item-desc").fill("Updated description")
+                page.locator("#item-price").fill("1." + "0".repeat(64))
+                page.locator("#item-amount").fill("2")
+                page.itemEditorButton("Save").click()
+                assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
+                requests.waitForIdle()
+                page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
+                assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
+                requests.waitForIdle()
+                page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
+                assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
+                page.locator(".content").getByText(
+                    item,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                page.itemEditorButton("Edit").click()
+                assertThat(page.locator("#item-desc")).hasValue("Updated description")
+                assertThat(page.itemEditorButton("Remove image 2")).hasCount(0)
+                assertThat(page.itemEditorButton("Remove link: $url")).hasCount(0)
+                page.locator("#item-price").fill("100000.00000000000001")
+                assertThat(page.locator(".content")).containsText("Price to save: 100000")
+                page.locator("#item-price").scrollIntoViewIfNeeded()
+                captureState("price-preview")
+                page.itemEditorButton("Save").click()
+                assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
+                requests.waitForIdle()
+                page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
+                assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
+                requests.waitForIdle()
+                page.navigate(account.wishlistUrl)
+                assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
+                requests.waitForIdle()
+                page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
+                assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
+                page.locator(".content").getByText(
+                    item,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                page.itemEditorButton("Edit").click()
+                assertThat(page.locator("#item-price")).hasValue("100000")
+                page.setViewportSize(
+                    width,
+                    360,
+                )
+                page.locator("#item-title").fill("Unsaved title")
+                page.itemEditorButton("Cancel").click()
+                assertThat(page.getByText("Discard changes?")).isVisible()
+                val cancel = page.locator(".modal").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Cancel").setExact(true),
+                )
+                assertThat(cancel).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(page.itemEditorButton("Discard")).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(cancel).isFocused()
+                assertThat(page.itemEditorButton("Discard")).isInViewport()
+                captureState("discard")
+                cancel.click()
+                assertThat(cancel).isHidden()
+                assertThat(page.itemEditorButton("Cancel")).isFocused()
+                assertThat(page.locator("#item-title")).hasValue("Unsaved title")
+                page.itemEditorButton("Cancel").click()
+                page.itemEditorButton("Discard").click()
+                assertThat(heading(
+                    page,
+                    item,
+                )).isVisible()
+                page.itemEditorButton("Edit").click()
+                page.itemEditorButton("Delete").click()
+                assertThat(cancel).isInViewport()
+                assertThat(cancel).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(page.locator(".modal").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                )).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(cancel).isFocused()
+                captureState("delete")
+                cancel.click()
+                assertThat(cancel).isHidden()
+                assertThat(page.locator("#item-title")).hasValue(item)
+                page.itemEditorButton("Delete").click()
+                page.locator(".modal").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                ).click()
+                assertThat(heading(
+                    page,
+                    "No items yet",
+                )).isVisible()
+                assertThat(page.locator(".content").getByText(
+                    item,
+                    Locator.GetByTextOptions().setExact(true),
+                )).hasCount(0)
+                page.itemEditorButton("Add Item").first().click()
+                assertThat(page.locator("#item-title")).isVisible()
+                requests.waitForIdle()
+                page.locator(".topbar").getByText("Log out").click()
+                assertThat(page.locator("#item-title")).hasCount(0)
+            }
+        }
+    }
+
+    /** Matches the complete accessible name, including the attachment being removed. */
+    private fun Page.itemEditorButton(name: String) = button(
+        this,
+        name,
+    )
+
+    /** Checks sequential focus through the populated editor in visual order. */
+    private fun checkEditorKeyboard(
+        page: Page,
+        url: String,
+    ) {
+        val controls = listOf(
+            page.locator("#item-title"),
+            page.locator("#item-desc"),
+            page.locator("#item-price"),
+            page.locator("#item-amount"),
+            page.locator("#item-units"),
+            page.getByRole(
+                AriaRole.COMBOBOX,
+                Page.GetByRoleOptions().setName("Currency presets"),
+            ),
+            page.itemEditorButton("Low"),
+            page.itemEditorButton("Medium"),
+            page.itemEditorButton("High"),
+            page.itemEditorButton("Custom"),
+            page.getByLabel("Weight"),
+            page.itemEditorButton("Remove link: $url"),
+            page.itemEditorButton("Remove link: Canvas Co."),
+            page.getByLabel("Title (optional)"),
+            page.getByLabel("https://..."),
+            page.itemEditorButton("Remove image 1"),
+            page.itemEditorButton("Remove image 2"),
+            page.itemEditorButton("Add image"),
+            page.itemEditorButton("Save"),
+            page.itemEditorButton("Cancel"),
+        )
+        val delete = page.itemEditorButton("Delete")
+        val sequence = if (delete.isVisible) controls + delete else controls
+        assertThat(page.itemEditorButton("Add link")).isDisabled()
+        controls.first().focus()
+        sequence.forEachIndexed {
+            index, control ->
+            if (index > 0) page.keyboard().press("Tab")
+            assertThat(control).isFocused()
+            assertEquals(
+                true,
+                control.evaluate("element => element.matches(':focus-visible')"),
+            )
+        }
+    }
+
+    /** Distinct synthetic product thumbnails make removal and ordering observable. */
+    private fun editorImage(index: Int): ByteArray {
+        val image = BufferedImage(
+            96,
+            96,
+            BufferedImage.TYPE_INT_RGB,
+        )
+        val graphics = image.createGraphics()
+        graphics.color = Color(
+            238,
+            230,
+            219,
+        )
+        graphics.fillRect(
+            0,
+            0,
+            96,
+            96,
+        )
+        graphics.color = Color(
+            101,
+            67,
+            42,
+        )
+        graphics.stroke = java.awt.BasicStroke(5f)
+        graphics.drawRoundRect(
+            32,
+            14,
+            32,
+            48,
+            24,
+            24,
+        )
+        graphics.color = if (index == 0) Color(
+            105,
+            112,
+            73,
+        ) else Color(
+            71,
+            91,
+            111,
+        )
+        graphics.fillRoundRect(
+            8,
+            34,
+            80,
+            50,
+            18,
+            18,
+        )
+        graphics.color = Color(
+            161,
+            108,
+            71,
+        )
+        graphics.fillRect(
+            28,
+            34,
+            7,
+            50,
+        )
+        graphics.fillRect(
+            61,
+            34,
+            7,
+            50,
+        )
+        graphics.dispose()
+        return ByteArrayOutputStream().also {
+            ImageIO.write(
+                image,
+                "png",
+                it,
+            )
+        }.toByteArray()
+    }
+
     private class ActiveRequests(private val page: Page) {
         private val pending = mutableSetOf<Request>()
         private var lastActivity = System.nanoTime()

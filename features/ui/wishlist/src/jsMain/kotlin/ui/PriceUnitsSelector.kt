@@ -25,6 +25,7 @@ import org.jetbrains.compose.web.dom.Text
  * @param enabled Disables both controls while a request is in flight.
  * @param onValueChange Invoked with the new units string (preset pick or manual edit).
  * @param id DOM id linking the [Label] to the text input.
+ * @param presetLabel Accessible name for the preset selector.
  */
 @Composable
 fun PriceUnitsSelector(
@@ -33,6 +34,7 @@ fun PriceUnitsSelector(
     enabled: Boolean,
     onValueChange: (String) -> Unit,
     id: String = "price-units",
+    presetLabel: String = label,
 ) {
     val entries = PriceUnitsResolver.entries
     Div({ classes(CalmStudioStyleSheet.fieldset) }) {
@@ -51,7 +53,7 @@ fun PriceUnitsSelector(
                     classes(CalmStudioStyleSheet.select)
                     attr(
                         "aria-label",
-                        label,
+                        presetLabel,
                     )
                     onChange {
                         event ->

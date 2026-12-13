@@ -171,8 +171,8 @@ flowchart TB
     WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
     WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
-    WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
-    WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
+    WishlistItemEditView -- "In create mode, select Cancel and confirm any discard prompt, or sign out to return to the wishlist" --x WishlistView
+    WishlistItemEditView -- "In edit mode, select Cancel and confirm any discard prompt, or sign out to return to the item" --x WishlistItemView
     WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
 
     WishlistItemCopyView -. "Select a destination wishlist and finish copying the item" .-> Previous

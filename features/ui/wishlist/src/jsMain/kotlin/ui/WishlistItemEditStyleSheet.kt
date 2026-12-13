@@ -1,7 +1,10 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import dev.inmo.micro_utils.coroutines.compose.StyleSheetsAggregator
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import org.jetbrains.compose.web.css.StyleSheet
+import org.jetbrains.compose.web.css.media as cssMedia
+import org.jetbrains.compose.web.css.mediaMaxWidth
 
 /**
  * Per-view stylesheet for [WishlistItemEditView] — holds the raw layout rules specific to the item-edit
@@ -14,24 +17,184 @@ import org.jetbrains.compose.web.css.StyleSheet
  * the `:root` block emitted by `CalmStudioStyleSheet` (same document).
  */
 object WishlistItemEditStyleSheet : StyleSheet() {
+    /** Screen-local compact form layout; shared components retain their other consumers' geometry. */
+    val editor by style {
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            className(CalmStudioStyleSheet.input) style {
+                property(
+                    "min-width",
+                    "0",
+                )
+                property(
+                    "min-height",
+                    "44px",
+                )
+            }
+            className(CalmStudioStyleSheet.`form-row`) style {
+                property(
+                    "display",
+                    "grid",
+                )
+                property(
+                    "grid-template-columns",
+                    "minmax(0, 1.65fr) minmax(0, 1fr)",
+                )
+            }
+            className(CalmStudioStyleSheet.fieldset) style {
+                property(
+                    "min-width",
+                    "0",
+                )
+            }
+            className(CalmStudioStyleSheet.priopt) style {
+                property(
+                    "min-height",
+                    "44px",
+                )
+            }
+            className(CalmStudioStyleSheet.priopts) style {
+                property(
+                    "margin-bottom",
+                    "10px",
+                )
+                property(
+                    "display",
+                    "grid",
+                )
+                property(
+                    "grid-template-columns",
+                    "repeat(2, minmax(0, 1fr))",
+                )
+            }
+            className(CalmStudioStyleSheet.formactions) style {
+                property(
+                    "border-top",
+                    "1px solid var(--cs-line-2)",
+                )
+                property(
+                    "padding-top",
+                    "20px",
+                )
+                property(
+                    "flex-wrap",
+                    "wrap",
+                )
+                "button" style {
+                    property(
+                        "min-height",
+                        "44px",
+                    )
+                    property(
+                        "padding-inline",
+                        "10px",
+                    )
+                    property(
+                        "justify-content",
+                        "center",
+                    )
+                }
+                "button:first-child" style {
+                    property(
+                        "flex",
+                        "1",
+                    )
+                }
+            }
+        }
+    }
+
+    /** Keep both decisions reachable when the viewport is shorter than the confirmation. */
+    val confirmation by style {
+        property(
+            "color",
+            "inherit",
+        )
+        property(
+            "border",
+            "0",
+        )
+        property(
+            "padding",
+            "0",
+        )
+        property(
+            "overflow",
+            "visible",
+        )
+        (self + selector("::backdrop")) style {
+            property(
+                "background",
+                "transparent",
+            )
+        }
+        className(CalmStudioStyleSheet.mfoot) style {
+            property(
+                "flex-wrap",
+                "wrap",
+            )
+        }
+        className(CalmStudioStyleSheet.modal) style {
+            property(
+                "max-height",
+                "calc(100dvh - 40px)",
+            )
+            property(
+                "overflow-y",
+                "auto",
+            )
+        }
+    }
+
     /** One already-added link row: the link text on the left, the remove button on the right. */
     val linkRow by style {
         property("display", "flex")
         property("align-items", "center")
         property("gap", "8px")
         property("margin-bottom", "6px")
+        property(
+            "border-bottom",
+            "1px solid var(--cs-line-2)",
+        )
+        property(
+            "padding-bottom",
+            "6px",
+        )
     }
 
     /** Link display text inside a [linkRow]; takes the remaining width and stays shrinkable. */
     val linkText by style {
         property("flex", "1")
         property("min-width", "0")
+        property(
+            "overflow-wrap",
+            "anywhere",
+        )
     }
 
     /** The add-link input row holding the title input, the url input and the add button. */
     val addLinkRow by style {
         property("display", "flex")
         property("gap", "8px")
+        cssMedia(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            self style {
+                property(
+                    "flex-direction",
+                    "column",
+                )
+            }
+        }
+    }
+
+    /** Separates the attachment section from the item details. */
+    val attachments by style {
+        property(
+            "border-top",
+            "1px solid var(--cs-line-2)",
+        )
+        property(
+            "padding-top",
+            "20px",
+        )
     }
 
     /** Inline error shown under the links when two or more links share the same url. */
@@ -72,18 +235,6 @@ object WishlistItemEditStyleSheet : StyleSheet() {
         property("position", "absolute")
         property("top", "4px")
         property("right", "4px")
-    }
-
-    /** The bottom action bar (Save / Cancel / spacer / Delete). */
-    val actions by style {
-        property("display", "flex")
-        property("gap", "9px")
-        property("margin-top", "24px")
-    }
-
-    /** Flexible spacer pushing the Delete button to the right of the [actions] bar. */
-    val actionsSpacer by style {
-        property("flex", "1")
     }
 
     init {
