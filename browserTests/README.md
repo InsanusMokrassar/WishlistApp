@@ -12,6 +12,8 @@ The `responsiveAdminDashboard` scenario covers the admin wishlist list at 320,
 375 and 1280 CSS pixels, including loading, empty and populated states, title and owner
 layout, mouse and keyboard selection, creation, cancellation and return.
 
+The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
+
 ## Architecture Notes
 
 The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
