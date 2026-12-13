@@ -15,3 +15,7 @@ The root `browserTest` task builds the Web bundle, provisions the pinned Chromiu
 ## Verification
 
 Run `./gradlew browserTest` from the repository root. Follow the [environment and verification guide](../README.md#development-and-test-environment) for prerequisites and failure artifacts.
+
+[ServedWebSmokeTest.reservedCards](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) enters [Reserved](../features/ui/booking/README.md#reserved-on-web) through signed-in navigation at 320, 375 and 1280 px. It delays and fulfills `myPresentsBooks` with synthetic responses to check loading, empty and populated states. The fixture tests rendering and leaves server authorization outside its scope.
+
+At both mobile widths the test checks header alignment, optional fields, long unbroken text and clearance above navigation after scrolling. At 1280 px it checks the grid and body price, then resizes to 760 px and verifies the compact layout without another list request. Screenshots appear under `reserved/` in the run’s artifact directory.
