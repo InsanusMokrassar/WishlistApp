@@ -15,7 +15,7 @@ Multiplatform codebase.
 - **Wishlists** — each user owns wishlists. Owners can create, rename, and delete their
   own wishlists; edit controls are hidden for non-owners.
 - **Items** — every wishlist holds items with a title, description, price, a priority
-  (Low / Medium / High / Custom weight), and one or more images. Owners create, edit, and
+  (Low / Medium / High / Custom weight), and optional images. Owners create, edit, and
   delete items.
 - **Browsing other users** — wishlists are publicly readable. You can open another user's
   profile, view their wishlists, and view an aggregated "all items" screen across all of
@@ -311,7 +311,7 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs eighteen
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs nineteen
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
@@ -348,6 +348,10 @@ exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
 compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
 including destination creation, feedback, and copy into the selected wishlist.
+[Item detail](features/ui/wishlist/README.md#web-item-detail) checks cover touch and
+keyboard photo selection, long text and links, currency conversion, owner editing,
+and visitor reservation and cancellation at 320, 375 and 1280 CSS pixels. The test
+also checks that owners and guests make no booking state requests.
 The same item-copy fixture checks [inline reservations](features/ui/booking/README.md#screens)
 at all three widths, including role visibility and persistence after reserve and cancel.
 See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
