@@ -166,8 +166,10 @@ flowchart TB
 
     UserEditView -. "Click Back with no changes, confirm discard, finish saving or deleting the profile, or sign out" .-> Previous
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Cancel, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Cancel, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
@@ -271,8 +273,10 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Back, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
@@ -374,8 +378,10 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving. After deletion skip the deleted detail. On rejection close only the editor" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Back, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
