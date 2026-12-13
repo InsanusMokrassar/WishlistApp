@@ -56,9 +56,21 @@ class AdminUsersListView(
                 users.isEmpty() -> Subline(AdminPanelStrings.emptyUsers.translation())
                 else -> RowsList {
                     users.forEach { user ->
-                        ListRow(onSelect = { viewModel.onUserSelected(user.id) }) {
-                            Span { Text(user.username.string) }
-                            Span({ classes(CalmStudioStyleSheet.pill) }) { Text("#${user.id.long}") }
+                        ListRow(
+                            onSelect = { viewModel.onUserSelected(user.id) },
+                            trailing = {
+                                Span({
+                                    classes(CalmStudioStyleSheet.pill)
+                                    style {
+                                        property("flex-shrink", "0")
+                                        property("white-space", "nowrap")
+                                    }
+                                }) { Text("#${user.id.long}") }
+                            },
+                        ) {
+                            Span({ style { property("overflow-wrap", "anywhere") } }) {
+                                Text(user.username.string)
+                            }
                         }
                     }
                 }

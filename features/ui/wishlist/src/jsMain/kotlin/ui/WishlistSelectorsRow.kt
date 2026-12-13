@@ -2,10 +2,14 @@ package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import androidx.compose.runtime.Composable
 import dev.inmo.micro_utils.strings.StringResource
+import dev.inmo.micro_utils.strings.translation
 import dev.inmo.wishlist.features.common.client.ui.components.Toolbar
 import dev.inmo.wishlist.features.currency.common.models.CurrencyCode
 import dev.inmo.wishlist.features.currency.common.models.CurrencyInfo
 import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
+import org.jetbrains.compose.web.dom.Label
+import org.jetbrains.compose.web.dom.Span
+import org.jetbrains.compose.web.dom.Text
 
 /**
  * Calm Studio screen [Toolbar] for the wishlist item collections — the sort selector, the optional
@@ -28,6 +32,7 @@ import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
  * @param onCurrencySelected Invoked with the currency the user picked (`null` resets to original).
  * @param viewMode Currently selected items view mode.
  * @param onViewModeSelected Invoked with the view mode the user picked.
+ * @param showCaptions Whether to display localized captions above the dropdowns.
  * @param noneLabel Label for the "no sort" option; defaults to [WishlistStrings.sortNone].
  */
 @Composable
@@ -43,23 +48,28 @@ fun WishlistSelectorsRow(
     viewMode: WishlistViewMode,
     onViewModeSelected: (WishlistViewMode) -> Unit,
     noneLabel: StringResource = WishlistStrings.sortNone,
+    showCaptions: Boolean = false,
 ) {
     Toolbar(
         right = {
             if (showSortSelector) {
-                WishlistSortSelector(
-                    selected = sortMode,
-                    onSortModeSelected = onSortModeSelected,
-                    noneLabel = noneLabel,
-                    availableModes = sortModesFor(costSortAvailable)
-                )
+                SelectorCaption(WishlistStrings.sortLabel.takeIf { showCaptions }) {
+                    WishlistSortSelector(
+                        selected = sortMode,
+                        onSortModeSelected = onSortModeSelected,
+                        noneLabel = noneLabel,
+                        availableModes = sortModesFor(costSortAvailable)
+                    )
+                }
             }
             if (isCurrenciesFeatureEnabled && currencies.isNotEmpty()) {
-                CurrencySelector(
-                    currencies = currencies,
-                    selected = selectedCurrency,
-                    onCurrencySelected = onCurrencySelected
-                )
+                SelectorCaption(WishlistStrings.currencyLabel.takeIf { showCaptions }) {
+                    CurrencySelector(
+                        currencies = currencies,
+                        selected = selectedCurrency,
+                        onCurrencySelected = onCurrencySelected
+                    )
+                }
             }
             ViewModeSelector(
                 selected = viewMode,
@@ -67,4 +77,16 @@ fun WishlistSelectorsRow(
             )
         },
     )
+}
+
+@Composable
+private fun SelectorCaption(caption: StringResource?, content: @Composable () -> Unit) {
+    if (caption == null) {
+        content()
+    } else {
+        Label(attrs = { classes("wishlist-selector-caption") }) {
+            Span { Text(caption.translation()) }
+            content()
+        }
+    }
 }

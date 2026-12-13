@@ -571,6 +571,175 @@ object CalmStudioStyleSheet : StyleSheet(usePrefix = false) {
         className(dot) style { property("width", "7px"); property("height", "7px"); property("border-radius", "999px") }
     }
 
+    /** Marker for native, selectable rows on the admin wishlist screen. */
+    val adminWishlistRow by style {
+    }
+
+    /** Scoped compact header and native row presentation for the admin wishlist list. */
+    val adminWishlists by style {
+        className(adminWishlistRow) style {
+            property(
+                "width",
+                "100%",
+            )
+            property(
+                "min-height",
+                "52px",
+            )
+            property(
+                "border-top",
+                "0",
+            )
+            property(
+                "border-left",
+                "0",
+            )
+            property(
+                "border-right",
+                "0",
+            )
+            property(
+                "background",
+                "transparent",
+            )
+            property(
+                "text-align",
+                "left",
+            )
+            property(
+                "font",
+                "inherit",
+            )
+            property(
+                "color",
+                "inherit",
+            )
+            className(rmain) style {
+                property(
+                    "overflow-wrap",
+                    "anywhere",
+                )
+                property(
+                    "font-weight",
+                    "700",
+                )
+            }
+            className(pill) style {
+                property(
+                    "flex-shrink",
+                    "0",
+                )
+                property(
+                    "white-space",
+                    "nowrap",
+                )
+            }
+            self + selector(":active") style {
+                property(
+                    "background",
+                    "var(--cs-accent-soft)",
+                )
+                property(
+                    "color",
+                    "var(--cs-accent)",
+                )
+                className(pill) style {
+                    property(
+                        "background",
+                        "var(--cs-surface)",
+                    )
+                }
+            }
+            self + selector(":focus-visible") style {
+                property(
+                    "outline",
+                    "2px solid var(--cs-accent)",
+                )
+                property(
+                    "outline-offset",
+                    "-2px",
+                )
+            }
+        }
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            className(adminWishlistRow) style {
+                property(
+                    "padding",
+                    "12px",
+                )
+                property(
+                    "gap",
+                    "10px",
+                )
+            }
+            className(pagehead) style {
+                property(
+                    "align-items",
+                    "center",
+                )
+                property(
+                    "gap",
+                    "8px",
+                )
+                property(
+                    "margin-bottom",
+                    "14px",
+                )
+                "h1" style {
+                    property(
+                        "font-size",
+                        "24px",
+                    )
+                }
+                className(btn) style {
+                    property(
+                        "min-height",
+                        "44px",
+                    )
+                }
+            }
+        }
+    }
+
+    val adminUserHeading by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style { property("flex-direction", "column") }
+            className(acts) style {
+                property("order", "-1")
+                property("width", "100%")
+                property("justify-content", "space-between")
+                className(btn) style { property("min-height", "44px") }
+            }
+        }
+    }
+
+    val adminUserWishlistsHeading by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("flex-wrap", "wrap")
+                property("gap", "8px")
+                property("overflow-wrap", "anywhere")
+            }
+            className(btn) style { property("min-height", "44px") }
+        }
+    }
+
+    val adminUserWishlistLabel by style {
+        cssMedia(mediaMaxWidth(compactMaxWidth)) {
+            self style {
+                property("display", "flex")
+                property("align-items", "center")
+                property("justify-content", "space-between")
+                property("gap", "12px")
+                property("overflow-wrap", "anywhere")
+            }
+            className(pill) style {
+                property("flex-shrink", "0")
+                property("white-space", "nowrap")
+            }
+        }
+    }
+
     /** `.listgrid` — auto-filling responsive grid of list cards. */
     val listgrid by style {
         property("display", "grid"); property("grid-template-columns", "repeat(auto-fill, minmax(260px, 1fr))"); property("gap", "var(--cs-gap)")

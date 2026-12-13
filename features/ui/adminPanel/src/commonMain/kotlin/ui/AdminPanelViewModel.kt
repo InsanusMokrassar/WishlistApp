@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the admin panel dashboard screen.
@@ -118,7 +119,7 @@ class AdminPanelViewModel(
         /** Starts a newest-wins users refresh without delaying authorization/logout observation. */
         fun requestUsersRefresh() {
             usersRefreshJob?.cancel()
-            usersRefreshJob = workScope.launchLoggingDropExceptions {
+            usersRefreshJob = workScope.launch {
                 refreshUsers()
             }
         }

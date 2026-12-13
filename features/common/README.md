@@ -30,6 +30,12 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 ## Architecture Notes
 
+- The [common client guide](client/README.md) describes the scoped Web admin wishlist list styling and its verification.
+
+- The Web Calm Studio segmented control exposes the active option through
+  `aria-pressed` on its buttons. The consuming screen owns the selection and
+  controls where the switch appears. [Shared control](client/src/jsMain/kotlin/ui/components/CalmPage.kt) · [Wishlist overview](../ui/wishlist/README.md#architecture-notes)
+
 - The Web stylesheet owns the shared `compactMaxWidth` breakpoint (760 CSS
   pixels inclusive) used by the shell, profile editor and Web auth dialog. It supplies compact
   navigation, breadcrumb disclosure and scrolling geometry. The compact breadcrumb styles
@@ -37,6 +43,8 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
   parent actions. The top bar owns the labels, disclosure state and callbacks.
   The scaffold owns slot placement and the sidebar owns navigation actions and the
   More disclosure. The stylesheet also provides the credentials dialog's centered and bottom-sheet geometry, scrolling, backdrop and compact action layout; the auth view owns modal state and interactions. [Auth UI](../ui/auth/README.md#architecture-notes) · [Top bar](../ui/topBar/README.md#architecture-notes) · [Scaffold](../ui/scaffold/README.md#architecture-notes) · [Sidebar](../ui/sidebar/README.md#architecture-notes)
+
+- Calm Studio applies the same breakpoint to action placement and label wrapping on [Web admin user detail](../ui/adminPanel/README.md#architecture-notes).
 
 - `common/server/JVMPlugin` is the **root server plugin**: opens the configured JDBC database, creates `VersionsRepo`, registers all Ktor configurators, builds `EmbeddedServer<Netty>`.
 - `common/server` exports the Xerial SQLite JDBC driver as an API dependency, making the driver available on downstream JVM consumers’ compile and runtime classpaths. `DatabaseConfig` selects Xerial for a `jdbc:sqlite:` URL when the driver is omitted. Xerial connections enable foreign-key enforcement and full mutex mode. Exposed uses serializable isolation and SQLite starts exclusive transactions by default. Other drivers use the configured URL and credentials directly. The served Web suite verifies startup with this configuration. [Verification commands](../../README.md#verification-commands-and-evidence)

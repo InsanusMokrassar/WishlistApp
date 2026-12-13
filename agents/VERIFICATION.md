@@ -11,6 +11,10 @@ For Web UI, Web resources or routing, or server API behavior consumed by the Web
 
 Record the command and exit status, browser or Playwright version, cache probe or repair, test counts and failure artifacts under `browserTests/build/artifacts/`. `jsBrowserTest` supplies Kotlin/JS unit coverage. The served gate requires execution against the built Web application with its fixtures. Keep disposable JDBC credentials, generated root credentials and unfiltered server logs out of shared reports. Justify exclusions for changes outside this scope.
 
+## Merge conflict verification
+
+Scope follow-up verification to the manual changes made to resolve the conflict. Use Git to identify the conflicted paths and inspect the resolution. When the conflicts and manual edits are confined to the affected Markdown documentation, record the resolution diff and `git diff --check` for those paths. For that follow-up, reuse the existing verification and screenshots and skip Gradle builds, application tests and new screenshot capture. Run the applicable checks for any application changes made during resolution and any check the operator expressly requests.
+
 ## Acceptance evidence
 
 - Map the registered expectations and mockups to evidence using the [feature acceptance contract](FEATURE_ACCEPTANCE.md). Check the baseline graph, proposed root impact entry, navigation records, stable IDs and links against the implementation. Record impact and evidence in `TASK_DIR` and compare the baseline and candidate where a visual check is required.

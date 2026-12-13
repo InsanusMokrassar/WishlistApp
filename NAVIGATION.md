@@ -101,17 +101,17 @@ flowchart TB
     WishlistsListView -- "Click Create wishlist" --> WishlistEditView
     WishlistsListView -- "Click Profile when the signed-in profile is available" --> UserView
 
-    AdminPanelView -- "Click Manage users" --> AdminUsersListView
-    AdminPanelView -- "Click Manage wishlists" --> AdminWishlistsListView
-    AdminPanelView -- "Click a user in quick search" --> AdminUserView
+    AdminPanelView -- "Click Users" --> AdminUsersListView
+    AdminPanelView -- "Click Wishlists" --> AdminWishlistsListView
+    AdminPanelView -- "Select a recent user" --> AdminUserView
 
     AdminUsersListView -- "Click a user row" --> AdminUserView
-    AdminUsersListView -- "Click Create user" --> AdminUserEditView
+    AdminUsersListView -- "Click Add User" --> AdminUserEditView
 
     AdminUserView -. "Click Back" .-> Previous
-    AdminUserView -- "Click Edit user" --> AdminUserEditView
+    AdminUserView -- "Click Edit" --> AdminUserEditView
     AdminUserView -- "Click one of the user’s wishlists" --> AdminWishlistView
-    AdminUserView -- "Click Add wishlist for this user" --> AdminWishlistEditView
+    AdminUserView -- "Click Add Wishlist" --> AdminWishlistEditView
 
     AdminUserEditView -. "Click Back with no changes, confirm discard, finish saving, or sign out" .-> Previous
 
@@ -142,7 +142,7 @@ flowchart TB
     WishlistView -- "Restore a wishlist edit route" --> WishlistEditView
     WishlistView -- "Restore the new item route" --> WishlistItemEditView
     WishlistView -- "Restore an item or item edit route" --> WishlistItemView
-    WishlistView -- "Click Edit wishlist as the owner" --> WishlistEditView
+    WishlistView -- "Click Edit as the owner, under Options on compact screens" --> WishlistEditView
     WishlistView -- "Click a wishlist item" --> WishlistItemView
     WishlistView -- "Click Add item as the owner" --> WishlistItemEditView
     WishlistView -. "Load a missing wishlist and pop to the previous entry" .-> Previous
@@ -151,7 +151,7 @@ flowchart TB
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
     WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Load a missing item, then drop to or replace with the parent wishlist" --x WishlistView
-    WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
+    WishlistItemView -- "Mount inline reservation controls when item details load for a signed-in non-owner of the parent wishlist" --> BookingView
 
     PasswordPending -- "Submit a new password and receive confirmation that it changed" --x PasswordCompleted
     PasswordPending -- "Click Continue if the pending page remains after submission stops" --x UsersListView
@@ -159,18 +159,20 @@ flowchart TB
     PasswordCompleted -- "Click Continue from the confirmation page" --x UsersListView
 
     UserWishlistsView -- "Click a wish" --> WishlistItemView
-    UserWishlistsView -- "Click a wishlist" --> WishlistView
-    UserWishlistsView -- "Click Profile" --> UserView
+    UserWishlistsView -- "Click the wishlist title through 760 CSS pixels or Open on desktop" --> WishlistView
+    UserWishlistsView -- "Click Profile above 760 CSS pixels" --> UserView
     UserWishlistsView -- "Click Create wishlist as the owner" --> WishlistEditView
     UserWishlistsView -- "Click Add item on an owned wishlist" --> WishlistItemEditView
 
     UserEditView -. "Click Back with no changes, confirm discard, finish saving or deleting the profile, or sign out" .-> Previous
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Cancel, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Cancel, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
-    WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
-    WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
+    WishlistItemEditView -- "In create mode, select Cancel and confirm any discard prompt, or sign out to return to the wishlist" --x WishlistView
+    WishlistItemEditView -- "In edit mode, select Cancel and confirm any discard prompt, or sign out to return to the item" --x WishlistItemView
     WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
 
     WishlistItemCopyView -. "Select a destination wishlist and finish copying the item" .-> Previous
@@ -271,8 +273,10 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Back, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
@@ -374,8 +378,10 @@ flowchart TB
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
     WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
 
-    WishlistEditView -. "In create mode, click Back, confirm discard or sign out. In either mode, finish saving or deleting" .-> Previous
-    WishlistEditView -- "In edit mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
+    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
+    WishlistEditView -. "In edit mode, clean Back, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
+    WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
+    WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView

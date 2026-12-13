@@ -15,7 +15,7 @@ Multiplatform codebase.
 - **Wishlists** — each user owns wishlists. Owners can create, rename, and delete their
   own wishlists; edit controls are hidden for non-owners.
 - **Items** — every wishlist holds items with a title, description, price, a priority
-  (Low / Medium / High / Custom weight), and one or more images. Owners create, edit, and
+  (Low / Medium / High / Custom weight), and optional images. Owners create, edit, and
   delete items.
 - **Browsing other users** — wishlists are publicly readable. You can open another user's
   profile, view their wishlists, and view an aggregated "all items" screen across all of
@@ -44,6 +44,7 @@ Multiplatform codebase.
   client's `Main` entry point.
 - **Client MVVM** — `dev.inmo:navigation.mvvm` + Koin DI, with the
   `ViewConfig / ViewModel / View / Model / Interactor` pattern shared across all three clients.
+  See the [client guide](client/README.md) for navigation bindings and tests.
 
 ### Timestamp rules
 
@@ -311,25 +312,68 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs eleven
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs the
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
 validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
-navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The responsive
-fixtures create disposable accounts, avatars and a list. Discover checks loading and
+navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
+index check covers empty and populated owner lists, long titles, selection, profile
+and creation at compact and desktop widths, including keyboard access to the desktop
+creation tile. The wishlist overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
+including sort, currency, both display modes, localized labels, and dismissal by
+Close, Escape and backdrop. It covers section navigation at all three widths,
+item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
+at 1280 CSS pixels. The compact checks also cover equal-sized New Wishlist and
+Display options actions and Add Item alignment.
+The [wishlist editor check](browserTests/README.md#wishlist-editor) covers preset
+and custom units, saved values, discard and deletion at all three widths.
+The responsive fixtures create disposable accounts,
+avatars and a list. Discover checks loading and
 empty states at 320 and 375 CSS pixels, compact directory rows and the desktop grid
 at 1280 CSS pixels, including full button names and navigation to another user’s
 wishlists and the signed-in user’s profile. Profile checks cover long names, uploaded
 avatars and placeholders, mobile Back, Edit permissions for owners, visitors, and
-SuperAdmins, and desktop breadcrumb navigation. Editor checks cover the stacked
+SuperAdmins, and desktop breadcrumb navigation. Profile editor checks cover the stacked
 cards, private email and password actions with synthetic addresses, discard
 confirmation, the return to My Wishlists, and administrator editing on desktop.
 The isolated server provides a synthetic root account to check Admin Panel visibility.
+All Users checks cover long usernames, aligned IDs, loading and empty states, and
+navigation to user details and the create form at 320, 375 and 1280 CSS pixels.
+Admin dashboard checks cover management shortcuts, recent-user selection, loading and
+retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. They also check desktop
+navigation, disabled SMTP, and the Admin Panel entry's absence for a regular account.
+The user-detail check exercises Back, Edit, Add Wishlist,
+and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
+layout at 1280 CSS pixels.
+The admin dashboard suite checks wishlist loading, empty and populated states,
+long titles with owner IDs, selection, creation and return at 320, 375 and 1280 CSS pixels.
+
+Admin wishlist detail checks cover empty and populated lists, long titles, Back,
+wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
+pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
+deletion followed by retry and refresh. These checks do not verify server persistence.
+
+The separate [admin item editor check](browserTests/README.md#admin-wishlist-item-editor)
+creates and updates items through the running server at 320, 375 and 1280 CSS pixels.
+It reopens each saved item to verify all four fields and checks discard confirmation
+and access to Back and Save on short screens.
+
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
-and invalid-link states using synthetic completion responses.
+and invalid-link states using synthetic completion responses. Item-copy checks cover
+compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
+including destination creation, feedback, and copy into the selected wishlist.
+[Item detail](features/ui/wishlist/README.md#web-item-detail) checks cover touch and
+keyboard photo selection, long text and links, currency conversion, owner editing,
+and visitor reservation and cancellation at 320, 375 and 1280 CSS pixels. The test
+also checks that owners and guests make no booking state requests.
+The same item-copy fixture checks [inline reservations](features/ui/booking/README.md#screens)
+at all three widths, including role visibility and persistence after reserve and cancel.
+See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
+
+The continuous item-editor journey covers creation and editing at 320, 375 and 1280 CSS pixels, including price and quantity preview and persistence, priority, links and images, duplicate validation, upload progress, discard, deletion and owner controls. At 320 CSS pixels, a signed-in visitor sees Copy and Reserve actions and no Edit button. Short viewports exercise confirmations. Common price tests cover quantity-sensitive exact and fallback decisions across configured targets. See the [wishlist UI guide](features/ui/wishlist/README.md#architecture-notes) and [browser test module](browserTests/README.md).
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch

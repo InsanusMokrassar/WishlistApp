@@ -35,6 +35,7 @@ fun WishlistSortSelector(
 
     Select({
         classes(CalmStudioStyleSheet.select)
+        attr("aria-label", WishlistStrings.sortLabel.translation())
         onChange { event ->
             val picked = event.value?.let { value -> availableModes.firstOrNull { it.name == value } }
             if (picked != null) onSortModeSelected(picked)

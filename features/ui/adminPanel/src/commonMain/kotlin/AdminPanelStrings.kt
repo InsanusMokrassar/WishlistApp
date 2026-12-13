@@ -63,6 +63,11 @@ object AdminPanelStrings {
         IetfLang.Russian("Зарегистрированные пользователи")
     }
 
+    /** Web dashboard heading for the newest registered users. */
+    val recentUsersSection = buildStringResource("Recent users") {
+        IetfLang.Russian("Недавние пользователи")
+    }
+
     /** Empty-state text for the dashboard user list. */
     val dashboardUsersEmpty = buildStringResource("No registered users found.") {
         IetfLang.Russian("Зарегистрированные пользователи не найдены.")
