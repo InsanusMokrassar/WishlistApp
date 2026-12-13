@@ -14,6 +14,8 @@ layout, mouse and keyboard selection, creation, cancellation and return.
 
 The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
 
+The admin user editor tests cover create and edit, responsive actions, confirmation, pending saves and retry at compact and desktop widths. The fixture creates an isolated browser context for each journey.
+
 ## Architecture Notes
 
 The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
