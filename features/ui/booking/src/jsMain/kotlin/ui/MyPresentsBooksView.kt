@@ -7,6 +7,7 @@ import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import dev.inmo.wishlist.features.common.client.ui.components.CalmIcons
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.EmptyState
@@ -18,8 +19,174 @@ import dev.inmo.wishlist.features.common.client.ui.components.tintClass
 import dev.inmo.wishlist.features.ui.booking.BookingStrings
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.booking.common.models.BookingFeatureItem
+import org.jetbrains.compose.web.css.Style
+import org.jetbrains.compose.web.css.StyleSheet
+import org.jetbrains.compose.web.css.media
+import org.jetbrains.compose.web.css.mediaMaxWidth
+import org.jetbrains.compose.web.dom.Div
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+
+/** Reflows the shared card body into the compact Reserved header and full-width detail rows. */
+private object MyPresentsBooksViewStylesheet : StyleSheet() {
+    /** Scope the grid overrides to the caller's reservations. */
+    val reservations by style {
+        media(mediaMaxWidth(CalmStudioStyleSheet.compactMaxWidth)) {
+            desc(
+                self,
+                className(CalmStudioStyleSheet.grid),
+            ) style {
+                property(
+                    "margin-top",
+                    "17px",
+                )
+                property(
+                    "grid-template-columns",
+                    "minmax(0, 1fr)",
+                )
+                property(
+                    "gap",
+                    "12px",
+                )
+            }
+
+            desc(
+                self,
+                className(CalmStudioStyleSheet.card),
+            ) style {
+                property(
+                    "display",
+                    "grid",
+                )
+                property(
+                    "grid-template-columns",
+                    "repeat(2, minmax(0, 1fr))",
+                )
+                property(
+                    "overflow-wrap",
+                    "anywhere",
+                )
+                property(
+                    "padding-bottom",
+                    "14px",
+                )
+            }
+
+            desc(
+                self,
+                className(CalmStudioStyleSheet.media),
+            ) style {
+                property(
+                    "grid-area",
+                    "1 / 1 / 2 / -1",
+                )
+                property(
+                    "height",
+                    "auto",
+                )
+                property(
+                    "min-height",
+                    "40px",
+                )
+                property(
+                    "display",
+                    "flex",
+                )
+                property(
+                    "align-items",
+                    "center",
+                )
+                property(
+                    "padding",
+                    "9px 50% 9px 13px",
+                )
+            }
+
+            desc(
+                self,
+                className(CalmStudioStyleSheet.`reserved-flag`),
+            ) style {
+                property(
+                    "position",
+                    "static",
+                )
+                property(
+                    "font-size",
+                    "11px",
+                )
+                property(
+                    "line-height",
+                    "16px",
+                )
+            }
+
+            // Let the price share the tinted first row while the title and description span both columns.
+            desc(
+                self,
+                className(CalmStudioStyleSheet.c),
+            ) style {
+                property(
+                    "display",
+                    "contents",
+                )
+            }
+
+            desc(
+                self,
+                className(CalmStudioStyleSheet.price),
+            ) style {
+                property(
+                    "grid-area",
+                    "1 / 2",
+                )
+                property(
+                    "z-index",
+                    "1",
+                )
+                property(
+                    "margin",
+                    "auto 13px auto 6px",
+                )
+                property(
+                    "text-align",
+                    "right",
+                )
+            }
+
+            desc(
+                self,
+                "h3",
+            ) style {
+                property(
+                    "grid-column",
+                    "1 / -1",
+                )
+                property(
+                    "margin",
+                    "12px 14px 0",
+                )
+            }
+
+            desc(
+                self,
+                className(CalmStudioStyleSheet.desc),
+            ) style {
+                property(
+                    "grid-column",
+                    "1 / -1",
+                )
+                property(
+                    "display",
+                    "block",
+                )
+                property(
+                    "margin",
+                    "5px 14px 0",
+                )
+            }
+        }
+    }
+}
 
 /**
  * JS Compose-HTML view for the Calm Studio "Reserved" section (scenario view B).
@@ -42,8 +209,8 @@ class MyPresentsBooksView(
         @Composable get() = BookingStrings.reservedTitle.translation()
 
     /**
-     * One reserved-gift card — an [ItemCard] with the green reserved flag over the item title and
-     * approximate price.
+     * Emits one [ItemCard] with an optional price. The compact stylesheet places the price
+     * beside the flag while the desktop layout retains the body price.
      *
      * @param item Reserved item to render.
      */
@@ -66,12 +233,14 @@ class MyPresentsBooksView(
         )
     }
 
+    /** Loading takes precedence over both the bookmark placeholder and the last fetched gifts. */
     @Composable
     override fun onDraw() {
         super.onDraw()
         val presents by viewModel.presentsState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
 
+        Style(MyPresentsBooksViewStylesheet)
         ContentColumn {
             PageHead(
                 title = BookingStrings.reservedTitle.translation(),
@@ -85,8 +254,17 @@ class MyPresentsBooksView(
                     title = BookingStrings.reservedEmptyTitle.translation(),
                     text = BookingStrings.reservedEmptyBody.translation(),
                 )
-                else -> ItemGrid {
-                    presents.forEach { item -> ReservedCard(item) }
+                // ItemGrid has no class parameter for scoping the compact card styles.
+                else -> Div(
+                    {
+                        classes(MyPresentsBooksViewStylesheet.reservations)
+                    }
+                ) {
+                    ItemGrid {
+                        presents.forEach {
+                            ReservedCard(it)
+                        }
+                    }
                 }
             }
         }
