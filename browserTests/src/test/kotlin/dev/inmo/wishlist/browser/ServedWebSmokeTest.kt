@@ -928,6 +928,289 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises the admin item routes on another user's list with real create and update responses. */
+    @Test
+    fun responsiveAdminWishlistItemEditor() {
+        val wishlist = "Trail equipment"
+        withPage(
+            "admin-item-editor",
+            trace = false,
+            prepare = { page ->
+                val requests = ActiveRequests(page)
+                register(page)
+                button(
+                    page,
+                    "My Lists",
+                ).click()
+                button(
+                    page,
+                    "New Wishlist",
+                ).first().click()
+                page.locator("#wl-title").fill(wishlist)
+                page.locator("#wl-default-units").fill("USD")
+                button(
+                    page,
+                    "Save",
+                ).click()
+                page.locator(".content .listcard").getByText(wishlist).waitFor()
+                button(
+                    page,
+                    "Log out",
+                ).first().click()
+                button(
+                    page,
+                    "Log in",
+                ).first().click()
+                page.locator("#auth-username").fill("root")
+                page.locator("#auth-password").fill(fixture.rootPassword())
+                button(
+                    page,
+                    "Submit",
+                ).click()
+                button(
+                    page,
+                    "Admin Panel",
+                ).waitFor()
+                requests.waitForIdle()
+            },
+        ) { _, page, _ ->
+            val screenshots = Files.createDirectories(
+                Path.of(
+                    System.getProperty("browser.artifactsDir"),
+                    "admin-item-editor",
+                ),
+            )
+            val content = page.locator(".content")
+            fun action(name: String) = content.getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName(name).setExact(true),
+            )
+
+            button(
+                page,
+                "Admin Panel",
+            ).click()
+            action("Wishlists").click()
+            content.locator(".row").getByText(wishlist).click()
+            val add = action("Add Item")
+            add.waitFor()
+
+            val title = page.locator("#item-title")
+            val description = page.locator("#item-description")
+            val price = page.locator("#item-price")
+            val units = page.locator("#item-units")
+            val back = action("Back")
+            val save = action("Save")
+            val fields = listOf(
+                title,
+                description,
+                price,
+                units,
+            )
+            val camera = "Trail camera with solar panel"
+            val details = "Forest green, with a 128 GB card and a spare strap. Please check that the kit includes a tree mount."
+            val writes = mutableListOf<Route>()
+            page.route("**/api/admin/wishlistItems/**") { route ->
+                if (route.request().method() == "GET") route.resume() else writes.add(route)
+            }
+
+            fun snapshot(name: String) {
+                assertShellFits(
+                    page,
+                    page.viewportSize().width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("$name.png"),
+                )
+            }
+
+            fun saveItem(path: String): String {
+                save.click()
+                page.waitForCondition({
+                    writes.isNotEmpty()
+                })
+                val write = writes.single()
+                val request = write.request()
+                assertEquals(
+                    "${fixture.baseUrl}/api/admin/wishlistItems/$path",
+                    request.url(),
+                )
+                assertEquals(
+                    if (path == "create") "POST" else "PUT",
+                    request.method(),
+                )
+                for (control in fields + save) assertThat(control).isDisabled()
+                write.resume()
+                add.waitFor()
+                val response = checkNotNull(request.response())
+                assertTrue(response.ok())
+                assertEquals(
+                    1,
+                    writes.size,
+                )
+                writes.clear()
+                return page.evaluate(
+                    "body => String(JSON.parse(body).id)",
+                    response.text(),
+                ) as String
+            }
+
+            fun reopen(
+                name: String,
+                notes: String,
+                amount: String,
+                currency: String,
+            ) {
+                content.locator(".row").filter(
+                    Locator.FilterOptions().setHasText(name),
+                ).getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Edit").setExact(true),
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "Edit Item",
+                    ),
+                ).isVisible()
+                assertThat(title).hasValue(name)
+                assertThat(description).hasValue(notes)
+                assertThat(price).hasValue(amount)
+                assertThat(units).hasValue(currency)
+                assertThat(save).isEnabled()
+            }
+
+            fun checkDiscard(width: Int) {
+                back.click()
+                assertThat(content.getByText("Unsaved changes will be lost.")).isVisible()
+                snapshot("discard-$width-${page.viewportSize().height}")
+                action("Cancel").click()
+                assertThat(title).hasValue(camera)
+                assertThat(description).hasValue(details)
+                assertThat(price).hasValue("1249.95")
+                assertThat(units).hasValue("CAD")
+                back.click()
+                action("Confirm").click()
+                add.waitFor()
+                assertTrue(writes.isEmpty())
+            }
+
+            for (width in listOf(
+                320,
+                375,
+                1280,
+            )) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                add.click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Item",
+                    ),
+                ).isVisible()
+                assertThat(save).isDisabled()
+                snapshot("create-$width")
+                title.fill("   ")
+                assertThat(save).isDisabled()
+                title.fill(camera)
+                description.fill(details)
+                price.fill("1249.95")
+                units.fill("CAD")
+                checkDiscard(width)
+
+                add.click()
+                assertThat(title).hasValue("")
+                title.fill(camera)
+                description.fill(details)
+                price.fill("1249.95")
+                units.fill("CAD")
+                val id = saveItem("create")
+                reopen(
+                    camera,
+                    details,
+                    "1249.95",
+                    "CAD",
+                )
+                price.focus()
+                snapshot("edit-$width")
+
+                val updated = "Tripod $width"
+                if (width <= 375) {
+                    page.setViewportSize(
+                        width,
+                        400,
+                    )
+                    assertAdminItemDock(page)
+                    snapshot("short-$width")
+                }
+                title.fill(updated)
+                description.fill("Foldable")
+                price.fill("32.75")
+                units.fill("USD")
+                assertEquals(
+                    id,
+                    saveItem("update/$id"),
+                )
+                fun reopenTripod() = reopen(
+                    updated,
+                    "Foldable",
+                    "32.75",
+                    "USD",
+                )
+
+                reopenTripod()
+                title.fill(camera)
+                description.fill(details)
+                price.fill("1249.95")
+                units.fill("CAD")
+                checkDiscard(width)
+                reopenTripod()
+                back.click()
+                add.waitFor()
+                assertTrue(writes.isEmpty())
+            }
+        }
+    }
+
+    /** Checks keyboard order and ensures the final field can scroll fully above the compact actions. */
+    private fun assertAdminItemDock(page: Page) {
+        val controls = page.locator(".content .formactions button")
+        assertThat(controls).hasCount(2)
+        val dockTop = controls.first().boundingBox().y
+        page.locator("#item-title").focus()
+        for (control in listOf(
+            page.locator("#item-description"),
+            page.locator("#item-price"),
+            page.locator("#item-units"),
+            controls.first(),
+            controls.last(),
+        )) {
+            page.keyboard().press("Tab")
+            assertThat(control).isFocused()
+        }
+        assertEquals(
+            dockTop,
+            controls.first().boundingBox().y,
+        )
+        assertTrue(
+            page.evaluate(
+                """() => {
+                    const box = selector => document.querySelector(selector).getBoundingClientRect();
+                    const price = box('#item-price');
+                    const units = box('#item-units');
+                    const actions = box('.content .formactions');
+                    return price.bottom < units.top && units.top >= box('.content').top &&
+                        units.bottom <= actions.top && actions.bottom <= box('.sidebar').top &&
+                        actions.left >= 0 && actions.right <= innerWidth;
+                }""",
+            ) as Boolean,
+        )
+    }
+
     @Test @Order(6)
     fun responsiveAdminDashboard() {
         val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-dashboard")

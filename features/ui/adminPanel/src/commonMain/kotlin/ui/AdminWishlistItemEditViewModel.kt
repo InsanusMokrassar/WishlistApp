@@ -146,13 +146,21 @@ class AdminWishlistItemEditViewModel(
     /**
      * Saves the wishlist item (create or update) and delegates to
      * [AdminWishlistItemEditViewInteractor.onSaved] on success.
-     * No-op when [titleState] is blank or a request is already in flight.
+     * Preserves decimal price digits while retaining numeric input such as .5 or 1e3.
+     * Blank titles prevent submission. The view disables Save during loading.
      */
     fun onSave() {
         scope.launchLoggingDropExceptions {
             val title = _titleState.value.trim()
             if (title.isBlank()) return@launchLoggingDropExceptions
-            val price = _priceState.value.trim().toDoubleOrNull()?.let { Amount(it) }
+            val priceText = _priceState.value.trim()
+            val price = priceText.toDoubleOrNull()?.let { number ->
+                try {
+                    Amount.fromString(priceText)
+                } catch (_: NumberFormatException) {
+                    Amount(number)
+                }
+            }
             val units = _priceUnitsState.value.trim()
             val description = _descriptionState.value.trim()
             val item = NewWishlistItem(
