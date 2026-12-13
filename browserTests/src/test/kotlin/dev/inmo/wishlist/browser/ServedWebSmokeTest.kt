@@ -1333,27 +1333,56 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises reservation and copy from the same public item across phone and desktop sizes. */
     @Test
     fun responsiveItemCopyPicker() {
-        val sourceList = "Synthetic hiking equipment"
-        val sourceItem = "Synthetic trail compass"
-        val owner = fixture.newContext(trace = false).use { context ->
-            val page = context.newPage()
-            val username = register(page)
-            button(page, "Settings").click()
-            uploadAvatar(page)
-            button(page, "My Lists").click()
-            button(page, "New Wishlist").first().click()
-            page.locator("#wl-title").fill(sourceList)
-            page.locator("#wl-default-units").fill("USD")
-            button(page, "Save").click()
-            page.locator(".content .listcard").getByText(sourceList).click()
-            button(page, "Add Item").first().click()
+        val sourceList = "Synthetic ceramics"
+        val sourceItem = "Handmade ceramic pour-over coffee set"
+        lateinit var owner: ResponsiveAccount
+        withPage(
+            "reservation-owner",
+            prepare = {
+                owner = prepareResponsiveAccount(
+                    it,
+                    sourceList,
+                    defaultCurrency = "USD",
+                )
+            },
+        ) {
+            _, page, _ ->
+            page.navigate(owner.wishlistUrl)
+            button(
+                page,
+                "Add Item",
+            ).first().click()
             assertThat(page.locator("#item-units")).hasValue("USD")
             page.locator("#item-title").fill(sourceItem)
-            button(page, "Save").click()
-            page.locator(".content").getByText(sourceItem).waitFor()
-            username
+            page.locator("#item-desc").fill("Speckled ivory with a matching dripper and a 600 ml carafe.")
+            page.locator("#item-price").fill("68")
+            page.locator(".priopts").getByText("High").click()
+            button(
+                page,
+                "Save",
+            ).click()
+            page.locator(".content").getByText(sourceItem).click()
+            heading(
+                page,
+                sourceItem,
+            ).waitFor()
+            button(
+                page,
+                "Edit",
+            ).waitFor()
+            assertBookingHidden(page)
+            withPage("reservation-guest") {
+                _, guest, _ ->
+                guest.navigate(page.url())
+                heading(
+                    guest,
+                    sourceItem,
+                ).waitFor()
+                assertBookingHidden(guest)
+            }
         }
         val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "item-copy")
         Files.createDirectories(screenshots)
@@ -1363,13 +1392,29 @@ class ServedWebSmokeTest {
             val spacedName = "Birthday ideas for friends and family across three generations"
             val unbrokenName = "WinterCampingEquipmentAndColdWeatherClothingChecklist"
             val destination = if (width == 375) unbrokenName else spacedName
-            withPage("item-copy-$width", hasTouch = compact, prepare = { register(it) }) { _, page, _ ->
+            val booker = "booker_" + UUID.randomUUID().toString().take(8)
+            withPage(
+                "item-copy-$width",
+                hasTouch = compact,
+                prepare = {
+                    register(
+                        it,
+                        booker,
+                    )
+                },
+            ) {
+                _, page, _ ->
                 page.setViewportSize(width, 800)
                 button(page, if (compact) "Browse" else "Discover").click()
-                page.locator(".content .person").getByText(owner).click()
+                page.locator(".content .person").getByText(owner.username).click()
                 button(page, if (compact) sourceList else "Open").click()
                 page.locator(".content").getByText(sourceItem).click()
                 assertThat(heading(page, sourceItem)).isVisible()
+                checkReservation(
+                    page,
+                    width,
+                    booker,
+                )
 
                 val pending = mutableListOf<Route>()
                 val getTargets = "**/api/wishlist/getMy"
@@ -1419,6 +1464,235 @@ class ServedWebSmokeTest {
                 assertThat(page.locator(".content").getByText(sourceItem)).isVisible()
             }
         }
+    }
+
+    /** Checks DOM absence after the owner or guest item view has finished loading. */
+    private fun assertBookingHidden(page: Page) {
+        ActiveRequests(page).waitForIdle()
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            page.setViewportSize(
+                width,
+                800,
+            )
+            assertThat(page.locator(".detail .actbar .pill")).hasCount(0)
+            assertThat(
+                button(
+                    page,
+                    "Reserve this gift",
+                ),
+            ).hasCount(0)
+            assertThat(
+                button(
+                    page,
+                    "Cancel reservation",
+                ),
+            ).hasCount(0)
+            assertThat(
+                button(
+                    page,
+                    "Copy to my wishlist",
+                ),
+            ).hasCount(0)
+        }
+    }
+
+    /** Checks the booking controls on the same public detail that hosts the Copy action. */
+    private fun checkReservation(
+        page: Page,
+        width: Int,
+        booker: String,
+    ) {
+        val requests = ActiveRequests(page)
+        page.waitForURL("**/wishlist/*/item/*")
+        val itemUrl = page.url()
+        val itemId = itemUrl.substringAfterLast('/')
+        val row = page.locator(".detail .actbar").last()
+        val reserve = button(
+            page,
+            "Reserve this gift",
+        )
+        val cancel = button(
+            page,
+            "Cancel reservation",
+        )
+        val mutations = mutableListOf<String>()
+        page.onRequest {
+            request ->
+            if (request.method() == "POST" && "/wishlistItemBooking/" in request.url()) {
+                mutations.add(request.url().substringAfter("/wishlistItemBooking/"))
+            }
+        }
+
+        /** Activates the focused action and holds its request until the button is disabled. */
+        fun activate(
+            action: Locator,
+            operation: String,
+        ) {
+            val endpoint = "**/api/wishlistItemBooking/$operation/$itemId"
+            val pending = mutableListOf<Route>()
+            page.route(endpoint) {
+                pending.add(it)
+            }
+
+            button(
+                page,
+                "Copy to my wishlist",
+            ).focus()
+            page.keyboard().press("Tab")
+            assertThat(action).isFocused()
+            assertTrue(action.evaluate("button => button.matches(':focus-visible')") as Boolean)
+            if (width < 760) {
+                assertTrue(action.boundingBox().height >= 44)
+                action.tap()
+            } else {
+                page.keyboard().press("Enter")
+            }
+            page.waitForCondition(
+                {
+                    pending.isNotEmpty()
+                },
+            )
+            assertThat(action).isDisabled()
+            pending.single().resume()
+            page.unroute(endpoint)
+        }
+
+        assertThat(reserve).isEnabled()
+        assertThat(row).hasText("Reserve this gift")
+        captureReservation(
+            page,
+            width,
+            "free",
+        )
+
+        activate(
+            reserve,
+            "book",
+        )
+        assertThat(cancel).isEnabled()
+
+        requests.waitForIdle()
+        page.reload()
+        assertThat(cancel).isEnabled()
+        val status = row.locator(".pill")
+        assertThat(status).hasText("Reserved by you")
+        captureReservation(
+            page,
+            width,
+            "mine",
+        )
+
+        val bounds = row.boundingBox()
+        val label = status.boundingBox()
+        val action = cancel.boundingBox()
+        assertTrue(label.x + label.width < action.x)
+        assertEquals(
+            label.y + label.height / 2,
+            action.y + action.height / 2,
+            2.0,
+        )
+        if (width < 760) {
+            assertEquals(
+                bounds.x + bounds.width,
+                action.x + action.width,
+                2.0,
+            )
+        }
+
+        withPage(
+            "reservation-visitor-$width",
+            prepare = {
+                val visitorRequests = ActiveRequests(it)
+                register(it)
+                visitorRequests.waitForIdle()
+            },
+        ) {
+            _, visitor, _ ->
+            visitor.setViewportSize(
+                width,
+                800,
+            )
+            visitor.navigate(itemUrl)
+            val other = visitor.locator(".detail .actbar").last()
+            assertThat(other.locator(".pill")).hasText("Reserved by someone")
+            assertThat(other).hasText("Reserved by someone")
+            assertThat(other.locator("button")).hasCount(0)
+            assertTrue(booker !in other.innerHTML())
+            captureReservation(
+                visitor,
+                width,
+                "other",
+            )
+        }
+
+        activate(
+            cancel,
+            "cancel",
+        )
+        assertThat(reserve).isEnabled()
+
+        requests.waitForIdle()
+        assertEquals(
+            listOf(
+                "book/$itemId",
+                "cancel/$itemId",
+            ),
+            mutations,
+        )
+        page.reload()
+        assertThat(reserve).isEnabled()
+    }
+
+    /** Frames the title and adjacent fields after the font and state have settled. */
+    private fun captureReservation(
+        page: Page,
+        width: Int,
+        state: String,
+    ) {
+        val directory = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "reservation",
+        )
+        Files.createDirectories(directory)
+        page.evaluate("() => document.fonts.ready.then(() => document.querySelector('.detail h1').scrollIntoView())")
+        assertShellFits(
+            page,
+            width,
+        )
+        assertThat(
+            button(
+                page,
+                "Copy to my wishlist",
+            ),
+        ).isVisible()
+        assertThat(
+            button(
+                page,
+                "Edit",
+            ),
+        ).hasCount(0)
+        assertTrue(
+            page.locator(".detail .actbar").last().evaluate(
+                """row => {
+                const bounds = row.getBoundingClientRect();
+                return row.previousElementSibling.getBoundingClientRect().bottom <= bounds.top &&
+                    bounds.bottom <= row.nextElementSibling.getBoundingClientRect().top &&
+                    [...row.querySelectorAll('button,.pill')].every(control => {
+                        const box = control.getBoundingClientRect();
+                        return box.left >= bounds.left && box.right <= bounds.right &&
+                            control.scrollWidth <= control.clientWidth;
+                    });
+            }"""
+            ) as Boolean,
+        )
+        capture(
+            page,
+            directory.resolve("$state-$width.png"),
+        )
     }
 
     private class ActiveRequests(private val page: Page) {

@@ -35,10 +35,15 @@ import org.koin.core.parameter.parametersOf
  * JS Compose-HTML read-only view for a single wishlist item (Calm Studio detail layout).
  *
  * Renders a two-column `.detail`: a `.gallery` (the item's images, or a gradient placeholder) beside a
- * column with the title, priority pill, owner Edit / visitor Copy actions, any registered
- * item-scoped extra views (e.g. booking/reserve), and the description / approximate price / links
- * fields. Composed from the shared Calm Studio components ([DetailLayout], [DetailMedia],
+ * column with the title, priority pill, owner Edit / visitor Copy actions, eligible inline views,
+ * and the description, approximate price and links. Uses shared components ([DetailLayout], [DetailMedia],
  * [DetailField], [PriceTag], [LinkRow], [ActionBar], [CalmButton]) so the Calm Studio shell CSS styles it.
+ *
+ * Only signed-in visitors who do not own the wishlist see the inline booking view.
+ * Other providers are independent of booking eligibility.
+ *
+ * @param chain Navigation chain hosting the item detail.
+ * @param config Identifies the item and its parent wishlist.
  */
 class WishlistItemView(
     chain: NavigationChain<ViewConfig>,
@@ -54,6 +59,11 @@ class WishlistItemView(
             return item?.title ?: WishlistStrings.viewItemTitle.translation()
         }
 
+    /**
+     * Renders the loaded item and its inline providers. Only [BookingConfigsProvider] waits
+     * for [WishlistItemViewModel.canCopyState] to confirm a resolved parent wishlist and
+     * a signed-in non-owner before starting the protected booking state request.
+     */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -117,12 +127,20 @@ class WishlistItemView(
                                 }
                             }
 
-                            // Each registered WishlistAdditionalConfigsProvider (e.g. booking/reserve)
-                            // is drawn inline through the shared WishlistItemAdditionalConfigView.
-                            if (viewModel.additionalConfigsProviders.isNotEmpty()) {
+                            val providers = viewModel.additionalConfigsProviders.filter {
+                                provider ->
+                                provider !is BookingConfigsProvider || canCopy
+                            }
+
+                            if (providers.isNotEmpty()) {
                                 ActionBar {
-                                    viewModel.additionalConfigsProviders.forEach { provider ->
-                                        WishlistItemAdditionalConfigView(provider, it, this@WishlistItemView)
+                                    providers.forEach {
+                                        provider ->
+                                        WishlistItemAdditionalConfigView(
+                                            provider,
+                                            it,
+                                            this@WishlistItemView,
+                                        )
                                     }
                                 }
                             }
