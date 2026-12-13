@@ -1,10 +1,12 @@
 package dev.inmo.wishlist.features.roles.server
 
 import dev.inmo.kroles.repos.RolesRepo
-import dev.inmo.micro_utils.coroutines.subscribeLoggingDropExceptions
+import dev.inmo.micro_utils.coroutines.runCatchingLogging
 import dev.inmo.micro_utils.repos.versions.VersionsRepo
 import dev.inmo.wishlist.features.users.common.repo.UsersRepo
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 /** Version-tracking key, not a schema table name. */
 private const val userRoleBackfillTableName = "users_default_role_backfill"
@@ -13,9 +15,9 @@ private const val userRoleBackfillTableName = "users_default_role_backfill"
 private const val userRoleBackfillVersion = 1
 
 /**
- * Launches creation and deletion subscriptions on [scope], then awaits the versioned backfill.
- * The dispatcher determines when launched collectors become active. Event failures are logged and
- * dropped by the subscription helper; backfill failures propagate to the startup caller.
+ * Subscribes to user creation and deletion before taking the versioned backfill snapshot.
+ * Each collector starts in the caller until the hot flow has registered the subscriber.
+ * Individual event failures are logged. Backfill failures propagate to the startup caller.
  *
  * @param usersRepo Source of live user events and the backfill snapshot.
  * @param rolesRepo Repository updated by the transition helpers.
@@ -28,11 +30,15 @@ internal suspend fun <T> startRoles(
     scope: CoroutineScope,
     versionsRepo: VersionsRepo<T>,
 ) {
-    usersRepo.newObjectsFlow.subscribeLoggingDropExceptions(scope) { user ->
-        grantDefaultRolesIfUserExists(usersRepo, rolesRepo, user)
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        usersRepo.newObjectsFlow.collect { user ->
+            user.runCatchingLogging { grantDefaultRolesIfUserExists(usersRepo, rolesRepo, user) }
+        }
     }
-    usersRepo.deletedObjectsIdsFlow.subscribeLoggingDropExceptions(scope) { userId ->
-        removeDirectUserRoles(rolesRepo, userId)
+    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+        usersRepo.deletedObjectsIdsFlow.collect { userId ->
+            userId.runCatchingLogging { removeDirectUserRoles(rolesRepo, userId) }
+        }
     }
 
     versionsRepo.setTableVersion(

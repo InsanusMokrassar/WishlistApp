@@ -556,11 +556,7 @@ class ServedWebSmokeTest {
             }
         }
         withPage("user-profile-superadmin", prepare = { page ->
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Admin Panel").waitFor()
             serveEmptyAvatar(page, visitorId)
         }) { _, page, _ ->
@@ -588,11 +584,7 @@ class ServedWebSmokeTest {
 
     @Test
     fun responsiveProfileEditor() = withPage("profile-editor") { _, page, _ ->
-        page.navigate(fixture.baseUrl)
-        button(page, "Log in").first().click()
-        page.locator("#auth-username").fill("root")
-        page.locator("#auth-password").fill(fixture.rootPassword())
-        button(page, "Submit").click()
+        loginAsRoot(page)
         button(page, "Settings").click()
         heading(page, "Edit profile").waitFor()
         val ownerId = page.locator(".content .pagehead .subline").innerText().removePrefix("#").toLong()
@@ -873,6 +865,7 @@ class ServedWebSmokeTest {
             page.setViewportSize(761, 700)
             button(page, "More").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN))
             heading(page, listTitle).waitFor()
+            requests.waitForIdle()
 
             val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "responsive-shell")
             Files.createDirectories(screenshots)
@@ -970,11 +963,7 @@ class ServedWebSmokeTest {
         trace = false,
         prepare = { page ->
             val requests = ActiveRequests(page)
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Admin Panel").waitFor()
             button(page, "Settings").click()
             heading(page, "Edit profile").waitFor()
@@ -999,6 +988,110 @@ class ServedWebSmokeTest {
         assertThat(button(page, "Admin Panel")).isEnabled()
     }
 
+    /**
+     * Enters user details through All Users and checks compact actions at 320 and 375 pixels
+     * and the populated desktop layout at 1280 pixels.
+     */
+    @Test fun adminUserDetailUsesCompactRows() {
+        val owner = "AlexandriaMontgomeryDelaCruz"
+        val wishlist = "BackcountryEquipmentAndWinterCampingChecklist"
+        withPage("admin-user-detail", prepare = { page ->
+            val requests = ActiveRequests(page)
+            register(page, owner)
+            button(page, "Log out").first().click()
+            button(page, "Log in").first().click()
+            page.locator("#auth-username").fill("root")
+            page.locator("#auth-password").fill(fixture.rootPassword())
+            button(page, "Submit").click()
+            button(page, "Admin Panel").waitFor()
+            requests.waitForIdle()
+        }) { _, page, _ ->
+            val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-user-detail")
+            Files.createDirectories(screenshots)
+            val content = page.locator(".content")
+            val back = content.getByRole(AriaRole.BUTTON, Locator.GetByRoleOptions().setName("Back").setExact(true))
+            val userRow = content.locator(".row").filter(Locator.FilterOptions().setHasText(owner))
+            val wishlistRow = content.locator(".row").filter(Locator.FilterOptions().setHasText(wishlist))
+            button(page, "Admin Panel").click()
+            content.getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("Users").setExact(true),
+            ).click()
+            assertThat(
+                heading(
+                    page,
+                    "All Users",
+                ),
+            ).isVisible()
+            userRow.click()
+            assertThat(
+                heading(
+                    page,
+                    owner,
+                ),
+            ).isVisible()
+            for (width in listOf(320, 375)) {
+                page.setViewportSize(width, 800)
+                assertThat(content.getByText("No wishlists.", Locator.GetByTextOptions().setExact(true))).isVisible()
+                val edit = button(page, "Edit")
+                val add = button(page, "Add Wishlist")
+                val usernameBox = heading(page, owner).boundingBox()
+                val sectionBox = heading(page, "Wishlists").boundingBox()
+                val addBox = add.boundingBox()
+                assertTrue(back.boundingBox().y < usernameBox.y)
+                assertTrue(edit.boundingBox().y < usernameBox.y)
+                assertTrue(addBox.x > sectionBox.x && addBox.y < sectionBox.y + sectionBox.height)
+                assertShellFits(page, width)
+                capture(page, screenshots.resolve("empty-$width.png"))
+
+                edit.click()
+                assertThat(heading(page, "Edit User")).isVisible()
+                back.click()
+                add.click()
+                assertThat(heading(page, "New Wishlist")).isVisible()
+                val ownerOption = page.locator("#wl-owner option:checked")
+                assertThat(ownerOption).containsText(owner)
+                if (width == 375) {
+                    page.locator("#wl-title").fill(wishlist)
+                    button(page, "Save").click()
+                } else {
+                    back.click()
+                }
+            }
+            for (width in listOf(320, 375, 1280)) {
+                page.setViewportSize(width, 800)
+                assertThat(wishlistRow).isVisible()
+                assertShellFits(page, width)
+                if (width == 1280) {
+                    assertTrue(button(page, "Edit").boundingBox().x > heading(page, owner).boundingBox().x)
+                } else {
+                    val label = wishlistRow.getByText(wishlist, Locator.GetByTextOptions().setExact(true))
+                    val id = wishlistRow.locator(".pill")
+                    assertTrue(label.boundingBox().x + label.boundingBox().width <= id.boundingBox().x)
+                }
+                capture(page, screenshots.resolve("populated-$width.png"))
+                wishlistRow.click()
+                assertThat(heading(page, wishlist)).isVisible()
+                back.click()
+                assertThat(heading(page, owner)).isVisible()
+                back.click()
+                assertThat(
+                    heading(
+                        page,
+                        "All Users",
+                    ),
+                ).isVisible()
+                userRow.click()
+                assertThat(
+                    heading(
+                        page,
+                        owner,
+                    ),
+                ).isVisible()
+            }
+        }
+    }
+
     @Test @Order(6)
     fun responsiveAdminDashboard() {
         val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-dashboard")
@@ -1018,11 +1111,7 @@ class ServedWebSmokeTest {
             val compact = width < 1280
             withPage("admin-dashboard-$width", trace = false, prepare = { page ->
                 val requests = ActiveRequests(page)
-                page.navigate(fixture.baseUrl)
-                button(page, "Log in").first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(page, "Submit").click()
+                loginAsRoot(page)
                 button(page, "Admin Panel").waitFor()
                 requests.waitForIdle()
             }) { _, page, errors ->
@@ -1144,11 +1233,7 @@ class ServedWebSmokeTest {
         for (width in listOf(320, 375, 1280)) {
             withPage("admin-users-$width", prepare = { page ->
                 val requests = ActiveRequests(page)
-                page.navigate(fixture.baseUrl)
-                button(page, "Log in").first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(page, "Submit").click()
+                loginAsRoot(page)
                 button(page, "Admin Panel").waitFor()
                 requests.waitForIdle()
             }) { _, page, _ ->
@@ -1217,16 +1302,13 @@ class ServedWebSmokeTest {
         val itemTitle = "All-weather backpack with removable daypack and padded shoulder straps"
         fixture.newContext(trace = false).use { context ->
             val page = context.newPage()
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Settings").click()
             uploadAvatar(page)
         }
         val owner = fixture.newContext(trace = false).use { context ->
             val page = context.newPage()
+            val requests = ActiveRequests(page)
             val username = register(page)
             button(page, "Settings").click()
             uploadAvatar(page)
@@ -1237,6 +1319,8 @@ class ServedWebSmokeTest {
             button(page, "Save").click()
             page.locator(".content .listcard").getByText(listTitle).click()
             button(page, "Add Item").first().click()
+            page.locator("#item-title").waitFor()
+            requests.waitForIdle()
             assertThat(page.locator("#item-units")).hasValue("USD")
             page.locator("#item-title").fill(itemTitle)
             button(page, "Save").click()
@@ -1596,6 +1680,340 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises the owner index through real creation and selection at compact and desktop widths. */
+    @Test
+    fun responsiveWishlistIndex() {
+        val titles = listOf(
+            "Our first apartment — kitchen, lighting and plants",
+            "TravelMug<gift>AndAnExtraLongUnbrokenWishlistTitleForNarrowScreens",
+            "Birthday ideas",
+            "Books for the cabin",
+            "Weekend hikes",
+        )
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "wishlist-index",
+        )
+        Files.createDirectories(screenshots)
+        val username = "Maya Bennett"
+        var ownerId = 0L
+        withPage(
+            "wishlist-index",
+            hasTouch = true,
+            prepare = { page ->
+                register(
+                    page,
+                    username,
+                )
+                ownerId = uploadDirectoryAvatar(page)
+                button(
+                    page,
+                    "My Lists",
+                ).click()
+            },
+        ) { _, page, _ ->
+            fun indexButton(name: String) = page.locator(".content").getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName(name).setExact(true),
+            )
+            val create = page.locator(".content .pagehead").getByRole(
+                AriaRole.BUTTON,
+                Locator.GetByRoleOptions().setName("New Wishlist").setExact(true),
+            )
+            val tile = page.locator(".content button.listcard.new")
+            for (width in listOf(
+                    320,
+                    375,
+                )) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                button(
+                    page,
+                    "Home",
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "$username's Wishlists",
+                    ),
+                ).isVisible()
+                assertThat(
+                    heading(
+                        page,
+                        "No wishlists yet",
+                    ),
+                ).isVisible()
+                assertThat(create).hasCount(1)
+                capture(
+                    page,
+                    screenshots.resolve("empty-$width.png"),
+                )
+                create.click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Wishlist",
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Cancel",
+                ).click()
+            }
+            for (title in titles) {
+                create.click()
+                page.locator("#wl-title").fill(title)
+                button(
+                    page,
+                    "Save",
+                ).click()
+                assertThat(indexButton(title)).isVisible()
+            }
+            // Traverse the visible header actions and wishlist buttons in fixture order.
+            fun checkTraversal() {
+                val rows = page.locator(".content button.listcard:not(.new)")
+                assertThat(rows).hasCount(titles.size)
+                assertEquals(
+                    titles,
+                    rows.locator(".c").allTextContents(),
+                )
+                val controls = listOf(
+                    "New Wishlist",
+                    "Profile",
+                ) + titles
+                indexButton("Profile").focus()
+                page.keyboard().press("Shift+Tab")
+                for ((index, name) in controls.withIndex()) {
+                    val control = if (name == "New Wishlist") create else indexButton(name)
+                    assertThat(control).isFocused()
+                    assertThat(control).isVisible()
+                    assertThat(control).hasCSS(
+                        "outline-style",
+                        "solid",
+                    )
+                    assertThat(control).hasCSS(
+                        "outline-width",
+                        "2px",
+                    )
+                    if (index < controls.lastIndex) {
+                        page.keyboard().press("Tab")
+                    }
+                }
+            }
+            for (width in listOf(
+                    320,
+                    375,
+                    1280,
+                )) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                assertThat(
+                    heading(
+                        page,
+                        "$username's Wishlists",
+                    ),
+                ).isVisible()
+                checkTraversal()
+                create.focus()
+                page.keyboard().press("Enter")
+                assertThat(
+                    heading(
+                        page,
+                        "New Wishlist",
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Cancel",
+                ).click()
+                indexButton(titles[0]).focus()
+                page.keyboard().press("Space")
+                assertThat(
+                    heading(
+                        page,
+                        titles[0],
+                    ),
+                ).isVisible()
+                if (width <= 760) {
+                    page.locator(".crumbDisclosure").click()
+                    page.locator(".crumbParents button").last().click()
+                } else {
+                    page.locator(".desktopCrumbs .crumb > a").last().click()
+                }
+                assertThat(
+                    heading(
+                        page,
+                        "$username's Wishlists",
+                    ),
+                ).isVisible()
+                assertThat(page.locator(".content button.listcard:not(.new)")).hasCount(titles.size)
+                val longRow = indexButton(titles[1])
+                assertThat(longRow).isVisible()
+                assertThat(longRow.locator(".c")).hasText(titles[1])
+                assertThat(longRow).hasCSS(
+                    "display",
+                    if (width <= 760) "grid" else "flex",
+                )
+                val gift = longRow.locator(".cover svg")
+                if (width <= 760) {
+                    assertThat(gift).isVisible()
+                    assertTrue(gift.boundingBox().width >= 20.0)
+                    assertTrue(create.boundingBox().height >= 44.0)
+                } else {
+                    assertThat(gift).isHidden()
+                }
+                assertTrue(longRow.evaluate("row => row.scrollWidth <= row.clientWidth") as Boolean)
+                if (width <= 760) {
+                    assertThat(create).hasCount(1)
+                }
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("populated-$width.png"),
+                )
+                create.click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Wishlist",
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Cancel",
+                ).click()
+                indexButton("Profile").click()
+                page.waitForURL("${fixture.baseUrl}/user/$ownerId")
+                assertThat(
+                    heading(
+                        page,
+                        username,
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    if (width <= 760) "Home" else "My Lists",
+                ).click()
+                for ((index, title) in titles.take(2).withIndex()) {
+                    val row = indexButton(title)
+                    assertThat(row).isVisible()
+                    if (width <= 760 && index == 0) {
+                        row.tap()
+                    } else {
+                        row.focus()
+                        assertThat(row).isFocused()
+                        row.press("Enter")
+                    }
+                    assertThat(
+                        heading(
+                            page,
+                            title,
+                        ),
+                    ).isVisible()
+                    button(
+                        page,
+                        if (width <= 760) "Home" else "My Lists",
+                    ).click()
+                }
+            }
+            for (width in listOf(
+                    760,
+                    761,
+                )) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                assertThat(indexButton(titles[0])).hasCSS(
+                    "display",
+                    if (width == 760) "grid" else "flex",
+                )
+                if (width == 760) {
+                    assertThat(tile).isHidden()
+                } else {
+                    assertThat(tile).isVisible()
+                    tile.click()
+                    assertThat(
+                        heading(
+                            page,
+                            "New Wishlist",
+                        ),
+                    ).isVisible()
+                    button(
+                        page,
+                        "Cancel",
+                    ).click()
+                }
+            }
+            for (width in listOf(
+                    761,
+                    1280,
+                )) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                for (key in listOf(
+                        "Enter",
+                        "Space",
+                    )) {
+                    indexButton(titles.last()).focus()
+                    page.keyboard().press("Tab")
+                    assertThat(tile).isFocused()
+                    assertThat(tile).hasAccessibleName("New Wishlist")
+                    assertThat(tile).hasCSS(
+                        "outline-style",
+                        "solid",
+                    )
+                    assertThat(tile).hasCSS(
+                        "outline-width",
+                        "2px",
+                    )
+                    page.keyboard().press(key)
+                    assertThat(
+                        heading(
+                            page,
+                            "New Wishlist",
+                        ),
+                    ).isVisible()
+                    button(
+                        page,
+                        "Cancel",
+                    ).click()
+                }
+                capture(
+                    page,
+                    screenshots.resolve("tile-$width.png"),
+                )
+            }
+            for (width in listOf(
+                    320,
+                    375,
+                    760,
+                )) {
+                page.setViewportSize(
+                    1280,
+                    800,
+                )
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                assertThat(tile).isHidden()
+                indexButton(titles.last()).focus()
+                page.keyboard().press("Tab")
+                assertTrue(tile.evaluate("tile => document.activeElement !== tile") as Boolean)
+            }
+        }
+    }
+
     private class ActiveRequests(private val page: Page) {
         private val pending = mutableSetOf<Request>()
         private var lastActivity = System.nanoTime()
@@ -1870,6 +2288,16 @@ class ServedWebSmokeTest {
                         : sidebar.right <= main.left + 1 && sidebar.bottom <= innerHeight);
             }"""
         ) as Boolean, "Shell and content must fit at ${width}px")
+    }
+
+    /** Waits for guest configuration before opening the initial desktop root login. */
+    private fun loginAsRoot(page: Page) {
+        page.navigate(fixture.baseUrl)
+        button(page, "Register").first().waitFor()
+        button(page, "Log in").first().click()
+        page.locator("#auth-username").fill("root")
+        page.locator("#auth-password").fill(fixture.rootPassword())
+        button(page, "Submit").click()
     }
 
     private fun register(
