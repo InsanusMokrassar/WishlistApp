@@ -1121,6 +1121,441 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises admin wishlist detail actions against isolated synthetic records at each supported width. */
+    @Test
+    fun responsiveAdminWishlistDetail() {
+        val title = "Camping equipment"
+        val longItem = "An exceptionally long waterproof backpack for extended mountain camping trips"
+        val wishlist = """{"id":5101,"userId":6101,"title":"$title","defaultPriceUnits":"USD"}"""
+        val first = """{"id":7101,"wishlistId":5101,"title":"$longItem","amount":1,"approximatePrice":{"integerPart":49,"decimalPart":5,"negative":false},"priceUnits":"USD","links":[],"description":"","priority":50,"imageIds":[]}"""
+        val sibling = """{"id":7102,"wishlistId":5101,"title":"Sleeping bag","amount":1,"approximatePrice":null,"priceUnits":"","links":[],"description":"","priority":0,"imageIds":[]}"""
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "admin-wishlist-detail",
+        )
+        Files.createDirectories(screenshots)
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            withPage(
+                "admin-wishlist-detail-$width",
+                prepare = { page ->
+                    val requests = ActiveRequests(page)
+                    page.navigate(fixture.baseUrl)
+                    button(
+                        page,
+                        "Log in",
+                    ).first().click()
+                    page.locator("#auth-username").fill("root")
+                    page.locator("#auth-password").fill(fixture.rootPassword())
+                    button(
+                        page,
+                        "Submit",
+                    ).click()
+                    button(
+                        page,
+                        "Admin Panel",
+                    ).waitFor()
+                    requests.waitForIdle()
+                },
+            ) { _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                var items = "[]"
+                val deletedIds = mutableListOf<String>()
+                val listIds = mutableListOf<String>()
+                val pendingLists = mutableListOf<Route>()
+                val pendingDeletes = mutableListOf<Route>()
+                var holdInitialList = width < 760
+                var createdBody = ""
+                var wishlistBody = wishlist
+                var wishlistUpdateId = ""
+                var wishlistUpdateBody = ""
+                var itemUpdateId = ""
+                var itemUpdateBody = ""
+                fun json(
+                    route: Route,
+                    body: String,
+                ) {
+                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+                }
+                page.route("**/api/admin/wishlists/getAll") { route ->
+                    json(
+                        route,
+                        "[$wishlistBody]",
+                    )
+                }
+                page.route("**/api/admin/wishlists/getById/5101") { route ->
+                    json(
+                        route,
+                        wishlistBody,
+                    )
+                }
+                page.route("**/api/admin/wishlists/getByUserId/6101") { route ->
+                    json(
+                        route,
+                        "[$wishlistBody]",
+                    )
+                }
+                page.route("**/api/admin/users/getAll") { route ->
+                    json(
+                        route,
+                        """[{"id":6101,"username":"Synthetic owner","email":null}]""",
+                    )
+                }
+                page.route("**/api/admin/users/getById/6101") { route ->
+                    json(
+                        route,
+                        """{"id":6101,"username":"Synthetic owner","email":null}""",
+                    )
+                }
+                page.route("**/api/admin/wishlistItems/getByWishlistId/5101") { route ->
+                    listIds.add(route.request().url().substringAfterLast("/"))
+                    if (holdInitialList) {
+                        pendingLists.add(route)
+                    } else {
+                        json(
+                            route,
+                            items,
+                        )
+                    }
+                }
+                page.route("**/api/admin/wishlists/update/*") { route ->
+                    wishlistUpdateId = route.request().url().substringAfterLast("/")
+                    wishlistUpdateBody = route.request().postData()
+                    wishlistBody = wishlist.replace(
+                        title,
+                        "Updated camping equipment",
+                    )
+                    route.fulfill(Route.FulfillOptions().setStatus(200))
+                }
+                page.route("**/api/admin/wishlistItems/update/*") { route ->
+                    itemUpdateId = route.request().url().substringAfterLast("/")
+                    itemUpdateBody = route.request().postData()
+                    val updatedItem = first.replace(
+                        longItem,
+                        "Updated backpack",
+                    )
+                    items = "[$updatedItem,$sibling]"
+                    route.fulfill(Route.FulfillOptions().setStatus(200))
+                }
+                page.route("**/api/admin/wishlistItems/delete/*") { route ->
+                    deletedIds.add(route.request().url().substringAfterLast("/"))
+                    if (deletedIds.size == 1) {
+                        pendingDeletes.add(route)
+                    } else {
+                        items = "[$sibling]"
+                        route.fulfill(Route.FulfillOptions().setStatus(200))
+                    }
+                }
+                page.route("**/api/admin/wishlistItems/create") { route ->
+                    createdBody = route.request().postData()
+                    items = "[$first]"
+                    json(
+                        route,
+                        first,
+                    )
+                }
+                if (width < 760) button(
+                    page,
+                    "More",
+                ).click()
+                button(
+                    page,
+                    "Admin Panel",
+                ).click()
+                heading(
+                    page,
+                    "Admin Panel",
+                ).waitFor()
+                val content = page.locator(".content")
+                fun contentButton(name: String) =
+                    content.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName(name).setExact(true),
+                    )
+                if (width == 375) {
+                    content.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Users").setExact(true),
+                    ).click()
+                    heading(
+                        page,
+                        "All Users",
+                    ).waitFor()
+                    content.getByText(
+                        "Synthetic owner",
+                        Locator.GetByTextOptions().setExact(true),
+                    ).click()
+                    heading(
+                        page,
+                        "Synthetic owner",
+                    ).waitFor()
+                } else {
+                    content.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Wishlists").setExact(true),
+                    ).click()
+                    heading(
+                        page,
+                        "All Wishlists",
+                    ).waitFor()
+                }
+                content.getByText(
+                    title,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                heading(
+                    page,
+                    title,
+                ).waitFor()
+                if (width < 760) {
+                    page.waitForCondition {
+                        pendingLists.isNotEmpty()
+                    }
+                    assertThat(content.getByText("Loading...")).isVisible()
+                    assertThat(content.getByText("No items.")).hasCount(0)
+                    assertThat(contentButton("Add Item")).hasCount(0)
+                    assertThat(contentButton("Delete")).hasCount(0)
+                    capture(
+                        page,
+                        screenshots.resolve("loading-$width.png"),
+                    )
+                    holdInitialList = false
+                    while (pendingLists.isNotEmpty()) {
+                        json(
+                            pendingLists.removeAt(0),
+                            items,
+                        )
+                    }
+                    assertThat(content.getByText("Loading...")).hasCount(0)
+                }
+                assertThat(content.getByText("No items.")).isVisible()
+                assertThat(content.getByText("user #6101")).isVisible()
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("empty-$width.png"),
+                )
+
+                button(
+                    page,
+                    "Add Item",
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Item",
+                    ),
+                ).isVisible()
+                assertThat(page.locator("#item-title")).hasValue("")
+                page.locator("#item-title").fill(longItem)
+                contentButton("Save").click()
+                assertThat(
+                    content.getByText(
+                        longItem,
+                        Locator.GetByTextOptions().setExact(true),
+                    ),
+                ).isVisible()
+                assertTrue(
+                    createdBody.contains("\"wishlistId\":5101"),
+                    "New item must target the current wishlist",
+                )
+
+                items = "[$first,$sibling]"
+                contentButton("Back").click()
+                heading(
+                    page,
+                    if (width == 375) "Synthetic owner" else "All Wishlists",
+                ).waitFor()
+                content.getByText(
+                    title,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                val firstRow = content.locator(".row").filter(Locator.FilterOptions().setHasText(longItem))
+                val siblingRow = content.locator(".row").filter(Locator.FilterOptions().setHasText("Sleeping bag"))
+                assertThat(firstRow).isVisible()
+                assertThat(siblingRow).isVisible()
+                assertThat(firstRow.getByText("49.5 USD")).isVisible()
+                assertThat(
+                    firstRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Edit").setExact(true),
+                    ),
+                ).isVisible()
+                assertThat(
+                    firstRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                    ),
+                ).isVisible()
+                if (width < 760) {
+                    val itemTitle = firstRow.locator("h3")
+                    val edit = firstRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Edit").setExact(true),
+                    )
+                    val delete = firstRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                    )
+                    assertTrue(
+                        itemTitle.boundingBox().let {
+                            it.y + it.height
+                        } <= edit.boundingBox().y,
+                    )
+                    assertTrue(
+                        itemTitle.evaluate("""el => {
+                        const range = document.createRange();
+                        range.selectNodeContents(el);
+                        return range.getClientRects().length > 1;
+                    }""") as Boolean,
+                    )
+                    assertTrue(
+                        firstRow.evaluate("""row => [row, ...row.querySelectorAll("*")].every(
+                        el => el.scrollWidth <= el.clientWidth + 1
+                    )""") as Boolean,
+                    )
+                    edit.focus()
+                    assertThat(edit).isFocused()
+                    page.keyboard().press("Tab")
+                    assertThat(delete).isFocused()
+                }
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("populated-$width.png"),
+                )
+
+                content.locator(".pagehead").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Edit Wishlist").setExact(true),
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "Edit Wishlist",
+                    ),
+                ).isVisible()
+                assertThat(page.locator("#wl-title")).hasValue(title)
+                page.locator("#wl-title").fill("Updated camping equipment")
+                contentButton("Save").click()
+                assertThat(
+                    heading(
+                        page,
+                        "Updated camping equipment",
+                    ),
+                ).isVisible()
+                assertEquals(
+                    "5101",
+                    wishlistUpdateId,
+                )
+                assertTrue(wishlistUpdateBody.contains("\"title\":\"Updated camping equipment\""))
+                assertThat(firstRow).isVisible()
+                firstRow.getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Edit").setExact(true),
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "Edit Item",
+                    ),
+                ).isVisible()
+                assertThat(page.locator("#item-title")).hasValue(longItem)
+                page.locator("#item-title").fill("Updated backpack")
+                contentButton("Save").click()
+                val updatedRow = content.locator(".row").filter(Locator.FilterOptions().setHasText("Updated backpack"))
+                assertThat(updatedRow).isVisible()
+                assertEquals(
+                    "7101",
+                    itemUpdateId,
+                )
+                assertTrue(itemUpdateBody.contains("\"title\":\"Updated backpack\""))
+                assertTrue(itemUpdateBody.contains("\"wishlistId\":5101"))
+                val listsBeforeDelete = listIds.size
+                updatedRow.getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                ).click()
+                page.waitForCondition {
+                    pendingDeletes.isNotEmpty()
+                }
+                assertThat(content.getByText("Loading...")).isVisible()
+                assertThat(contentButton("Add Item")).hasCount(0)
+                assertThat(contentButton("Delete")).hasCount(0)
+                assertThat(content.getByText("No items.")).hasCount(0)
+                if (width < 760) {
+                    capture(
+                        page,
+                        screenshots.resolve("delete-loading-$width.png"),
+                    )
+                }
+                pendingDeletes.removeAt(0).fulfill(Route.FulfillOptions().setStatus(300))
+                page.waitForCondition {
+                    listIds.size > listsBeforeDelete
+                }
+                assertThat(content.getByText("Loading...")).hasCount(0)
+                assertThat(updatedRow).isVisible()
+                assertThat(siblingRow).isVisible()
+                assertThat(
+                    updatedRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Edit").setExact(true),
+                    ),
+                ).isVisible()
+                assertThat(
+                    updatedRow.getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                    ),
+                ).isVisible()
+                assertEquals(
+                    "5101",
+                    listIds.last(),
+                )
+                val listsBeforeRetry = listIds.size
+                updatedRow.getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Delete").setExact(true),
+                ).click()
+                page.waitForCondition {
+                    listIds.size > listsBeforeRetry
+                }
+                assertThat(updatedRow).hasCount(0)
+                assertThat(siblingRow).isVisible()
+                assertEquals(
+                    listOf(
+                        "7101",
+                        "7101",
+                    ),
+                    deletedIds,
+                )
+                assertEquals(
+                    "5101",
+                    listIds.last(),
+                )
+                contentButton("Back").click()
+                assertThat(
+                    heading(
+                        page,
+                        if (width == 375) "Synthetic owner" else "All Wishlists",
+                    ),
+                ).isVisible()
+            }
+        }
+    }
+
     /** Exercises a four-level trail before other tests add accounts to the shared directory. */
     @Test @Order(0) fun compactBreadcrumbsReachEveryParent() {
         val listTitle = "Outdoor equipment for long-distance camping and hiking trips"

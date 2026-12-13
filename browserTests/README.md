@@ -10,6 +10,8 @@ This module owns Playwright checks against the Web bundle served by a disposable
 
 The continuous item-editor journey checks creation and editing at 320, 375 and 1280 CSS pixels. It covers attachments, confirmations, price preview and persistence, and owner and visitor controls.
 
+The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
+
 ## Architecture Notes
 
 The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
