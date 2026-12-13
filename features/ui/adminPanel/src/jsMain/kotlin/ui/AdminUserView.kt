@@ -13,8 +13,8 @@ import dev.inmo.wishlist.features.common.client.ui.components.CalmButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonVariant
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.ListRow
-import dev.inmo.wishlist.features.common.client.ui.components.PageHead
 import dev.inmo.wishlist.features.common.client.ui.components.RowsList
+import dev.inmo.wishlist.features.common.client.ui.components.ScreenTitle
 import dev.inmo.wishlist.features.common.client.ui.components.Subline
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
@@ -48,22 +48,24 @@ class AdminUserView(
         val loading by viewModel.loadingState.collectAsState()
 
         ContentColumn {
-            PageHead(
-                title = user?.username?.string ?: "#${config.userId.long}",
-                actions = {
+            Div({ classes(CalmStudioStyleSheet.pagehead, CalmStudioStyleSheet.adminUserHeading) }) {
+                Div {
+                    ScreenTitle(user?.username?.string ?: "#${config.userId.long}")
+                }
+                Div({ classes(CalmStudioStyleSheet.acts) }) {
                     BackButton(AdminPanelStrings.backButton.translation()) { viewModel.onBack() }
                     CalmButton(
                         text = AdminPanelStrings.editButton.translation(),
                         onClick = { viewModel.onEditUser() },
                         variant = CalmButtonVariant.Primary,
                     )
-                },
-            )
+                }
+            }
 
             if (loading) {
                 Subline(AdminPanelStrings.loading.translation())
             } else {
-                Div({ classes(CalmStudioStyleSheet.sectionhead) }) {
+                Div({ classes(CalmStudioStyleSheet.sectionhead, CalmStudioStyleSheet.adminUserWishlistsHeading) }) {
                     H2 { Text(AdminPanelStrings.userWishlistsSection.translation()) }
                     CalmButton(
                         text = AdminPanelStrings.addWishlistForUserButton.translation(),
@@ -76,8 +78,10 @@ class AdminUserView(
                     RowsList {
                         wishlists.forEach { wishlist ->
                             ListRow(onSelect = { viewModel.onOpenWishlist(wishlist.id) }) {
-                                Span { Text(wishlist.title) }
-                                Span({ classes(CalmStudioStyleSheet.pill) }) { Text("#${wishlist.id.long}") }
+                                Span({ classes(CalmStudioStyleSheet.adminUserWishlistLabel) }) {
+                                    Span { Text(wishlist.title) }
+                                    Span({ classes(CalmStudioStyleSheet.pill) }) { Text("#${wishlist.id.long}") }
+                                }
                             }
                         }
                     }
