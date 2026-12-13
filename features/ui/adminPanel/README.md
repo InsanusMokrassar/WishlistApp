@@ -10,6 +10,8 @@ Admin panel UI scenario. Full CRUD for users, wishlists, and wishlist items via 
 
 On the Web dashboard, the Users and Wishlists shortcuts share a row below the title in the compact shell and sit alongside the title on desktop. The Recent users panel shows up to five registrations ordered by descending database-assigned ID. Each button opens that user's admin details. The Users shortcut opens the full directory. The SMTP panel appears below the user section and shows delivery availability or the test form and its feedback.
 
+On compact Web screens, the user editor keeps Back and Save in a fixed row above the navigation bar. On desktop, Back stays in the header and Save appears below the form fields. Creating a user requires a username and password. Editing an existing user changes only the username. If you select Back with unsaved changes, the editor asks whether to discard them. Cancel keeps your edits.
+
 ## Routes
 
 No server routes — UI-only feature. Consumes `features/admin/client` via `AdminFeature` and `features/email/client` via `EmailFeature`.

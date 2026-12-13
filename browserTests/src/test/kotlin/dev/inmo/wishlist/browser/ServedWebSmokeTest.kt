@@ -2238,6 +2238,396 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Finds an exactly named button in the editor journey. */
+    private fun Page.editorButton(name: String) = button(
+        this,
+        name,
+    )
+
+    /** Finds an exactly named heading in the editor journey. */
+    private fun Page.editorHeading(name: String) = heading(
+        this,
+        name,
+    )
+
+    /** Covers the real admin user mutations and responsive action placement with disposable users. */
+    @Test
+    fun responsiveAdminUserEditor() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "admin-user-editor",
+        )
+        Files.createDirectories(screenshots)
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            withPage(
+                "admin-user-editor-$width",
+                trace = false,
+                prepare = {
+                    page ->
+                    page.navigate(fixture.baseUrl)
+                    page.editorButton("Log in").first().click()
+                    page.locator("#auth-username").fill("root")
+                    page.locator("#auth-password").fill(fixture.rootPassword())
+                    page.editorButton("Submit").click()
+                    page.editorButton("Admin Panel").waitFor()
+                },
+            ) {
+                _, page, _ ->
+                val name = "editor_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+                val renamed = "${name}_edited"
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                if (width <= 760) {
+                    page.editorButton("More").click()
+                }
+                page.editorButton("Admin Panel").click()
+                page.editorHeading("Admin Panel").waitFor()
+                page.locator(".content").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Users").setExact(true),
+                ).click()
+                page.editorButton("Add User").click()
+                val username = page.locator("#user-username")
+                val password = page.locator("#user-password")
+                val save = page.locator(".content button:visible:text-is(\"Save\")")
+                val back = page.locator(".content button:visible:text-is(\"Back\")")
+                assertThat(save).isDisabled()
+                assertEquals(
+                    "password",
+                    password.getAttribute("type"),
+                )
+                username.fill(name)
+                password.fill("SyntheticBrowser!42")
+                assertThat(save).isEnabled()
+                capture(
+                    page,
+                    screenshots.resolve("create-$width.png"),
+                )
+                if (width <= 760) {
+                    username.focus()
+                    page.keyboard().press("Tab")
+                    assertThat(password).isFocused()
+                    page.keyboard().press("Tab")
+                    assertThat(back).isFocused()
+                    page.keyboard().press("Tab")
+                    assertThat(save).isFocused()
+                }
+                if (width <= 760) {
+                    assertTrue(save.evaluate("(button) => getComputedStyle(button.parentElement).position === 'fixed' && Math.abs(button.parentElement.getBoundingClientRect().bottom - document.querySelector('.sidebar').getBoundingClientRect().top) < 2") as Boolean)
+                    assertEquals(
+                        0.35,
+                        back.boundingBox().width / (width - 24.0 - 10.0),
+                        0.02,
+                    )
+                    assertThat(page.editorButton("More")).isInViewport()
+                    assertTrue(page.editorButton("More").evaluate("(button) => { const r = button.getBoundingClientRect(); return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }") as Boolean)
+                } else {
+                    assertThat(page.locator("#admin-user-actions")).isHidden()
+                    assertThat(page.locator(".pagehead button:visible:text-is(\"Back\")")).isVisible()
+                    assertThat(page.locator(".formactions button:visible:text-is(\"Save\")")).isVisible()
+                }
+                back.click()
+                assertThat(page.getByRole(
+                    AriaRole.DIALOG,
+                    Page.GetByRoleOptions().setName("Discard changes?"),
+                )).isVisible()
+                assertThat(page.editorButton("Cancel")).isFocused()
+                page.keyboard().press("Shift+Tab")
+                assertThat(page.editorButton("Confirm")).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(page.editorButton("Cancel")).isFocused()
+                capture(
+                    page,
+                    screenshots.resolve("confirmation-$width.png"),
+                )
+                page.editorButton("Cancel").click()
+                assertThat(back).isFocused()
+                assertThat(username).hasValue(name)
+                back.click()
+                page.editorButton("Confirm").click()
+                assertThat(page.editorHeading("All Users")).isVisible()
+                page.editorButton("Add User").click()
+                username.fill(name)
+                password.fill("SyntheticBrowser!42")
+                if (width <= 760) {
+                    page.setViewportSize(
+                        width,
+                        400,
+                    )
+                    password.focus()
+                    assertThat(password).isInViewport()
+                    assertThat(save).isInViewport()
+                    page.waitForFunction("""() => {
+                        const input = document.querySelector('#user-password');
+                        const footer = document.querySelector('#admin-user-actions');
+                        return input.getBoundingClientRect().bottom <= footer.getBoundingClientRect().top;
+                    }""")
+                    capture(
+                        page,
+                        screenshots.resolve("short-$width.png"),
+                    )
+                    page.setViewportSize(
+                        width,
+                        800,
+                    )
+                }
+                save.click()
+                assertThat(page.editorHeading("All Users")).isVisible()
+                page.locator(".content").getByText(
+                    name,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                assertThat(page.editorHeading(name)).isVisible()
+                page.editorButton("Edit").click()
+                assertThat(username).hasValue(name)
+                assertThat(password).hasCount(0)
+                username.fill(renamed)
+                capture(
+                    page,
+                    screenshots.resolve("edit-$width.png"),
+                )
+                back.click()
+                page.editorButton("Cancel").click()
+                assertThat(username).hasValue(renamed)
+                save.click()
+                assertThat(page.editorHeading(renamed)).isVisible()
+                page.editorButton("Edit").click()
+                assertThat(username).hasValue(renamed)
+                username.fill("${renamed}_discard")
+                back.click()
+                page.editorButton("Confirm").click()
+                assertThat(page.editorHeading(renamed)).isVisible()
+            }
+        }
+    }
+
+    /** Checks pending, failed and retried mutations and adjacent navigation with disposable users. */
+    @Test
+    fun responsiveAdminUserEditorPendingAndRetry() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "admin-user-editor",
+        )
+        Files.createDirectories(screenshots)
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            fixture.newContext(
+                hasTouch = true,
+                trace = false,
+            ).use {
+                    context ->
+                val page = context.newPage()
+
+                page.navigate(fixture.baseUrl)
+                page.editorButton("Log in").first().click()
+                page.locator("#auth-username").fill("root")
+                page.locator("#auth-password").fill(fixture.rootPassword())
+                page.editorButton("Submit").click()
+                page.editorButton("Admin Panel").waitFor()
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                if (width <= 760) {
+                    page.editorButton("More").click()
+                }
+                page.editorButton("Admin Panel").click()
+                page.locator(".content").getByRole(
+                    AriaRole.BUTTON,
+                    Locator.GetByRoleOptions().setName("Users").setExact(true),
+                ).click()
+                val creates = mutableListOf<Route>()
+                val updates = mutableListOf<Route>()
+                page.route("**/api/admin/users/create") {
+                    route ->
+                    creates.add(route)
+                }
+                page.route("**/api/admin/users/setUsername/*") {
+                    route ->
+                    updates.add(route)
+                }
+                val username = page.locator("#user-username")
+                val password = page.locator("#user-password")
+                val save = page.locator(".content button:visible:text-is(\"Save\")")
+                val back = page.locator(".content button:visible:text-is(\"Back\")")
+                page.editorButton("Add User").click()
+                back.click()
+                assertThat(page.editorHeading("All Users")).isVisible()
+                assertEquals(
+                    0,
+                    creates.size,
+                )
+                page.editorButton("Add User").click()
+                val name = "retry_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+                val renamed = "${name}_edited"
+                username.fill(name)
+                password.fill("SyntheticBrowser!42")
+                if (width <= 760) {
+                    username.focus()
+                    page.setViewportSize(
+                        1000,
+                        800,
+                    )
+                    assertThat(username).isFocused()
+                    assertThat(username).hasValue(name)
+                    assertEquals(
+                        1,
+                        save.count(),
+                    )
+                    assertEquals(
+                        1,
+                        back.count(),
+                    )
+                    page.setViewportSize(
+                        width,
+                        800,
+                    )
+                    assertThat(username).isFocused()
+                    assertEquals(
+                        1,
+                        save.count(),
+                    )
+                    assertEquals(
+                        1,
+                        back.count(),
+                    )
+                    for (field in listOf(
+                        username,
+                        password,
+                    )) {
+                        field.focus()
+                        page.setViewportSize(
+                            width,
+                            400,
+                        )
+                        assertThat(field).isFocused()
+                        assertThat(field).isInViewport()
+                        assertThat(save).isInViewport()
+                        page.waitForFunction("""() => {
+                            const input = document.activeElement.getBoundingClientRect();
+                            const footer = document.querySelector('#admin-user-actions').getBoundingClientRect();
+                            return input.bottom <= footer.top;
+                        }""")
+                        page.setViewportSize(
+                            width,
+                            800,
+                        )
+                        assertThat(field).isFocused()
+                    }
+                    page.evaluate("document.body.style.zoom = '1.25'")
+                    password.focus()
+                    assertThat(password).isFocused()
+                    assertThat(password).isInViewport()
+                    assertThat(save).isInViewport()
+                    page.waitForFunction("""() => {
+                        const input = document.activeElement.getBoundingClientRect();
+                        const footer = document.querySelector('#admin-user-actions').getBoundingClientRect();
+                        return input.bottom <= footer.top;
+                    }""")
+                    page.keyboard().press("Tab")
+                    assertThat(back).isFocused()
+                    page.keyboard().press("Tab")
+                    assertThat(save).isFocused()
+                    capture(
+                        page,
+                        screenshots.resolve("zoom-$width.png"),
+                    )
+                    page.evaluate("document.body.style.zoom = ''")
+                }
+                back.click()
+                val dialog = page.getByRole(AriaRole.DIALOG)
+                assertThat(dialog).isVisible()
+                assertThat(page.locator("#admin-user-editor")).hasAttribute(
+                    "inert",
+                    "",
+                )
+                val bounds = save.boundingBox()
+                page.mouse().click(
+                    bounds.x + bounds.width / 2,
+                    bounds.y + bounds.height / 2,
+                )
+                assertEquals(
+                    0,
+                    creates.size,
+                )
+                assertThat(dialog).hasCount(0)
+                assertThat(back).isFocused()
+                save.click()
+                page.waitForCondition {
+                    creates.isNotEmpty()
+                }
+                assertThat(save).isDisabled()
+                assertThat(username).isDisabled()
+                assertThat(password).isDisabled()
+                save.evaluate("element => element.click()")
+                assertEquals(
+                    1,
+                    creates.size,
+                )
+                creates.single().fulfill(Route.FulfillOptions().setStatus(409))
+                assertThat(save).isEnabled()
+                assertThat(username).hasValue(name)
+                save.click()
+                page.waitForCondition {
+                    creates.size == 2
+                }
+                creates.last().resume()
+                assertThat(page.editorHeading("All Users")).isVisible()
+                page.locator(".content").getByText(
+                    name,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                page.editorButton("Edit").click()
+                assertThat(username).hasValue(name)
+                username.fill(renamed)
+                save.click()
+                page.waitForCondition {
+                    updates.isNotEmpty()
+                }
+                assertThat(save).isDisabled()
+                assertThat(username).isDisabled()
+                save.evaluate("element => element.click()")
+                assertEquals(
+                    1,
+                    updates.size,
+                )
+                updates.single().fulfill(Route.FulfillOptions().setStatus(409))
+                assertThat(save).isEnabled()
+                assertThat(username).hasValue(renamed)
+                save.click()
+                page.waitForCondition {
+                    updates.size == 2
+                }
+                updates.last().resume()
+                assertThat(page.editorHeading(renamed)).isVisible()
+                page.editorButton("Edit").click()
+                assertThat(username).hasValue(renamed)
+                username.fill("unsaved")
+                page.editorButton("Log out").click()
+                page.editorButton("Log in").first().waitFor()
+                assertThat(username).hasCount(0)
+                assertThat(dialog).hasCount(0)
+                assertEquals(
+                    2,
+                    creates.size,
+                )
+                assertEquals(
+                    2,
+                    updates.size,
+                )
+            }
+        }
+    }
+
     /** Exercises a four-level trail before other tests add accounts to the shared directory. */
     @Test @Order(0) fun compactBreadcrumbsReachEveryParent() {
         val listTitle = "Outdoor equipment for long-distance camping and hiking trips"
@@ -3226,6 +3616,218 @@ class ServedWebSmokeTest {
                 indexButton(titles.last()).focus()
                 page.keyboard().press("Tab")
                 assertTrue(tile.evaluate("tile => document.activeElement !== tile") as Boolean)
+            }
+        }
+    }
+
+    /** Exercises the wishlist editor's compact controls and persisted confirmation paths. */
+    @Test
+    fun responsiveWishlistEditor() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "wishlist-editor",
+        )
+        Files.createDirectories(screenshots)
+
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            val compact = width <= 760
+            withPage(
+                "wishlist-editor-$width",
+                hasTouch = compact,
+                prepare = {
+                    register(it)
+                },
+            ) {
+                _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+
+                val original = "Editor list $width"
+                val updated = "Updated editor list $width"
+                val title = page.locator("#wl-title")
+                val units = page.locator("#wl-default-units")
+
+                /** Finds a visible action by its exact accessible name. */
+                fun action(name: String) = button(
+                    page,
+                    name,
+                )
+
+                /** Matches the page title independently of breadcrumbs. */
+                fun screenTitle(name: String) = heading(
+                    page,
+                    name,
+                )
+
+                /** Saves one state in the current browser run. */
+                fun snapshot(name: String) = capture(
+                    page,
+                    screenshots.resolve(name),
+                )
+
+                /** Opens the owner editor through the controls available at this width. */
+                fun edit() {
+                    if (compact) action("Options").click()
+                    action("Edit").click()
+                    assertThat(screenTitle("Edit Wishlist")).isVisible()
+                }
+
+                /** Distinguishes dialog actions from identically named form actions. */
+                fun modalButton(name: String) = page.locator(".modal")
+                    .getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName(name).setExact(true),
+                    )
+
+                /** Checks both horizontal control groups against the viewport. */
+                fun checkLayout() {
+                    assertShellFits(
+                        page,
+                        width,
+                    )
+                    val fits = page.evaluate(
+                        """() => {
+                        const title = document.querySelector('#wl-title').getBoundingClientRect();
+                        const input = document.querySelector('#wl-default-units').getBoundingClientRect();
+                        const select = document.querySelector('#wl-default-units + select').getBoundingClientRect();
+                        const actions = [...document.querySelectorAll('.formactions button')].map(x => x.getBoundingClientRect());
+                        return actions.length >= 2 && title.right <= innerWidth && input.right <= select.left && select.right <= innerWidth &&
+                            Math.abs(input.top - select.top) < 10 && actions.every(x => x.right <= innerWidth &&
+                            Math.abs(x.top - actions[0].top) < 2);
+                    }"""
+                    ) as Boolean
+                    assertTrue(
+                        fits,
+                        "Editor controls must fit inline at ${width}px",
+                    )
+                }
+
+                action(if (compact) "Home" else "My Lists").click()
+                action("New Wishlist").first().click()
+                action("Cancel").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                action("New Wishlist").first().click()
+
+                assertThat(action("Save")).isDisabled()
+                assertThat(action("Delete")).hasCount(0)
+                val preset = page.locator("#wl-default-units + select")
+                preset.selectOption("$")
+                assertThat(units).hasValue("$")
+                checkLayout()
+                snapshot("create-$width.png")
+
+                title.focus()
+                assertThat(title).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(units).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(preset).isFocused()
+                assertThat(preset).hasAccessibleName("Default currency")
+
+                title.fill("Discarded draft")
+                action("Cancel").click()
+                modalButton("Cancel").click()
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue("Discarded draft")
+                action("Cancel").click()
+                modalButton("Discard").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                assertThat(page.locator(".content").getByText("Discarded draft")).hasCount(0)
+
+                action("New Wishlist").first().click()
+                title.fill(original)
+                preset.selectOption("$")
+                assertThat(units).hasValue("$")
+                action("Save").click()
+                page.locator(".content").getByText(
+                    original,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                assertThat(screenTitle(original)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(original)
+                assertThat(units).hasValue("$")
+
+                title.fill(updated)
+                units.fill("custom currency units")
+                checkLayout()
+                snapshot("edit-$width.png")
+
+                preset.focus()
+                for (name in listOf(
+                    "Save",
+                    "Cancel",
+                    "Delete",
+                )) {
+                    page.keyboard().press("Tab")
+                    assertThat(action(name)).isFocused()
+                }
+
+                action("Cancel").click()
+                assertThat(page.locator(".modal").getByText("Discard changes?")).isVisible()
+                snapshot("discard-$width.png")
+                modalButton("Cancel").focus()
+                page.keyboard().press("Tab")
+                assertThat(modalButton("Discard")).isFocused()
+                modalButton("Cancel").press("Enter")
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue(updated)
+                action("Cancel").click()
+                modalButton("Discard").click()
+                assertThat(screenTitle(original)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(original)
+                assertThat(units).hasValue("$")
+
+                title.fill(updated)
+                units.fill("custom currency units")
+                action("Save").click()
+                assertThat(screenTitle(updated)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(updated)
+                assertThat(units).hasValue("custom currency units")
+
+                action("Delete").click()
+                assertThat(page.locator(".modal").getByText("Delete wishlist?")).isVisible()
+                snapshot("delete-$width.png")
+                modalButton("Cancel").focus()
+                page.keyboard().press("Tab")
+                assertThat(modalButton("Delete")).isFocused()
+                modalButton("Cancel").press("Enter")
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue(updated)
+
+                // Exercise a non-success result without deleting the fixture.
+                val deleteRoute = "**/api/wishlist/delete/*"
+                page.route(deleteRoute) {
+                    it.fulfill(Route.FulfillOptions().setStatus(300))
+                }
+                action("Delete").click()
+                modalButton("Delete").click()
+                assertThat(screenTitle(updated)).isVisible()
+
+                page.unroute(deleteRoute)
+
+                edit()
+                assertThat(title).hasValue(updated)
+                action("Delete").click()
+                modalButton("Delete").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                assertThat(
+                    page.locator(".content").getByText(
+                        updated,
+                        Locator.GetByTextOptions().setExact(true),
+                    )
+                ).hasCount(0)
             }
         }
     }

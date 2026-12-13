@@ -14,6 +14,8 @@ layout, mouse and keyboard selection, creation, cancellation and return.
 
 The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
 
+The admin user editor tests cover create and edit, responsive actions, confirmation, pending saves and retry at compact and desktop widths. The fixture creates an isolated browser context for each journey.
+
 ## Architecture Notes
 
 The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
@@ -30,7 +32,17 @@ Before copying a public item, [`responsiveItemCopyPicker`](src/test/kotlin/dev/i
 
 The test checks alignment and bounds against the surrounding fields and saves `free-<width>.png`, `mine-<width>.png` and `other-<width>.png` under `browserTests/build/artifacts/<invocation>/reservation/`.
 
-### Admin wishlist item editor
+## Wishlist editor
+
+[ServedWebSmokeTest.responsiveWishlistEditor](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt)
+registers a disposable owner and exercises the [editor scenario](../docs/acceptance/features/wishlist-editor.md)
+at 320, 375 and 1280 CSS pixels. Inspect create, edit, discard and delete
+captures under `browserTests/build/artifacts/<invocation>/wishlist-editor/`.
+The test intercepts one delete with HTTP 300 to exercise the client's false
+result, reopens the surviving detail and retries against the real server.
+Server authorization requires separate verification.
+
+## Admin wishlist item editor
 
 [`responsiveAdminWishlistItemEditor`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt)
 uses the [admin editor](../features/ui/adminPanel/README.md#wishlist-item-editor)
