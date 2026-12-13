@@ -347,6 +347,9 @@ navigation, disabled SMTP, and the Admin Panel entry's absence for a regular acc
 The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
+The admin dashboard suite checks wishlist loading, empty and populated states,
+long titles with owner IDs, selection, creation and return at 320, 375 and 1280 CSS pixels.
+
 Admin wishlist detail checks cover empty and populated lists, long titles, Back,
 wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
 pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
@@ -360,6 +363,9 @@ including destination creation, feedback, and copy into the selected wishlist.
 keyboard photo selection, long text and links, currency conversion, owner editing,
 and visitor reservation and cancellation at 320, 375 and 1280 CSS pixels. The test
 also checks that owners and guests make no booking state requests.
+The same item-copy fixture checks [inline reservations](features/ui/booking/README.md#screens)
+at all three widths, including role visibility and persistence after reserve and cancel.
+See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch

@@ -8,6 +8,10 @@
 
 This module owns Playwright checks against the Web bundle served by a disposable Ktor server. The suite includes the owner wishlist index at compact and desktop widths, including navigation, creation and keyboard access. The public `/user/<id>/wishlists` route opens the separate All Items overview. See the [wishlist UI guide](../features/ui/wishlist/README.md) for screen behavior.
 
+The `responsiveAdminDashboard` scenario covers the admin wishlist list at 320,
+375 and 1280 CSS pixels, including loading, empty and populated states, title and owner
+layout, mouse and keyboard selection, creation, cancellation and return.
+
 The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
 
 ## Architecture Notes
@@ -21,6 +25,10 @@ Run `./gradlew browserTest` from the repository root. Follow the [environment an
 [ServedWebSmokeTest.reservedCards](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) enters [Reserved](../features/ui/booking/README.md#reserved-on-web) through signed-in navigation at 320, 375 and 1280 px. It delays and fulfills `myPresentsBooks` with synthetic responses to check loading, empty and populated states. The fixture tests rendering and leaves server authorization outside its scope.
 
 At both mobile widths the test checks header alignment, optional fields, long unbroken text and clearance above navigation after scrolling. At 1280 px it checks the grid and body price, then resizes to 760 px and verifies the compact layout without another list request. Screenshots appear under `reserved/` in the run’s artifact directory.
+
+Before copying a public item, [`responsiveItemCopyPicker`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) checks [reservation controls](../features/ui/booking/README.md#screens) at 320, 375 and 1280 CSS pixels. Owners and guests see no reservation controls. A signed-in visitor reserves and cancels by touch on phones or Enter on desktop. The test checks focus, disabled actions while requests are pending, one request per action, persistence after reload and anonymous status for another visitor.
+
+The test checks alignment and bounds against the surrounding fields and saves `free-<width>.png`, `mine-<width>.png` and `other-<width>.png` under `browserTests/build/artifacts/<invocation>/reservation/`.
 
 ## Wishlist editor
 
