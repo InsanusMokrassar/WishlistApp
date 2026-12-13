@@ -340,6 +340,9 @@ navigation to user details and the create form at 320, 375 and 1280 CSS pixels.
 Admin dashboard checks cover management shortcuts, recent-user selection, loading and
 retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. They also check desktop
 navigation, disabled SMTP, and the Admin Panel entry's absence for a regular account.
+The user-detail check exercises Back, Edit, Add Wishlist,
+and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
+layout at 1280 CSS pixels.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
