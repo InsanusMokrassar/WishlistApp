@@ -26,7 +26,7 @@ On compact Web screens, wishlist detail uses two cards per grid row or one full-
 
 ## Web item detail
 
-[WishlistItemView](src/jsMain/kotlin/ui/WishlistItemView.kt) shows a square photo above the title, priority and actions on compact screens. Desktop places the gallery beside the details. Long titles, descriptions and links wrap within the page. The price includes quantity where applicable and shares a wrapping row with the optional currency selector. Through 760 CSS pixels, action buttons span the column and are at least 44 CSS pixels tall. [Detail styles](src/jsMain/kotlin/ui/WishlistItemViewStylesheet.kt)
+[WishlistItemView](src/jsMain/kotlin/ui/WishlistItemView.kt) shows a square photo above the title, priority and actions on compact screens. Desktop places the gallery beside the details. Long titles, descriptions and links wrap within the page. The price includes quantity where applicable and shares a wrapping row with the optional currency selector. Through 760 CSS pixels, the Edit and Copy buttons span the column. The compact booking row pairs its status with any available action. All action buttons are at least 44 CSS pixels tall. [Detail styles](src/jsMain/kotlin/ui/WishlistItemViewStylesheet.kt)
 
 An empty gallery shows the shared tinted `DetailMedia` placeholder. A single photo needs no controls. With multiple photos, the first five thumbnails fit in one row and extra photos scroll horizontally within that row. Tap a thumbnail or focus it and press Enter or Space to update the photo, count, outline and `aria-pressed` state together. Selection resets to the first photo when the item ID or image list changes. Switching photos preserves the URL and reservation.
 

@@ -191,7 +191,7 @@ object WishlistItemViewStylesheet : StyleSheet() {
                     "1.18",
                 )
             }
-            "$actions button" style {
+            "$actions > button" style {
                 justifyContent(JustifyContent.Center)
                 width(100.percent)
                 minHeight(44.px)
