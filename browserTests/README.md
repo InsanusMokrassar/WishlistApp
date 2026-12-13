@@ -8,7 +8,7 @@
 
 This module owns Playwright checks against the Web bundle served by a disposable Ktor server. The suite includes the owner wishlist index at compact and desktop widths, including navigation, creation and keyboard access. The public `/user/<id>/wishlists` route opens the separate All Items overview. See the [wishlist UI guide](../features/ui/wishlist/README.md) for screen behavior.
 
-The continuous item-editor journey checks creation and editing at 320, 375 and 1280 CSS pixels. It covers attachments, confirmations, price preview and persistence, and owner and visitor controls.
+The continuous item-editor journey checks creation and editing at 320, 375 and 1280 CSS pixels. It covers attachments, confirmations, price preview and persistence, and owner controls. At 320 CSS pixels, it also checks that a signed-in visitor sees Copy and Reserve actions and no Edit button.
 
 The `responsiveAdminDashboard` scenario covers the admin wishlist list at 320,
 375 and 1280 CSS pixels, including loading, empty and populated states, title and owner

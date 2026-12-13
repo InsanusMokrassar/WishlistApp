@@ -3649,9 +3649,11 @@ class ServedWebSmokeTest {
                     item,
                 )).isVisible()
                 if (width == 320) {
+                    lateinit var visitorRequests: ActiveRequests
                     withPage(
                         "item-editor-visitor",
                         prepare = {
+                            visitorRequests = ActiveRequests(it)
                             register(it)
                         },
                     ) {
@@ -3660,6 +3662,7 @@ class ServedWebSmokeTest {
                             width,
                             700,
                         )
+                        visitorRequests.waitForIdle()
                         visitor.navigate(account.wishlistUrl)
                         visitor.locator(".content").getByText(item).click()
                         assertThat(button(

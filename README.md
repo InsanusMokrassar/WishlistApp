@@ -367,7 +367,7 @@ The same item-copy fixture checks [inline reservations](features/ui/booking/READ
 at all three widths, including role visibility and persistence after reserve and cancel.
 See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
 
-The continuous item-editor journey covers creation and editing at 320, 375 and 1280 CSS pixels, including price and quantity preview and persistence, priority, links and images, duplicate validation, upload progress, discard, deletion and owner/visitor controls. Short viewports exercise confirmations. Common price tests cover quantity-sensitive exact and fallback decisions across configured targets. See the [wishlist UI guide](features/ui/wishlist/README.md#architecture-notes) and [browser test module](browserTests/README.md).
+The continuous item-editor journey covers creation and editing at 320, 375 and 1280 CSS pixels, including price and quantity preview and persistence, priority, links and images, duplicate validation, upload progress, discard, deletion and owner controls. At 320 CSS pixels, a signed-in visitor sees Copy and Reserve actions and no Edit button. Short viewports exercise confirmations. Common price tests cover quantity-sensitive exact and fallback decisions across configured targets. See the [wishlist UI guide](features/ui/wishlist/README.md#architecture-notes) and [browser test module](browserTests/README.md).
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
