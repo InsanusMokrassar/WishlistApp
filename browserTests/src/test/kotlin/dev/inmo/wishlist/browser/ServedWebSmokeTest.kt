@@ -2063,6 +2063,7 @@ class ServedWebSmokeTest {
                 requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
+                requests.waitForIdle()
                 page.navigate(account.wishlistUrl)
                 assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
                 requests.waitForIdle()
