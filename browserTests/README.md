@@ -1,4 +1,4 @@
-# Feature: Served Web Browser Tests
+# Feature: Served Web browser tests
 
 ## Operator Notes
 
@@ -6,16 +6,14 @@
 
 ## Overview
 
-This JVM module runs Playwright tests against the served Web application using isolated synthetic data. The admin user editor journeys cover create and edit, responsive actions, confirmation, pending saves and retry at compact and desktop widths.
+This module owns Playwright checks against the Web bundle served by a disposable Ktor server. The suite includes the owner wishlist index at compact and desktop widths, including navigation, creation and keyboard access. The public `/user/<id>/wishlists` route opens the separate All Items overview. See the [wishlist UI guide](../features/ui/wishlist/README.md) for screen behavior.
 
-## Routes
-
-The tests exercise application routes through the running server. This module exposes no routes.
-
-## Models
-
-The browser fixture creates an isolated browser context for each journey. Tests interact with the rendered pages using Playwright locators.
+The admin user editor tests cover create and edit, responsive actions, confirmation, pending saves and retry at compact and desktop widths. The fixture creates an isolated browser context for each journey.
 
 ## Architecture Notes
 
-The module uses Playwright and JUnit. Run `./gradlew browserTest` from the repository root. See the [served Web browser verification guide](../README.md#served-web-browser-verification) for prerequisites, isolation, artifacts and limitations.
+The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
+
+## Verification
+
+Run `./gradlew browserTest` from the repository root. Follow the [environment and verification guide](../README.md#development-and-test-environment) for prerequisites and failure artifacts.
