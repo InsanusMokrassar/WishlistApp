@@ -388,18 +388,21 @@ class WishlistItemEditViewModel(
         if (_isDirtyState.value) {
             _showConfirmDialogState.value = true
         } else {
-            navigateToParent()
+            navigateBackToParent()
         }
     }
 
     /** Confirms discarding changes and navigates to the logical parent (see [onBack]). */
     fun onConfirmBack() {
         _showConfirmDialogState.value = false
-        navigateToParent()
+        navigateBackToParent()
     }
 
-    /** Dropping the editor cancels its own scope during navigation. Let normal cancellation propagate. */
-    private fun navigateToParent() {
+    /**
+     * Returning to the parent can dispose the editor and cancel its own navigation job.
+     * Use structured cancellation so normal teardown does not produce an error log.
+     */
+    private fun navigateBackToParent() {
         scope.launch {
             interactor.onNavigateBackToParent(node)
         }

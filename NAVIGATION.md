@@ -151,7 +151,7 @@ flowchart TB
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
     WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Load a missing item, then drop to or replace with the parent wishlist" --x WishlistView
-    WishlistItemView -- "Mount inline reservation controls when the parent is resolved and the caller is an authenticated non-owner" --> BookingView
+    WishlistItemView -- "Mount inline reservation controls when item details load for a signed-in non-owner of the parent wishlist" --> BookingView
 
     PasswordPending -- "Submit a new password and receive confirmation that it changed" --x PasswordCompleted
     PasswordPending -- "Click Continue if the pending page remains after submission stops" --x UsersListView
