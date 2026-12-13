@@ -277,9 +277,11 @@ class AdminWishlistEditView(
             )
         }
 
-        Div({
-            classes(AdminWishlistEditViewStylesheet.editor)
-        }) {
+        Div(
+            {
+                classes(AdminWishlistEditViewStylesheet.editor)
+            }
+        ) {
             ContentColumn {
                 PageHead(
                     title = title,
@@ -306,9 +308,11 @@ class AdminWishlistEditView(
                         loading = loading,
                     )
 
-                    Div({
-                        classes(CalmStudioStyleSheet.formactions)
-                    }) {
+                    Div(
+                        {
+                            classes(CalmStudioStyleSheet.formactions)
+                        }
+                    ) {
                         CalmButton(
                             text = AdminPanelStrings.saveButton.translation(),
                             onClick = viewModel::onSave,
@@ -379,26 +383,31 @@ class AdminWishlistEditView(
             }
 
             if (expanded) {
-                Div({
-                    classes(AdminWishlistEditViewStylesheet.choices)
-                }) {
-                    (listOf<AdminUser?>(null) + users).forEach { user ->
+                Div(
+                    {
+                        classes(AdminWishlistEditViewStylesheet.choices)
+                    }
+                ) {
+                    (listOf<AdminUser?>(null) + users).forEach {
+                        user ->
                         val checked = user?.id == selectedId
-                        Button({
-                            classes(
-                                CalmStudioStyleSheet.input,
-                                AdminWishlistEditViewStylesheet.owner,
-                            )
-                            attr(
-                                "aria-pressed",
-                                checked.toString(),
-                            )
-                            onClick {
-                                if (!checked) viewModel.onOwnerSelected(user?.id)
-                                expanded = false
-                                (document.getElementById("wl-owner") as? HTMLElement)?.focus()
+                        Button(
+                            {
+                                classes(
+                                    CalmStudioStyleSheet.input,
+                                    AdminWishlistEditViewStylesheet.owner,
+                                )
+                                attr(
+                                    "aria-pressed",
+                                    checked.toString(),
+                                )
+                                onClick {
+                                    if (!checked) viewModel.onOwnerSelected(user?.id)
+                                    expanded = false
+                                    (document.getElementById("wl-owner") as? HTMLElement)?.focus()
+                                }
                             }
-                        }) {
+                        ) {
                             OwnerLabel(
                                 user,
                                 user?.id,

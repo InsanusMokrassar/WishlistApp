@@ -3628,13 +3628,15 @@ class ServedWebSmokeTest {
         Files.createDirectories(screenshots)
         var ownerId = ""
 
-        withPage("wishlist-similar-owner") { _, page, _ ->
+        withPage("wishlist-similar-owner") {
+            _, page, _ ->
             register(
                 page,
                 similar,
             )
         }
-        withPage("wishlist-owner") { _, page, _ ->
+        withPage("wishlist-owner") {
+            _, page, _ ->
             register(
                 page,
                 owner,
@@ -3652,7 +3654,8 @@ class ServedWebSmokeTest {
 
         withPage(
             "admin-wishlist-editor",
-            prepare = { page ->
+            prepare = {
+                page ->
                 val requests = ActiveRequests(page)
                 loginAsRoot(page)
                 button(
@@ -3661,9 +3664,11 @@ class ServedWebSmokeTest {
                 ).waitFor()
                 requests.waitForIdle()
             },
-        ) { _, page, _ ->
+        ) {
+            _, page, _ ->
             val writes = mutableListOf<String>()
-            page.onRequest { request ->
+            page.onRequest {
+                request ->
                 if ("/api/admin/wishlists/" in request.url() && request.method() != "GET") {
                     writes.add(request.method())
                 }
@@ -3701,7 +3706,8 @@ class ServedWebSmokeTest {
             ).waitFor()
 
             val pendingCreates = mutableListOf<Route>()
-            page.route("**/api/admin/wishlists/create") { route ->
+            page.route("**/api/admin/wishlists/create") {
+                route ->
                 pendingCreates.add(route)
             }
 
