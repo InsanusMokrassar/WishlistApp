@@ -31,3 +31,13 @@ At both mobile widths the test checks header alignment, optional fields, long un
 Before copying a public item, [`responsiveItemCopyPicker`](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt) checks [reservation controls](../features/ui/booking/README.md#screens) at 320, 375 and 1280 CSS pixels. Owners and guests see no reservation controls. A signed-in visitor reserves and cancels by touch on phones or Enter on desktop. The test checks focus, disabled actions while requests are pending, one request per action, persistence after reload and anonymous status for another visitor.
 
 The test checks alignment and bounds against the surrounding fields and saves `free-<width>.png`, `mine-<width>.png` and `other-<width>.png` under `browserTests/build/artifacts/<invocation>/reservation/`.
+
+## Wishlist editor
+
+[ServedWebSmokeTest.responsiveWishlistEditor](src/test/kotlin/dev/inmo/wishlist/browser/ServedWebSmokeTest.kt)
+registers a disposable owner and exercises the [editor scenario](../docs/acceptance/features/wishlist-editor.md)
+at 320, 375 and 1280 CSS pixels. Inspect create, edit, discard and delete
+captures under `browserTests/build/artifacts/<invocation>/wishlist-editor/`.
+The test intercepts one delete with HTTP 300 to exercise the client's false
+result, reopens the surviving detail and retries against the real server.
+Server authorization requires separate verification.

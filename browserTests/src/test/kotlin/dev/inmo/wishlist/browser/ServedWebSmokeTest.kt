@@ -3293,6 +3293,218 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises the wishlist editor's compact controls and persisted confirmation paths. */
+    @Test
+    fun responsiveWishlistEditor() {
+        val screenshots = Path.of(
+            System.getProperty("browser.artifactsDir"),
+            "wishlist-editor",
+        )
+        Files.createDirectories(screenshots)
+
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
+            val compact = width <= 760
+            withPage(
+                "wishlist-editor-$width",
+                hasTouch = compact,
+                prepare = {
+                    register(it)
+                },
+            ) {
+                _, page, _ ->
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+
+                val original = "Editor list $width"
+                val updated = "Updated editor list $width"
+                val title = page.locator("#wl-title")
+                val units = page.locator("#wl-default-units")
+
+                /** Finds a visible action by its exact accessible name. */
+                fun action(name: String) = button(
+                    page,
+                    name,
+                )
+
+                /** Matches the page title independently of breadcrumbs. */
+                fun screenTitle(name: String) = heading(
+                    page,
+                    name,
+                )
+
+                /** Saves one state in the current browser run. */
+                fun snapshot(name: String) = capture(
+                    page,
+                    screenshots.resolve(name),
+                )
+
+                /** Opens the owner editor through the controls available at this width. */
+                fun edit() {
+                    if (compact) action("Options").click()
+                    action("Edit").click()
+                    assertThat(screenTitle("Edit Wishlist")).isVisible()
+                }
+
+                /** Distinguishes dialog actions from identically named form actions. */
+                fun modalButton(name: String) = page.locator(".modal")
+                    .getByRole(
+                        AriaRole.BUTTON,
+                        Locator.GetByRoleOptions().setName(name).setExact(true),
+                    )
+
+                /** Checks both horizontal control groups against the viewport. */
+                fun checkLayout() {
+                    assertShellFits(
+                        page,
+                        width,
+                    )
+                    val fits = page.evaluate(
+                        """() => {
+                        const title = document.querySelector('#wl-title').getBoundingClientRect();
+                        const input = document.querySelector('#wl-default-units').getBoundingClientRect();
+                        const select = document.querySelector('#wl-default-units + select').getBoundingClientRect();
+                        const actions = [...document.querySelectorAll('.formactions button')].map(x => x.getBoundingClientRect());
+                        return actions.length >= 2 && title.right <= innerWidth && input.right <= select.left && select.right <= innerWidth &&
+                            Math.abs(input.top - select.top) < 10 && actions.every(x => x.right <= innerWidth &&
+                            Math.abs(x.top - actions[0].top) < 2);
+                    }"""
+                    ) as Boolean
+                    assertTrue(
+                        fits,
+                        "Editor controls must fit inline at ${width}px",
+                    )
+                }
+
+                action(if (compact) "Home" else "My Lists").click()
+                action("New Wishlist").first().click()
+                action("Cancel").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                action("New Wishlist").first().click()
+
+                assertThat(action("Save")).isDisabled()
+                assertThat(action("Delete")).hasCount(0)
+                val preset = page.locator("#wl-default-units + select")
+                preset.selectOption("$")
+                assertThat(units).hasValue("$")
+                checkLayout()
+                snapshot("create-$width.png")
+
+                title.focus()
+                assertThat(title).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(units).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(preset).isFocused()
+                assertThat(preset).hasAccessibleName("Default currency")
+
+                title.fill("Discarded draft")
+                action("Cancel").click()
+                modalButton("Cancel").click()
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue("Discarded draft")
+                action("Cancel").click()
+                modalButton("Discard").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                assertThat(page.locator(".content").getByText("Discarded draft")).hasCount(0)
+
+                action("New Wishlist").first().click()
+                title.fill(original)
+                preset.selectOption("$")
+                assertThat(units).hasValue("$")
+                action("Save").click()
+                page.locator(".content").getByText(
+                    original,
+                    Locator.GetByTextOptions().setExact(true),
+                ).click()
+                assertThat(screenTitle(original)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(original)
+                assertThat(units).hasValue("$")
+
+                title.fill(updated)
+                units.fill("custom currency units")
+                checkLayout()
+                snapshot("edit-$width.png")
+
+                preset.focus()
+                for (name in listOf(
+                    "Save",
+                    "Cancel",
+                    "Delete",
+                )) {
+                    page.keyboard().press("Tab")
+                    assertThat(action(name)).isFocused()
+                }
+
+                action("Cancel").click()
+                assertThat(page.locator(".modal").getByText("Discard changes?")).isVisible()
+                snapshot("discard-$width.png")
+                modalButton("Cancel").focus()
+                page.keyboard().press("Tab")
+                assertThat(modalButton("Discard")).isFocused()
+                modalButton("Cancel").press("Enter")
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue(updated)
+                action("Cancel").click()
+                modalButton("Discard").click()
+                assertThat(screenTitle(original)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(original)
+                assertThat(units).hasValue("$")
+
+                title.fill(updated)
+                units.fill("custom currency units")
+                action("Save").click()
+                assertThat(screenTitle(updated)).isVisible()
+
+                edit()
+                assertThat(title).hasValue(updated)
+                assertThat(units).hasValue("custom currency units")
+
+                action("Delete").click()
+                assertThat(page.locator(".modal").getByText("Delete wishlist?")).isVisible()
+                snapshot("delete-$width.png")
+                modalButton("Cancel").focus()
+                page.keyboard().press("Tab")
+                assertThat(modalButton("Delete")).isFocused()
+                modalButton("Cancel").press("Enter")
+                assertThat(page.locator(".modal")).isHidden()
+                assertThat(title).hasValue(updated)
+
+                // Exercise a non-success result without deleting the fixture.
+                val deleteRoute = "**/api/wishlist/delete/*"
+                page.route(deleteRoute) {
+                    it.fulfill(Route.FulfillOptions().setStatus(300))
+                }
+                action("Delete").click()
+                modalButton("Delete").click()
+                assertThat(screenTitle(updated)).isVisible()
+
+                page.unroute(deleteRoute)
+
+                edit()
+                assertThat(title).hasValue(updated)
+                action("Delete").click()
+                modalButton("Delete").click()
+                assertThat(screenTitle("No wishlists yet")).isVisible()
+                assertThat(
+                    page.locator(".content").getByText(
+                        updated,
+                        Locator.GetByTextOptions().setExact(true),
+                    )
+                ).hasCount(0)
+            }
+        }
+    }
+
     private class ActiveRequests(private val page: Page) {
         private val pending = mutableSetOf<Request>()
         private var lastActivity = System.nanoTime()
