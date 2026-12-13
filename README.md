@@ -311,7 +311,7 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs nineteen
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs the
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
@@ -343,6 +343,10 @@ navigation, disabled SMTP, and the Admin Panel entry's absence for a regular acc
 The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
+Admin wishlist detail checks cover empty and populated lists, long titles, Back,
+wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
+pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
+deletion followed by retry and refresh. These checks do not verify server persistence.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
