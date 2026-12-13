@@ -10,7 +10,7 @@ This module owns Playwright checks against the Web bundle served by a disposable
 
 ## Architecture Notes
 
-The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
+The root `browserTest` task builds the Web bundle, provisions the pinned Chromium and starts isolated server state. Tests and response classifiers live under `src/test`. Initial desktop root login waits for the visible Register control, indicating guest configuration is ready. The responsive shell check waits for tracked requests to settle before entering its viewport-width loop. For gate configuration and artifact handling, see the [served Web browser guide](../README.md#served-web-browser-verification).
 
 ## Verification
 

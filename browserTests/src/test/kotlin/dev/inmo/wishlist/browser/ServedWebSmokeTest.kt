@@ -381,11 +381,7 @@ class ServedWebSmokeTest {
             }
         }
         withPage("user-profile-superadmin", prepare = { page ->
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Admin Panel").waitFor()
             serveEmptyAvatar(page, visitorId)
         }) { _, page, _ ->
@@ -413,11 +409,7 @@ class ServedWebSmokeTest {
 
     @Test
     fun responsiveProfileEditor() = withPage("profile-editor") { _, page, _ ->
-        page.navigate(fixture.baseUrl)
-        button(page, "Log in").first().click()
-        page.locator("#auth-username").fill("root")
-        page.locator("#auth-password").fill(fixture.rootPassword())
-        button(page, "Submit").click()
+        loginAsRoot(page)
         button(page, "Settings").click()
         heading(page, "Edit profile").waitFor()
         val ownerId = page.locator(".content .pagehead .subline").innerText().removePrefix("#").toLong()
@@ -698,6 +690,7 @@ class ServedWebSmokeTest {
             page.setViewportSize(761, 700)
             button(page, "More").waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.HIDDEN))
             heading(page, listTitle).waitFor()
+            requests.waitForIdle()
 
             val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "responsive-shell")
             Files.createDirectories(screenshots)
@@ -795,11 +788,7 @@ class ServedWebSmokeTest {
         trace = false,
         prepare = { page ->
             val requests = ActiveRequests(page)
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Admin Panel").waitFor()
             button(page, "Settings").click()
             heading(page, "Edit profile").waitFor()
@@ -947,11 +936,7 @@ class ServedWebSmokeTest {
             val compact = width < 1280
             withPage("admin-dashboard-$width", trace = false, prepare = { page ->
                 val requests = ActiveRequests(page)
-                page.navigate(fixture.baseUrl)
-                button(page, "Log in").first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(page, "Submit").click()
+                loginAsRoot(page)
                 button(page, "Admin Panel").waitFor()
                 requests.waitForIdle()
             }) { _, page, errors ->
@@ -1073,11 +1058,7 @@ class ServedWebSmokeTest {
         for (width in listOf(320, 375, 1280)) {
             withPage("admin-users-$width", prepare = { page ->
                 val requests = ActiveRequests(page)
-                page.navigate(fixture.baseUrl)
-                button(page, "Log in").first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(page, "Submit").click()
+                loginAsRoot(page)
                 button(page, "Admin Panel").waitFor()
                 requests.waitForIdle()
             }) { _, page, _ ->
@@ -1146,11 +1127,7 @@ class ServedWebSmokeTest {
         val itemTitle = "All-weather backpack with removable daypack and padded shoulder straps"
         fixture.newContext(trace = false).use { context ->
             val page = context.newPage()
-            page.navigate(fixture.baseUrl)
-            button(page, "Log in").first().click()
-            page.locator("#auth-username").fill("root")
-            page.locator("#auth-password").fill(fixture.rootPassword())
-            button(page, "Submit").click()
+            loginAsRoot(page)
             button(page, "Settings").click()
             uploadAvatar(page)
         }
@@ -2136,6 +2113,16 @@ class ServedWebSmokeTest {
                         : sidebar.right <= main.left + 1 && sidebar.bottom <= innerHeight);
             }"""
         ) as Boolean, "Shell and content must fit at ${width}px")
+    }
+
+    /** Waits for guest configuration before opening the initial desktop root login. */
+    private fun loginAsRoot(page: Page) {
+        page.navigate(fixture.baseUrl)
+        button(page, "Register").first().waitFor()
+        button(page, "Log in").first().click()
+        page.locator("#auth-username").fill("root")
+        page.locator("#auth-password").fill(fixture.rootPassword())
+        button(page, "Submit").click()
     }
 
     private fun register(
