@@ -1865,6 +1865,459 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Deterministic conversion rates for wishlist and item detail. */
+    private fun serveDetailCurrencies(page: Page) {
+        val currency = "${fixture.baseUrl}/api/currency"
+        for ((path, body) in mapOf(
+            "enabled" to "true",
+            "currencies" to """[{"code":"EUR","name":"Euro"},{"code":"USD","name":"US Dollar"}]""",
+            "rates" to """{"base":"USD","rates":{"USD":1,"EUR":0.5},"fetchedAtMillis":1700000000000}""",
+        )) {
+            page.route("$currency/$path") { route ->
+                route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
+            }
+        }
+    }
+
+    /** Upload distinct, synthetic views through the same picker as an owner. */
+    private fun uploadLampPhotos(
+        page: Page,
+        count: Int,
+    ) {
+        val scales = listOf(
+            0.8,
+            1.0,
+            1.7,
+            1.4,
+            0.7,
+            1.2,
+        )
+        scales.take(count).forEachIndexed { index, scale ->
+            val image = BufferedImage(
+                400,
+                400,
+                BufferedImage.TYPE_INT_RGB,
+            )
+            val graphics = image.createGraphics()
+            graphics.color = Color(0xEBD6BC)
+            graphics.fillRect(
+                0,
+                0,
+                400,
+                400,
+            )
+            graphics.translate(
+                200.0,
+                200.0,
+            )
+            graphics.scale(
+                scale,
+                scale,
+            )
+            graphics.color = Color(0xAA4522)
+            graphics.fillRect(
+                -28,
+                -10,
+                56,
+                150,
+            )
+            graphics.fillOval(
+                -76,
+                120,
+                152,
+                36,
+            )
+            graphics.color = Color(0xEC6D32)
+            graphics.fillArc(
+                -136,
+                -144,
+                272,
+                288,
+                0,
+                180,
+            )
+            graphics.dispose()
+            val bytes = ByteArrayOutputStream()
+            ImageIO.write(
+                image,
+                "png",
+                bytes,
+            )
+            page.waitForFileChooser {
+                button(
+                    page,
+                    "Add image",
+                ).click()
+            }.setFiles(
+                FilePayload(
+                    "lamp-$index.png",
+                    "image/png",
+                    bytes.toByteArray(),
+                )
+            )
+            assertThat(page.locator(".content .form img")).hasCount(index + 1)
+        }
+    }
+
+    /** Exercise the real item editor, public reads and inline booking across viewport changes. */
+    @Test
+    fun responsiveItemDetail() {
+        val screenshots = Files.createDirectories(
+            Path.of(
+                System.getProperty("browser.artifactsDir"),
+                "item-detail",
+            )
+        )
+        val title = "Terracotta mushroom table lamp"
+        val description = "For the little reading nook by the window. I’d love the warm terracotta finish " +
+            "with a dimmer and a soft glow for evenings. Please check the base is under 18 cm wide " +
+            "so it fits on the narrow shelf."
+        val guide = "Clay Studio · Size and finish guide"
+        val guideUrl = "https://shop.example/guide"
+        val rawUrl = "https://shop.example/lighting/table-lamps/terracotta-mushroom-lamp?finish=burnt-orange&size=small"
+        val widths = listOf(
+            320,
+            375,
+            1280,
+        )
+        lateinit var owner: ResponsiveAccount
+        lateinit var itemUrl: String
+
+        fun trackBookingReads(page: Page): List<Request> {
+            val reads = mutableListOf<Request>()
+            page.onRequest { request ->
+                if (request.url().startsWith("${fixture.baseUrl}/api/wishlistItemBooking/state/")) {
+                    reads.add(request)
+                }
+            }
+            return reads
+        }
+
+        fun checkLayout(
+            page: Page,
+            width: Int,
+            state: String,
+        ) {
+            val detail = page.locator(".detail")
+            assertThat(detail.locator("h1")).hasText(title)
+            assertThat(detail.locator(".val")).hasText(description)
+            assertThat(detail.locator(".pill").first()).hasText("High")
+            val links = detail.locator("a")
+            assertThat(links).hasCount(2)
+            assertThat(links.first()).hasText(guide)
+            assertThat(links.last()).hasText(rawUrl)
+            assertThat(links.first()).hasAttribute(
+                "href",
+                guideUrl,
+            )
+            assertThat(links.last()).hasAttribute(
+                "href",
+                rawUrl,
+            )
+            assertShellFits(
+                page,
+                width,
+            )
+            assertTrue(
+                detail.evaluate(
+                    """d => {
+                        const box = e => e.getBoundingClientRect();
+                        const photo = box(d.querySelector('img.main-img'));
+                        const title = box(d.querySelector('h1'));
+                        const row = [...d.querySelectorAll('.gallery button')].map(box);
+                        const actions = [...d.querySelectorAll('.actbar button')].map(box);
+                        return Math.abs(photo.width - photo.height) < 1 && row.length === 5 &&
+                            row.every(b => b.top === row[0].top && b.width >= 44 && b.right <= photo.right + 1) &&
+                            (innerWidth > 760 ? title.left > photo.right :
+                                Math.abs(photo.left - 16) <= 1 && Math.abs(photo.right - innerWidth + 16) <= 1 &&
+                                title.top > row[0].bottom && actions.every(b => b.height >= 44 && b.width === title.width));
+                    }"""
+                ) as Boolean,
+                "$state geometry at $width",
+            )
+            page.evaluate("document.fonts.ready.then(() => document.querySelector('.content').scrollTop = 0)")
+            capture(
+                page,
+                screenshots.resolve("$state-$width.png"),
+            )
+        }
+
+        fun checkPhoto(
+            page: Page,
+            number: Int,
+            count: Int = 5,
+        ) {
+            val gallery = page.locator(".gallery")
+            val option = gallery.locator("button[aria-pressed=true]")
+            assertThat(option).hasAttribute(
+                "aria-label",
+                "Images $number / $count",
+            )
+            assertThat(option).hasCSS(
+                "outline-style",
+                "solid",
+            )
+            assertThat(gallery.locator("span")).hasText("$number / $count")
+            assertThat(gallery.locator(".main-img")).hasAttribute(
+                "src",
+                option.locator("img").getAttribute("src"),
+            )
+            assertEquals(
+                itemUrl,
+                page.url(),
+            )
+        }
+
+        withPage(
+            "item-detail-owner",
+            hasTouch = true,
+        ) { _, page, _ ->
+            val reads = trackBookingReads(page)
+            val requests = ActiveRequests(page)
+            serveDetailCurrencies(page)
+            owner = prepareResponsiveAccount(
+                page,
+                "Reading nook",
+                "USD",
+            )
+            page.navigate(owner.wishlistUrl)
+            button(
+                page,
+                "Add Item",
+            ).first().click()
+            assertThat(page.locator("#item-units")).hasValue("USD")
+            page.locator("#item-title").fill(title)
+            page.locator("#item-desc").fill(description)
+            page.locator("#item-price").fill("89")
+            page.locator(".priopts").getByText("High").click()
+            page.getByPlaceholder("Title (optional)").fill(guide)
+            for (url in listOf(
+                guideUrl,
+                rawUrl,
+            )) {
+                page.getByPlaceholder("https://...").fill(url)
+                button(
+                    page,
+                    "Add link",
+                ).click()
+            }
+            uploadLampPhotos(
+                page,
+                6,
+            )
+            button(
+                page,
+                "Save",
+            ).click()
+            val lamp = page.locator(".content .card").getByText(title)
+            lamp.waitFor()
+            requests.waitForIdle()
+            lamp.click()
+            page.waitForURL("**/wishlist/*/item/*")
+            itemUrl = page.url()
+            page.setViewportSize(
+                320,
+                800,
+            )
+            val photos = page.locator(".gallery button")
+            photos.last().tap()
+            checkPhoto(
+                page,
+                6,
+                6,
+            )
+            val actions = page.locator(".detail .actbar button")
+            assertThat(actions).hasText("Edit")
+            requests.waitForIdle()
+            actions.click()
+            assertThat(page.locator("#item-title")).hasValue(title)
+            page.locator(".form img + button").last().click()
+            button(
+                page,
+                "Save",
+            ).click()
+            for (width in widths) {
+                page.setViewportSize(
+                    width,
+                    1450,
+                )
+                checkPhoto(
+                    page,
+                    1,
+                )
+                assertThat(actions).hasText("Edit")
+                checkLayout(
+                    page,
+                    width,
+                    "owner",
+                )
+                requests.waitForIdle()
+                actions.click()
+                assertThat(page.locator("#item-title")).hasValue(title)
+                requests.waitForIdle()
+                button(
+                    page,
+                    "Cancel",
+                ).click()
+            }
+
+            actions.waitFor()
+            requests.waitForIdle()
+            page.navigate(owner.wishlistUrl)
+            button(
+                page,
+                "Add Item",
+            ).first().click()
+            val unbroken = "TerracottaLampshade".repeat(4)
+            assertThat(page.locator("#item-units")).hasValue("USD")
+            page.locator("#item-title").fill(unbroken)
+            page.locator("#item-desc").fill(unbroken.repeat(2))
+            page.locator("#item-amount").fill("2")
+            page.locator("#item-price").fill("89")
+            val save = button(
+                page,
+                "Save",
+            )
+            save.click()
+            val shade = page.locator(".content .card h3").filter(Locator.FilterOptions().setHasText(unbroken))
+            shade.waitFor()
+            requests.waitForIdle()
+            shade.click()
+            assertThat(page.locator(".gallery div.main-img")).isVisible()
+            assertThat(photos).hasCount(0)
+            assertThat(page.locator(".pricetag")).containsText("x2")
+            for (width in widths) {
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                assertShellFits(
+                    page,
+                    width,
+                )
+            }
+            requests.waitForIdle()
+            actions.click()
+            assertThat(page.locator("#item-title")).hasValue(unbroken)
+            uploadLampPhotos(
+                page,
+                1,
+            )
+            save.click()
+            assertThat(page.locator(".gallery img.main-img")).isVisible()
+            assertThat(photos).hasCount(0)
+            requests.waitForIdle()
+            assertTrue(reads.isEmpty())
+        }
+
+        withPage(
+            "item-detail-visitor",
+            hasTouch = true,
+            prepare = {
+                register(it)
+            },
+        ) { _, page, _ ->
+            val requests = ActiveRequests(page)
+            serveDetailCurrencies(page)
+            page.navigate("${fixture.baseUrl}/user/${owner.profileId}/wishlists")
+            val lamp = page.locator(".content").getByText(title)
+            lamp.waitFor()
+            requests.waitForIdle()
+            lamp.click()
+            val photos = page.locator(".gallery button")
+            val actions = page.locator(".detail .actbar button")
+            val price = page.locator(".detail .pricetag")
+            val currency = page.locator(".detail select")
+            for (width in widths) {
+                page.setViewportSize(
+                    width,
+                    1450,
+                )
+                assertThat(actions).hasCount(2)
+                assertThat(actions.first()).hasText("Copy to my wishlist")
+                assertThat(actions.last()).hasText("Reserve this gift")
+                checkPhoto(
+                    page,
+                    1,
+                )
+                photos.nth(1).tap()
+                checkPhoto(
+                    page,
+                    2,
+                )
+                assertThat(price).containsText("89")
+                checkLayout(
+                    page,
+                    width,
+                    "visitor",
+                )
+                photos.last().press("Enter")
+                checkPhoto(
+                    page,
+                    5,
+                )
+                assertThat(photos.last()).isFocused()
+                for (control in listOf(
+                    actions.first(),
+                    actions.last(),
+                    currency,
+                    page.locator(".detail a").first(),
+                    page.locator(".detail a").last(),
+                )) {
+                    page.keyboard().press("Tab")
+                    assertThat(control).isFocused()
+                }
+                currency.selectOption("EUR")
+                assertThat(price).containsText("44.5")
+                currency.selectOption("")
+                actions.last().click()
+                assertThat(actions.last()).hasText("Cancel reservation")
+                photos.first().press("Space")
+                checkPhoto(
+                    page,
+                    1,
+                )
+                assertThat(page.locator(".actbar .pill")).hasText("Reserved by you")
+                checkLayout(
+                    page,
+                    width,
+                    "reserved",
+                )
+                actions.last().click()
+                assertThat(actions.last()).hasText("Reserve this gift")
+                assertThat(page.locator(".toast.show")).hasText("Reservation cancelled")
+                assertThat(page.locator(".toast.show")).hasCount(0)
+                assertThat(page.locator(".toast")).hasCSS(
+                    "opacity",
+                    "0",
+                )
+            }
+        }
+
+        withPage("item-detail-guest") { _, page, _ ->
+            val requests = ActiveRequests(page)
+            val reads = trackBookingReads(page)
+            page.navigate(itemUrl)
+            page.locator(".gallery button").first().waitFor()
+            requests.waitForIdle()
+            for (width in widths) {
+                page.setViewportSize(
+                    width,
+                    1450,
+                )
+                assertThat(page.locator(".detail .actbar > *")).hasCount(0)
+                checkLayout(
+                    page,
+                    width,
+                    "guest",
+                )
+            }
+            assertTrue(reads.isEmpty())
+            page.navigate("${owner.wishlistUrl}/item/999999")
+            page.waitForURL(owner.wishlistUrl)
+        }
+    }
+
     @Test
     fun responsiveWishlistDetail() {
         val listTitle = "Coffee and slow mornings at home with friends"
@@ -1874,16 +2327,7 @@ class ServedWebSmokeTest {
         Files.createDirectories(screenshots)
         lateinit var account: ResponsiveAccount
         withPage("wishlist-detail-owner", prepare = { page ->
-            val currency = "${fixture.baseUrl}/api/currency"
-            for ((path, body) in mapOf(
-                "enabled" to "true",
-                "currencies" to """[{"code":"EUR","name":"Euro"},{"code":"USD","name":"US Dollar"}]""",
-                "rates" to """{"base":"USD","rates":{"USD":1,"EUR":0.5},"fetchedAtMillis":1700000000000}""",
-            )) {
-                page.route("$currency/$path") { route ->
-                    route.fulfill(Route.FulfillOptions().setContentType("application/json").setBody(body))
-                }
-            }
+            serveDetailCurrencies(page)
             account = prepareResponsiveAccount(page, listTitle, defaultCurrency = "USD")
         }) { _, page, _ ->
             val requests = ActiveRequests(page)
