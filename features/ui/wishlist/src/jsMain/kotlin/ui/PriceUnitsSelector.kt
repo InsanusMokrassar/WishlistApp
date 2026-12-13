@@ -20,7 +20,7 @@ import org.jetbrains.compose.web.dom.Text
  * its code (e.g. `USD` → `$`); picking an option overwrites the text with its symbol. The user may also
  * type any custom value into the field.
  *
- * @param label Localized caption for the input.
+ * @param label Localized caption for the text input and accessible name for the preset selector.
  * @param value Current units string.
  * @param enabled Disables both controls while a request is in flight.
  * @param onValueChange Invoked with the new units string (preset pick or manual edit).
@@ -46,15 +46,21 @@ fun PriceUnitsSelector(
                 onInput { onValueChange(it.value) }
                 if (!enabled) disabled()
             }
-            Select({
-                classes(CalmStudioStyleSheet.select)
-                attr("aria-label", label)
-                onChange { event ->
-                    val picked = event.value
-                    if (!picked.isNullOrEmpty()) onValueChange(picked)
+            Select(
+                {
+                    classes(CalmStudioStyleSheet.select)
+                    attr(
+                        "aria-label",
+                        label,
+                    )
+                    onChange {
+                        event ->
+                        val picked = event.value
+                        if (!picked.isNullOrEmpty()) onValueChange(picked)
+                    }
+                    if (!enabled) disabled()
                 }
-                if (!enabled) disabled()
-            }) {
+            ) {
                 Option("") { Text("▾") }
                 entries.forEach { (code, symbol) ->
                     Option(symbol) { Text("${code.code}  $symbol") }

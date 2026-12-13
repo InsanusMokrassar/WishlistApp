@@ -378,6 +378,7 @@ object ClientPlugin : StartPlugin {
                 ) {
                     node.chain.pop()
                 }
+
                 override suspend fun onDeleted(
                     node: NavigationNode<WishlistEditViewConfig, ViewConfig>
                 ) {
@@ -385,14 +386,19 @@ object ClientPlugin : StartPlugin {
                     val chain = node.chain
                     val stack = chain.stackFlow.value
                     if (stack.lastOrNull() !== node) return
+
                     val parent = stack.getOrNull(stack.lastIndex - 1)
                     if (parent != null && parent.config == WishlistViewConfig(deletedId)) {
                         // Let the stack settle before popping, so the deleted detail cannot resume.
                         chain.drop(parent)
-                        chain.stackFlow.first { parent !in it }
+                        chain.stackFlow.first {
+                            parent !in it
+                        }
                     }
+
                     if (chain.stackFlow.value.lastOrNull() === node) chain.pop()
                 }
+
                 override suspend fun onNavigateBackToParent(
                     node: NavigationNode<WishlistEditViewConfig, ViewConfig>
                 ) {

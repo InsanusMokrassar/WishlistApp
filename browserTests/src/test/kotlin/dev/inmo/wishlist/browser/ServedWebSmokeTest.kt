@@ -1536,7 +1536,12 @@ class ServedWebSmokeTest {
             "wishlist-editor",
         )
         Files.createDirectories(screenshots)
-        for (width in listOf(320, 375, 1280)) {
+
+        for (width in listOf(
+            320,
+            375,
+            1280,
+        )) {
             val compact = width <= 760
             withPage(
                 "wishlist-editor-$width",
@@ -1544,11 +1549,13 @@ class ServedWebSmokeTest {
                 prepare = {
                     register(it)
                 },
-            ) { _, page, _ ->
+            ) {
+                _, page, _ ->
                 page.setViewportSize(
                     width,
                     800,
                 )
+
                 val original = "Editor list $width"
                 val updated = "Updated editor list $width"
                 val title = page.locator("#wl-title")
@@ -1614,6 +1621,7 @@ class ServedWebSmokeTest {
                 action("Cancel").click()
                 assertThat(screenTitle("No wishlists yet")).isVisible()
                 action("New Wishlist").first().click()
+
                 assertThat(action("Save")).isDisabled()
                 assertThat(action("Delete")).hasCount(0)
                 val preset = page.locator("#wl-default-units + select")
@@ -1621,6 +1629,7 @@ class ServedWebSmokeTest {
                 assertThat(units).hasValue("$")
                 checkLayout()
                 snapshot("create-$width.png")
+
                 title.focus()
                 assertThat(title).isFocused()
                 page.keyboard().press("Tab")
@@ -1628,6 +1637,7 @@ class ServedWebSmokeTest {
                 page.keyboard().press("Tab")
                 assertThat(preset).isFocused()
                 assertThat(preset).hasAccessibleName("Default currency")
+
                 title.fill("Discarded draft")
                 action("Cancel").click()
                 modalButton("Cancel").click()
@@ -1637,6 +1647,7 @@ class ServedWebSmokeTest {
                 modalButton("Discard").click()
                 assertThat(screenTitle("No wishlists yet")).isVisible()
                 assertThat(page.locator(".content").getByText("Discarded draft")).hasCount(0)
+
                 action("New Wishlist").first().click()
                 title.fill(original)
                 preset.selectOption("$")
@@ -1647,18 +1658,26 @@ class ServedWebSmokeTest {
                     Locator.GetByTextOptions().setExact(true),
                 ).click()
                 assertThat(screenTitle(original)).isVisible()
+
                 edit()
                 assertThat(title).hasValue(original)
                 assertThat(units).hasValue("$")
+
                 title.fill(updated)
                 units.fill("custom currency units")
                 checkLayout()
                 snapshot("edit-$width.png")
+
                 preset.focus()
-                for (name in listOf("Save", "Cancel", "Delete")) {
+                for (name in listOf(
+                    "Save",
+                    "Cancel",
+                    "Delete",
+                )) {
                     page.keyboard().press("Tab")
                     assertThat(action(name)).isFocused()
                 }
+
                 action("Cancel").click()
                 assertThat(page.locator(".modal").getByText("Discard changes?")).isVisible()
                 snapshot("discard-$width.png")
@@ -1671,16 +1690,20 @@ class ServedWebSmokeTest {
                 action("Cancel").click()
                 modalButton("Discard").click()
                 assertThat(screenTitle(original)).isVisible()
+
                 edit()
                 assertThat(title).hasValue(original)
                 assertThat(units).hasValue("$")
+
                 title.fill(updated)
                 units.fill("custom currency units")
                 action("Save").click()
                 assertThat(screenTitle(updated)).isVisible()
+
                 edit()
                 assertThat(title).hasValue(updated)
                 assertThat(units).hasValue("custom currency units")
+
                 action("Delete").click()
                 assertThat(page.locator(".modal").getByText("Delete wishlist?")).isVisible()
                 snapshot("delete-$width.png")
@@ -1690,6 +1713,7 @@ class ServedWebSmokeTest {
                 modalButton("Cancel").press("Enter")
                 assertThat(page.locator(".modal")).isHidden()
                 assertThat(title).hasValue(updated)
+
                 // Exercise a non-success result without deleting the fixture.
                 val deleteRoute = "**/api/wishlist/delete/*"
                 page.route(deleteRoute) {
@@ -1698,16 +1722,20 @@ class ServedWebSmokeTest {
                 action("Delete").click()
                 modalButton("Delete").click()
                 assertThat(screenTitle(updated)).isVisible()
+
                 page.unroute(deleteRoute)
+
                 edit()
                 assertThat(title).hasValue(updated)
                 action("Delete").click()
                 modalButton("Delete").click()
                 assertThat(screenTitle("No wishlists yet")).isVisible()
-                assertThat(page.locator(".content").getByText(
-                    updated,
-                    Locator.GetByTextOptions().setExact(true),
-                )).hasCount(0)
+                assertThat(
+                    page.locator(".content").getByText(
+                        updated,
+                        Locator.GetByTextOptions().setExact(true),
+                    )
+                ).hasCount(0)
             }
         }
     }

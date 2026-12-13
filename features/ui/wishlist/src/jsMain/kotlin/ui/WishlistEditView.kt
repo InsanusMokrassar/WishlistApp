@@ -33,28 +33,73 @@ private object WishlistEditViewStylesheet : StyleSheet() {
         val calm = CalmStudioStyleSheet
         cssMedia(mediaMaxWidth(calm.compactMaxWidth)) {
             className(calm.input) style {
-                property("min-height", "44px")
-                property("min-width", "0")
-                property("flex", "1 1 0")
+                property(
+                    "min-height",
+                    "44px",
+                )
+                property(
+                    "min-width",
+                    "0",
+                )
+                property(
+                    "flex",
+                    "1 1 0",
+                )
             }
             className(calm.select) style {
-                property("min-width", "0")
-                property("max-width", "48%")
-                property("width", "108px")
-                property("min-height", "44px")
+                property(
+                    "min-width",
+                    "0",
+                )
+                property(
+                    "max-width",
+                    "48%",
+                )
+                property(
+                    "width",
+                    "108px",
+                )
+                property(
+                    "min-height",
+                    "44px",
+                )
             }
             className(calm.formactions) style {
-                property("gap", "4px")
+                property(
+                    "gap",
+                    "4px",
+                )
                 className(calm.btn) style {
-                    property("padding-inline", "6px")
-                    property("min-height", "44px")
-                    property("min-width", "0")
-                    property("white-space", "normal")
-                    property("overflow-wrap", "anywhere")
-                    property("justify-content", "center")
+                    property(
+                        "padding-inline",
+                        "6px",
+                    )
+                    property(
+                        "min-height",
+                        "44px",
+                    )
+                    property(
+                        "min-width",
+                        "0",
+                    )
+                    property(
+                        "white-space",
+                        "normal",
+                    )
+                    property(
+                        "overflow-wrap",
+                        "anywhere",
+                    )
+                    property(
+                        "justify-content",
+                        "center",
+                    )
                 }
                 className(calm.primary) style {
-                    property("flex", "1 1 0")
+                    property(
+                        "flex",
+                        "1 1 0",
+                    )
                 }
             }
         }
@@ -74,6 +119,10 @@ class WishlistEditView(
         @Composable get() = if (viewModel.isCreating) WishlistStrings.createWishlistButton.translation()
             else WishlistStrings.editWishlistTitle.translation()
 
+    /**
+     * Renders the editor and its discard and delete dialogs. On compact screens the unit
+     * controls share one row and Save fills the space beside the other actions.
+     */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -83,6 +132,8 @@ class WishlistEditView(
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
         val showDeleteDialog by viewModel.showDeleteDialogState.collectAsState()
 
+        Style(WishlistEditViewStylesheet)
+
         if (showDeleteDialog) {
             ConfirmModal(
                 title = WishlistStrings.confirmDeleteWishlistTitle.translation(),
@@ -90,8 +141,8 @@ class WishlistEditView(
                 confirmLabel = WishlistStrings.confirmDeleteButton.translation(),
                 cancelLabel = WishlistStrings.cancelButton.translation(),
                 danger = true,
-                onCancel = { viewModel.onCancelDelete() },
-                onConfirm = { viewModel.onConfirmDelete() },
+                onCancel = viewModel::onCancelDelete,
+                onConfirm = viewModel::onConfirmDelete,
             )
         }
         if (showDialog) {
@@ -101,23 +152,27 @@ class WishlistEditView(
                 confirmLabel = WishlistStrings.confirmButton.translation(),
                 cancelLabel = WishlistStrings.cancelButton.translation(),
                 danger = true,
-                onCancel = { viewModel.onCancelBack() },
-                onConfirm = { viewModel.onConfirmBack() },
+                onCancel = viewModel::onCancelBack,
+                onConfirm = viewModel::onConfirmBack,
             )
         }
 
-        Style(WishlistEditViewStylesheet)
         ContentColumn {
             PageHead(
                 title = if (viewModel.isCreating) WishlistStrings.createWishlistButton.translation()
                     else WishlistStrings.editWishlistTitle.translation(),
             )
 
-            Div({ classes(WishlistEditViewStylesheet.editor) }) {
+            // CalmForm has no class slot, so this wrapper scopes the compact rules to the editor.
+            Div(
+                {
+                    classes(WishlistEditViewStylesheet.editor)
+                }
+            ) {
                 CalmForm {
                     CalmTextField(
                         value = title,
-                        onValueChange = { viewModel.onTitleChanged(it) },
+                        onValueChange = viewModel::onTitleChanged,
                         label = WishlistStrings.titleLabel.translation(),
                         placeholder = WishlistStrings.titleLabel.translation(),
                         disabled = loading,
@@ -128,26 +183,30 @@ class WishlistEditView(
                         label = WishlistStrings.defaultCurrencyLabel.translation(),
                         value = defaultPriceUnits,
                         enabled = !loading,
-                        onValueChange = { viewModel.onDefaultPriceUnitsChanged(it) },
+                        onValueChange = viewModel::onDefaultPriceUnitsChanged,
                         id = "wl-default-units"
                     )
 
-                    Div({ classes(CalmStudioStyleSheet.formactions) }) {
+                    Div(
+                        {
+                            classes(CalmStudioStyleSheet.formactions)
+                        }
+                    ) {
                         CalmButton(
                             text = WishlistStrings.saveButton.translation(),
-                            onClick = { viewModel.onSave() },
+                            onClick = viewModel::onSave,
                             variant = CalmButtonVariant.Primary,
                             disabled = loading || title.isBlank(),
                         )
                         CalmButton(
                             text = WishlistStrings.cancelButton.translation(),
-                            onClick = { viewModel.onBack() },
+                            onClick = viewModel::onBack,
                             variant = CalmButtonVariant.Ghost,
                         )
                         if (viewModel.canDelete) {
                             CalmButton(
                                 text = WishlistStrings.deleteButton.translation(),
-                                onClick = { viewModel.onDelete() },
+                                onClick = viewModel::onDelete,
                                 variant = CalmButtonVariant.Danger,
                                 leadingIcon = CalmIcons.trash,
                                 disabled = loading,

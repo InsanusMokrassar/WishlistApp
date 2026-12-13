@@ -32,7 +32,8 @@ class WishlistEditNavigationTest {
 
     /** Discard and sign-out share this callback and must reuse the existing detail node. */
     @Test
-    fun contextualBackResumesMatchingDetail() = withEditor(detail) { interactor, editor ->
+    fun contextualBackResumesMatchingDetail() = withEditor(detail) {
+        interactor, editor ->
         val original = editor.chain.stackFlow.value.first()
         interactor.onNavigateBackToParent(editor)
         advanceUntilIdle()
@@ -45,7 +46,8 @@ class WishlistEditNavigationTest {
 
     /** A reconstructed editor without history must still lead to its own detail. */
     @Test
-    fun contextualBackReplacesStandaloneEditor() = withEditor { interactor, editor ->
+    fun contextualBackReplacesStandaloneEditor() = withEditor {
+        interactor, editor ->
         interactor.onNavigateBackToParent(editor)
         advanceUntilIdle()
 
@@ -57,7 +59,8 @@ class WishlistEditNavigationTest {
 
     /** A different wishlist below the editor cannot serve as its logical parent. */
     @Test
-    fun contextualBackKeepsUnrelatedHistory() = withEditor(other) { interactor, editor ->
+    fun contextualBackKeepsUnrelatedHistory() = withEditor(other) {
+        interactor, editor ->
         interactor.onNavigateBackToParent(editor)
         advanceUntilIdle()
 
@@ -77,7 +80,8 @@ class WishlistEditNavigationTest {
     fun deletionSkipsMatchingDetail() = withEditor(
         other,
         detail
-    ) { interactor, editor ->
+    ) {
+        interactor, editor ->
         interactor.onDeleted(editor)
         advanceUntilIdle()
 
@@ -89,7 +93,8 @@ class WishlistEditNavigationTest {
 
     /** A successful delete must leave an unrelated immediate predecessor in place. */
     @Test
-    fun deletionKeepsDifferentDetail() = withEditor(other) { interactor, editor ->
+    fun deletionKeepsDifferentDetail() = withEditor(other) {
+        interactor, editor ->
         interactor.onDeleted(editor)
         advanceUntilIdle()
 
@@ -101,7 +106,8 @@ class WishlistEditNavigationTest {
 
     /** A late success from a covered editor must leave the entire stack intact. */
     @Test
-    fun deletionFromInactiveEditorDoesNothing() = withEditor(detail) { interactor, editor ->
+    fun deletionFromInactiveEditorDoesNothing() = withEditor(detail) {
+        interactor, editor ->
         checkNotNull(editor.chain.push(other))
         runCurrent()
         val original = editor.chain.stackFlow.value.toList()
@@ -118,7 +124,10 @@ class WishlistEditNavigationTest {
     /** Builds the supplied history below a live editor and tears down the chain and DI after each case. */
     private fun withEditor(
         vararg history: ViewConfig,
-        exercise: suspend TestScope.(WishlistEditViewInteractor, NavigationNode<WishlistEditViewConfig, ViewConfig>) -> Unit
+        exercise: suspend TestScope.(
+            WishlistEditViewInteractor,
+            NavigationNode<WishlistEditViewConfig, ViewConfig>
+        ) -> Unit
     ) = runTest {
         val application = startKoin {
             modules(
@@ -132,7 +141,8 @@ class WishlistEditNavigationTest {
         try {
             val chain = NavigationChain(
                 parentNode = null,
-                nodeFactory = NavigationNodeFactory<ViewConfig> { navigationChain, config ->
+                nodeFactory = NavigationNodeFactory<ViewConfig> {
+                    navigationChain, config ->
                     NavigationNode.Empty(
                         navigationChain,
                         config

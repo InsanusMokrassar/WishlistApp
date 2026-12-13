@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.takeWhile
  *
  * On logout this screen exits unconditionally to its non-edit view, bypassing the dirty-changes
  * confirm dialog: CREATE mode pops the form ([WishlistEditViewInteractor.onNavigateBack]);
- * EDIT mode replaces the screen with the wishlist detail view
+ * EDIT mode returns to the wishlist detail view
  * ([WishlistEditViewInteractor.onNavigateBackToParent]).
  *
  * @param node Navigation node this ViewModel is bound to.
@@ -52,7 +52,7 @@ class WishlistEditViewModel(
     private val _backLabelState = MutableRedeliverStateFlow<String?>(null)
 
     /**
-     * Label for the contextual Back button. In EDIT mode Back replaces this screen with the edited
+     * Label for the contextual Back button. In EDIT mode Back returns to the edited
      * wishlist's detail screen, so the label is that wishlist's title (set once the wishlist loads).
      * In CREATE mode there is no parent entity, so this stays `null` and the view falls back to the
      * generic back string.
@@ -149,8 +149,7 @@ class WishlistEditViewModel(
     }
 
     /**
-     * Routes back navigation: EDIT mode replaces the current node with the wishlist detail screen,
-     * CREATE mode pops the create form off the chain.
+     * Returns to the wishlist detail in edit mode or pops the form in create mode.
      */
     private fun navigateBack() {
         scope.launchLoggingDropExceptions {
@@ -174,8 +173,9 @@ class WishlistEditViewModel(
     }
 
     /**
-     * Skips the detail screen only when the model confirms deletion. A rejected request
-     * keeps the original back destination.
+     * Dismisses the dialog and requests deletion in edit mode. Clears loading even on failure.
+     * A true result triggers [WishlistEditViewInteractor.onDeleted]. A false result returns
+     * to the previous screen via [WishlistEditViewInteractor.onNavigateBack].
      */
     fun onConfirmDelete() {
         val id = node.config.wishlistId ?: run {
