@@ -336,8 +336,11 @@ The isolated server provides a synthetic root account to check Admin Panel visib
 All Users checks cover long usernames, aligned IDs, loading and empty states, and
 navigation to user details and the create form at 320, 375 and 1280 CSS pixels.
 Admin dashboard checks cover management shortcuts, recent-user selection, loading and
-retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. They also check desktop
-navigation, disabled SMTP, and the Admin Panel entry's absence for a regular account.
+retry, and synthetic SMTP feedback at 320 and 375 CSS pixels. The served admin
+wishlist scenario checks loading, empty and populated lists, long titles and owner
+IDs, selection, creation and return at both compact widths and at 1280 CSS pixels.
+The dashboard checks also cover desktop navigation, disabled SMTP, and the
+absence of the Admin Panel entry for a regular account.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover

@@ -35,6 +35,12 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 
 ## Architecture Notes
 
+On the Web All Wishlists screen, loading takes precedence over the empty or populated
+list, while Add Wishlist remains available. Rows wrap long titles and retain a visible
+right-aligned owner ID. Each native button opens its corresponding wishlist by mouse or keyboard.
+The compact header and row styling are owned by the [common client](../../common/client/README.md).
+The served [browser scenario](../../../browserTests/README.md) checks these states and navigation.
+
 On the Web All Users screen, each row wraps long usernames and keeps its ID badge aligned at the trailing edge. Selecting a row opens the user detail. Add User opens the create form and stays available while users load or the list is empty.
 
 - All 8 views use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for titles, back buttons, and list rows. List rows with badges/prices use the `ListRow(onSelect, trailing) { content }` custom-primary overload; item edit/delete buttons are passed via the `trailing` slot.

@@ -30,6 +30,8 @@ Cross-cutting infrastructure loaded by every consumer. Provides: shared domain m
 
 ## Architecture Notes
 
+- The [common client guide](client/README.md) describes the scoped Web admin wishlist list styling and its verification.
+
 - The Web Calm Studio segmented control exposes the active option through
   `aria-pressed` on its buttons. The consuming screen owns the selection and
   controls where the switch appears. [Shared control](client/src/jsMain/kotlin/ui/components/CalmPage.kt) · [Wishlist overview](../ui/wishlist/README.md#architecture-notes)
