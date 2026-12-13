@@ -37,6 +37,8 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 
 On the Web All Users screen, each row wraps long usernames and keeps its ID badge aligned at the trailing edge. Selecting a row opens the user detail. Add User opens the create form and stays available while users load or the list is empty.
 
+On Web wishlist detail, Back and Edit wishlist remain in the page header. The item area shows loading, an empty message, or rows with a title, optional price, and visible Edit and Delete actions. Compact rows stack the title above the price and actions and wrap long titles. Desktop rows keep the controls alongside the title. Add Item is available when loading finishes. Deletion refreshes the current wishlist's items. The existing view model does not display a failure message when deletion returns false.
+
 - All 8 views use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for titles, back buttons, and list rows. List rows with badges/prices use the `ListRow(onSelect, trailing) { content }` custom-primary overload; item edit/delete buttons are passed via the `trailing` slot.
 - Single `AdminPanelModel` interface consumed by all 8 ViewModels; implemented by `DefaultAdminPanelModel` in the common UI package and registered as an interface `single` in `Plugin.kt`. Its constructor receives `AdminFeature`, `EmailFeature`, and `AuthCredentialsStorage`.
 - All 8 `*ViewInteractor` interfaces are implemented in `client/src/commonMain/kotlin/ClientPlugin.kt` as stateless anonymous objects (push/pop on `node.chain`).
