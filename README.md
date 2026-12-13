@@ -343,6 +343,9 @@ navigation, disabled SMTP, and the Admin Panel entry's absence for a regular acc
 The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
+The admin dashboard suite checks wishlist loading, empty and populated states,
+long titles with owner IDs, selection, creation and return at 320, 375 and 1280 CSS pixels.
+
 Admin wishlist detail checks cover empty and populated lists, long titles, Back,
 wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
 pixels. Intercepted synthetic admin responses exercise delayed loading and a failed

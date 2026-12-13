@@ -10,6 +10,10 @@ This module owns Playwright checks against the Web bundle served by a disposable
 
 The continuous item-editor journey checks creation and editing at 320, 375 and 1280 CSS pixels. It covers attachments, confirmations, price preview and persistence, and owner and visitor controls.
 
+The `responsiveAdminDashboard` scenario covers the admin wishlist list at 320,
+375 and 1280 CSS pixels, including loading, empty and populated states, title and owner
+layout, mouse and keyboard selection, creation, cancellation and return.
+
 The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
 
 ## Architecture Notes
