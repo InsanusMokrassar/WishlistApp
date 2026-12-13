@@ -1,43 +1,45 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
-import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
+import dev.inmo.wishlist.features.admin.common.models.AdminUser
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import dev.inmo.wishlist.features.common.client.ui.components.BackButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButton
 import dev.inmo.wishlist.features.common.client.ui.components.CalmButtonVariant
 import dev.inmo.wishlist.features.common.client.ui.components.CalmForm
+import dev.inmo.wishlist.features.common.client.ui.components.CalmIcon
+import dev.inmo.wishlist.features.common.client.ui.components.CalmIcons
 import dev.inmo.wishlist.features.common.client.ui.components.CalmTextField
 import dev.inmo.wishlist.features.common.client.ui.components.ContentColumn
 import dev.inmo.wishlist.features.common.client.ui.components.FieldSet
 import dev.inmo.wishlist.features.common.client.ui.components.PageHead
-import dev.inmo.wishlist.features.users.common.models.UserId
-import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
+import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
+import dev.inmo.wishlist.features.users.common.models.UserId
+import kotlinx.browser.document
 import org.jetbrains.compose.web.attributes.disabled
-import org.jetbrains.compose.web.dom.Div
-import org.jetbrains.compose.web.dom.Button
-import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.css.Style
 import org.jetbrains.compose.web.css.StyleSheet
 import org.jetbrains.compose.web.css.media as cssMedia
 import org.jetbrains.compose.web.css.mediaMaxWidth
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import dev.inmo.wishlist.features.admin.common.models.AdminUser
-import dev.inmo.wishlist.features.common.client.ui.components.CalmIcon
-import dev.inmo.wishlist.features.common.client.ui.components.CalmIcons
-import kotlinx.browser.document
-import org.w3c.dom.HTMLElement
+import org.jetbrains.compose.web.dom.B
+import org.jetbrains.compose.web.dom.Button
+import org.jetbrains.compose.web.dom.Div
+import org.jetbrains.compose.web.dom.Small
+import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import org.w3c.dom.HTMLElement
 
 /** Keeps the compact Save action in the scrolling pane, below any expanded owner rows. */
 private object AdminWishlistEditViewStylesheet : StyleSheet() {
@@ -72,7 +74,16 @@ private object AdminWishlistEditViewStylesheet : StyleSheet() {
                     "column",
                 )
             }
-            className(CalmStudioStyleSheet.`content-inner`) style {
+            group(
+                desc(
+                    self,
+                    className(CalmStudioStyleSheet.`content-inner`),
+                ),
+                desc(
+                    self,
+                    className(CalmStudioStyleSheet.form),
+                ),
+            ) style {
                 property(
                     "width",
                     "100%",
@@ -90,33 +101,25 @@ private object AdminWishlistEditViewStylesheet : StyleSheet() {
                     "column",
                 )
             }
-            className(CalmStudioStyleSheet.form) style {
-                property(
-                    "flex",
-                    "1",
-                )
-                property(
-                    "display",
-                    "flex",
-                )
-                property(
-                    "flex-direction",
-                    "column",
-                )
-            }
-            className(CalmStudioStyleSheet.formactions) style {
+            desc(
+                self,
+                className(CalmStudioStyleSheet.formactions),
+            ) style {
                 property(
                     "margin-top",
                     "auto",
                 )
             }
-            "button" style {
-                property(
-                    "min-height",
-                    "44px",
-                )
-            }
-            "input" style {
+            group(
+                desc(
+                    self,
+                    type("button"),
+                ),
+                desc(
+                    self,
+                    type("input"),
+                ),
+            ) style {
                 property(
                     "min-height",
                     "44px",
@@ -246,10 +249,12 @@ class AdminWishlistEditView(
     chain: NavigationChain<ViewConfig>,
     config: AdminWishlistEditViewConfig,
 ) : ComposeView<AdminWishlistEditViewConfig, ViewConfig, AdminWishlistEditViewModel>(config, chain), TopBarTitleProvider {
+    /** Koin binds the state of this draft to the current navigation node. */
     override val viewModel: AdminWishlistEditViewModel by inject(mode = LazyThreadSafetyMode.SYNCHRONIZED) {
         parametersOf(this@AdminWishlistEditView)
     }
 
+    /** Shared page and breadcrumb title for the current operation. */
     override val title: String
         @Composable get() = if (viewModel.isCreating) AdminPanelStrings.newWishlistTitle.translation()
             else AdminPanelStrings.editWishlistTitle.translation()
@@ -336,29 +341,40 @@ class AdminWishlistEditView(
             forId = "wl-owner",
         ) {
             // CalmButton cannot expose disclosure state or a two-line name and ID.
-            Button({
-                id("wl-owner")
-                classes(
-                    CalmStudioStyleSheet.input,
-                    AdminWishlistEditViewStylesheet.owner,
-                )
-                if (loading || !viewModel.isCreating) disabled()
-                if (viewModel.isCreating) {
-                    attr(
-                        "aria-expanded",
-                        expanded.toString(),
+            Button(
+                {
+                    id("wl-owner")
+                    classes(
+                        CalmStudioStyleSheet.input,
+                        AdminWishlistEditViewStylesheet.owner,
                     )
-                    onClick {
-                        expanded = !expanded
+                    if (loading || !viewModel.isCreating) disabled()
+                    if (viewModel.isCreating) {
+                        attr(
+                            "aria-expanded",
+                            expanded.toString(),
+                        )
+                        onClick {
+                            expanded = !expanded
+                        }
                     }
-                }
-            }) {
+                },
+            ) {
                 OwnerLabel(
                     selected,
                     selectedId,
                 )
                 if (viewModel.isCreating) {
-                    Text(if (expanded) "⌃" else "⌄")
+                    Span(
+                        {
+                            attr(
+                                "aria-hidden",
+                                "true",
+                            )
+                        },
+                    ) {
+                        Text(if (expanded) "⌃" else "⌄")
+                    }
                 }
             }
 
@@ -366,7 +382,7 @@ class AdminWishlistEditView(
                 Div({
                     classes(AdminWishlistEditViewStylesheet.choices)
                 }) {
-                    (listOf(null) + users).forEach { user ->
+                    (listOf<AdminUser?>(null) + users).forEach { user ->
                         val checked = user?.id == selectedId
                         Button({
                             classes(
@@ -405,10 +421,10 @@ class AdminWishlistEditView(
             Text(AdminPanelStrings.selectOwner.translation())
         } else {
             Span {
-                org.jetbrains.compose.web.dom.B {
+                B {
                     Text(user?.username?.string.orEmpty())
                 }
-                org.jetbrains.compose.web.dom.Small {
+                Small {
                     Text("#${id.long}")
                 }
             }

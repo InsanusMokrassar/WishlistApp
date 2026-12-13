@@ -1023,6 +1023,7 @@ class ServedWebSmokeTest {
                     "All Users",
                 ),
             ).isVisible()
+            val preselectedId = userRow.locator(".pill").innerText()
             userRow.click()
             assertThat(
                 heading(
@@ -1051,7 +1052,7 @@ class ServedWebSmokeTest {
                 assertThat(heading(page, "New Wishlist")).isVisible()
                 val ownerField = page.locator("#wl-owner")
                 assertThat(ownerField).containsText(owner)
-                assertThat(ownerField.locator("small")).hasText(java.util.regex.Pattern.compile("#[0-9]+"))
+                assertThat(ownerField.locator("small")).hasText(preselectedId)
                 if (width == 375) {
                     page.locator("#wl-title").fill(wishlist)
                     button(page, "Save").click()
@@ -1251,11 +1252,12 @@ class ServedWebSmokeTest {
                             "New Wishlist",
                         ),
                     ).isVisible()
-                    val owner = page.locator("#wl-owner option").nth(ownerIndex)
-                    owner.waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED))
-                    val ownerId = owner.getAttribute("value")!!
                     page.locator("#wl-title").fill(title)
-                    page.locator("#wl-owner").selectOption(ownerId)
+                    page.locator("#wl-owner").click()
+                    val owner = ownerChoices(page).nth(ownerIndex)
+                    val ownerId = owner.locator("small").innerText().removePrefix("#")
+                    owner.click()
+                    assertThat(page.locator("#wl-owner small")).hasText("#$ownerId")
                     button(
                         page,
                         "Save",
@@ -3607,6 +3609,9 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Includes the unassigned option first, followed by the users in directory order. */
+    private fun ownerChoices(page: Page) = page.locator(".form button[aria-pressed]")
+
     /** Exercises creation, discard, updates and persisted ownership against the served admin API. */
     @Test
     fun adminWishlistEditor() {
@@ -3619,26 +3624,37 @@ class ServedWebSmokeTest {
         Files.createDirectories(screenshots)
         var ownerId = ""
 
+        withPage("wishlist-similar-owner") { _, page, _ ->
+            register(
+                page,
+                similar,
+            )
+        }
+        withPage("wishlist-owner") { _, page, _ ->
+            register(
+                page,
+                owner,
+            )
+            button(
+                page,
+                "Settings",
+            ).click()
+            heading(
+                page,
+                "Edit profile",
+            ).waitFor()
+            ownerId = page.locator(".content .pagehead .subline").innerText()
+        }
+
         withPage(
             "admin-wishlist-editor",
             prepare = { page ->
                 val requests = ActiveRequests(page)
-                register(page, similar)
-                button(page, "Log out").first().click()
-                button(page, "Log in").first().waitFor()
-                requests.waitForIdle()
-                register(page, owner)
-                button(page, "Settings").click()
-                heading(page, "Edit profile").waitFor()
-                ownerId = page.locator(".content .pagehead .subline").innerText()
-                button(page, "My Lists").click()
-                requests.waitForIdle()
-                button(page, "Log out").first().click()
-                button(page, "Log in").first().click()
-                page.locator("#auth-username").fill("root")
-                page.locator("#auth-password").fill(fixture.rootPassword())
-                button(page, "Submit").click()
-                button(page, "Admin Panel").waitFor()
+                loginAsRoot(page)
+                button(
+                    page,
+                    "Admin Panel",
+                ).waitFor()
                 requests.waitForIdle()
             },
         ) { _, page, _ ->
@@ -3651,36 +3667,74 @@ class ServedWebSmokeTest {
             val content = page.locator(".content")
             val title = page.locator("#wl-title")
             val ownerField = page.locator("#wl-owner")
-            val save = button(page, "Save")
+            val save = button(
+                page,
+                "Save",
+            )
             val back = content.getByRole(
                 AriaRole.BUTTON,
                 Locator.GetByRoleOptions().setName("Back").setExact(true),
             )
-            val choices = content.locator("button[aria-pressed]")
+            val choices = ownerChoices(page)
             val choice = choices.filter(Locator.FilterOptions().setHasText(owner))
             val other = choices.filter(Locator.FilterOptions().setHasText(similar))
 
-            button(page, "Admin Panel").click()
-            heading(page, "Admin Panel").waitFor()
+            button(
+                page,
+                "Admin Panel",
+            ).click()
+            heading(
+                page,
+                "Admin Panel",
+            ).waitFor()
             content.getByRole(
                 AriaRole.BUTTON,
                 Locator.GetByRoleOptions().setName("Wishlists").setExact(true),
             ).click()
-            heading(page, "All Wishlists").waitFor()
+            heading(
+                page,
+                "All Wishlists",
+            ).waitFor()
 
-            for (width in listOf(320, 375, 1280)) {
+            val pendingCreates = mutableListOf<Route>()
+            page.route("**/api/admin/wishlists/create") { route ->
+                pendingCreates.add(route)
+            }
+
+            for (width in listOf(
+                320,
+                375,
+                1280,
+            )) {
                 val initial = "Garden $width"
                 val updated = "Summer $width"
                 val count = writes.size
-                page.setViewportSize(width, 800)
-                button(page, "Add Wishlist").click()
-                assertThat(heading(page, "New Wishlist")).isVisible()
+                page.setViewportSize(
+                    width,
+                    800,
+                )
+                button(
+                    page,
+                    "Add Wishlist",
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Wishlist",
+                    ),
+                ).isVisible()
                 assertThat(save).isDisabled()
                 title.fill("  $initial  ")
                 assertThat(ownerField).isEnabled()
                 assertThat(save).isDisabled()
-                assertShellFits(page, width)
-                capture(page, screenshots.resolve("create-$width.png"))
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("create-$width.png"),
+                )
 
                 ownerField.press("Enter")
                 assertThat(choice).containsText(ownerId)
@@ -3694,26 +3748,58 @@ class ServedWebSmokeTest {
                 assertThat(ownerField).containsText(owner)
                 assertThat(ownerField).containsText(ownerId)
                 ownerField.press("Space")
-                assertThat(choice).hasAttribute("aria-pressed", "true")
-                assertThat(other).hasAttribute("aria-pressed", "false")
+                assertThat(choice).hasAttribute(
+                    "aria-pressed",
+                    "true",
+                )
+                assertThat(other).hasAttribute(
+                    "aria-pressed",
+                    "false",
+                )
                 choice.scrollIntoViewIfNeeded()
-                assertShellFits(page, width)
-                capture(page, screenshots.resolve("expanded-$width.png"))
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("expanded-$width.png"),
+                )
                 ownerField.click()
                 assertThat(save).isEnabled()
 
                 back.click()
-                button(page, "Cancel").click()
+                button(
+                    page,
+                    "Cancel",
+                ).click()
                 assertThat(title).hasValue("  $initial  ")
                 assertThat(ownerField).containsText(ownerId)
                 save.click()
-                val row = content.locator(".row").filter(Locator.FilterOptions().setHasText(initial))
+                page.waitForCondition {
+                    pendingCreates.isNotEmpty()
+                }
+                assertThat(save).isDisabled()
+                assertThat(title).isDisabled()
+                assertThat(ownerField).isDisabled()
+                pendingCreates.single().resume()
+                pendingCreates.clear()
+
+                val row = content.locator(".adminWishlistRow").filter(Locator.FilterOptions().setHasText(initial))
                 assertThat(row).containsText("user $ownerId")
                 row.click()
 
                 fun openEdit(expected: String) {
-                    assertThat(heading(page, expected)).isVisible()
-                    button(page, "Edit").click()
+                    assertThat(
+                        heading(
+                            page,
+                            expected,
+                        ),
+                    ).isVisible()
+                    button(
+                        page,
+                        "Edit Wishlist",
+                    ).click()
                     assertThat(title).hasValue(expected)
                     assertThat(ownerField).containsText(owner)
                     assertThat(ownerField).containsText(ownerId)
@@ -3722,32 +3808,66 @@ class ServedWebSmokeTest {
                 }
 
                 openEdit(initial)
-                assertShellFits(page, width)
+                assertShellFits(
+                    page,
+                    width,
+                )
                 if (width < 760) {
                     val action = save.boundingBox()
-                    val header = heading(page, "Edit Wishlist").boundingBox()
+                    val header = heading(
+                        page,
+                        "Edit Wishlist",
+                    ).boundingBox()
                     val nav = page.locator(".sidebar").boundingBox()
                     assertTrue(action.height >= 44 && action.width == title.boundingBox().width)
                     assertTrue(nav.y - action.y - action.height in 0.0..48.0)
                     assertTrue(back.boundingBox().y < header.y + header.height)
                 }
-                capture(page, screenshots.resolve("edit-$width.png"))
+                capture(
+                    page,
+                    screenshots.resolve("edit-$width.png"),
+                )
                 title.fill("   ")
                 assertThat(save).isDisabled()
                 title.fill("Discard")
                 back.click()
-                assertThat(button(page, "Confirm")).isInViewport()
-                capture(page, screenshots.resolve("discard-$width.png"))
-                button(page, "Confirm").click()
+                assertThat(
+                    button(
+                        page,
+                        "Confirm",
+                    ),
+                ).isInViewport()
+                capture(
+                    page,
+                    screenshots.resolve("discard-$width.png"),
+                )
+                button(
+                    page,
+                    "Confirm",
+                ).click()
                 openEdit(initial)
-                assertEquals(count + 1, writes.size)
+                assertEquals(
+                    count + 1,
+                    writes.size,
+                )
 
                 title.fill("  $updated  ")
                 save.click()
                 openEdit(updated)
                 back.click()
-                assertThat(heading(page, updated)).isVisible()
-                assertEquals(listOf("POST", "PUT"), writes.drop(count))
+                assertThat(
+                    heading(
+                        page,
+                        updated,
+                    ),
+                ).isVisible()
+                assertEquals(
+                    listOf(
+                        "POST",
+                        "PUT",
+                    ),
+                    writes.drop(count),
+                )
                 back.click()
             }
         }
