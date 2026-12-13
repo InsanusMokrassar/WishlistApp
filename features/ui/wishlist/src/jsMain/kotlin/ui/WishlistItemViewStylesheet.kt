@@ -1,45 +1,205 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
-import dev.inmo.micro_utils.coroutines.compose.StyleSheetsAggregator
-import org.jetbrains.compose.web.css.StyleSheet
+import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
+import org.jetbrains.compose.web.css.*
 
-/**
- * Per-view stylesheet for [WishlistItemView] — the few layout rules specific to the item-detail screen
- * that the shared design system
- * [dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet] does not provide: the title's
- * priority-pill row and the extra-images thumbnail strip under the main image.
- *
- * Self-registers into the [StyleSheetsAggregator] from [init], so the single
- * `StyleSheetsAggregator.draw()` in `ClientJSPlugin` renders it reactively the first time the view reads
- * one of its class names — no per-call `Style(...)` needed. `var(--cs-*)` tokens resolve against the
- * `:root` block emitted by `CalmStudioStyleSheet` (same document).
- */
+/** Installed by [WishlistItemView] for the lifetime of its detail layout. */
 object WishlistItemViewStylesheet : StyleSheet() {
-    /** Inline row pairing the item title's priority pill with its surrounding spacing. */
-    val priorityRow by style {
-        property("display", "flex")
-        property("align-items", "center")
-        property("gap", "10px")
-        property("margin-bottom", "18px")
+    /** Let grid columns shrink even with intrinsic image sizes and unbroken links. */
+    val screen by style {
+        property(
+            "overflow-wrap",
+            "anywhere",
+        )
     }
 
-    /** Wrapping flex strip of the item's additional image thumbnails under the main image. */
+    /** Anchor the position indicator to the displayed photo. */
+    val preview by style {
+        position(Position.Relative)
+        "img" style {
+            display(DisplayStyle.Block)
+        }
+    }
+
+    /** Keep the position legible on light and dark photographs. */
+    val counter by style {
+        position(Position.Absolute)
+        bottom(10.px)
+        right(12.px)
+        property(
+            "padding",
+            "4px 10px",
+        )
+        borderRadius(32.px)
+        property(
+            "background",
+            "white",
+        )
+        property(
+            "color",
+            "var(--cs-ink)",
+        )
+        fontSize(12.px)
+        property(
+            "font-weight",
+            "700",
+        )
+    }
+
+    /** Five slots fit between the gutters. Extra photos scroll within the padded focus area. */
     val thumbStrip by style {
-        property("display", "flex")
-        property("flex-wrap", "wrap")
-        property("gap", "8px")
-        property("margin-top", "12px")
+        display(DisplayStyle.Flex)
+        property(
+            "gap",
+            "8px",
+        )
+        property(
+            "margin",
+            "6px -4px -4px",
+        )
+        padding(4.px)
+        property(
+            "overflow-x",
+            "auto",
+        )
+        "button" style {
+            property(
+                "flex",
+                "0 0 calc((100% - 32px) / 5)",
+            )
+            minWidth(44.px)
+            property(
+                "aspect-ratio",
+                "1",
+            )
+            position(Position.Relative)
+            property(
+                "border",
+                "none",
+            )
+            padding(0.px)
+            borderRadius(10.px)
+            property(
+                "cursor",
+                "pointer",
+            )
+        }
+        "button[aria-pressed=true]" style {
+            property(
+                "outline",
+                "2px solid var(--cs-accent)",
+            )
+            property(
+                "outline-offset",
+                "2px",
+            )
+        }
+        "button:focus-visible img" style {
+            property(
+                "outline",
+                "2px solid var(--cs-ink)",
+            )
+            property(
+                "outline-offset",
+                "-3px",
+            )
+        }
+        "img" style {
+            position(Position.Absolute)
+            property(
+                "inset",
+                "0",
+            )
+            width(100.percent)
+            height(100.percent)
+            property(
+                "object-fit",
+                "cover",
+            )
+            property(
+                "border-radius",
+                "inherit",
+            )
+        }
     }
 
-    /** One additional-image thumbnail in the [thumbStrip] (fixed square, cropped to cover). */
-    val thumbImg by style {
-        property("width", "72px")
-        property("height", "72px")
-        property("object-fit", "cover")
-        property("border-radius", "10px")
+    /** Leave room below priority even when no actions are available. */
+    val priorityRow by style {
+        display(DisplayStyle.Flex)
+        marginBottom(16.px)
+    }
+
+    /** Keep currency beside short prices and wrap longer conversions. */
+    val priceRow by style {
+        display(DisplayStyle.Flex)
+        alignItems(AlignItems.Center)
+        justifyContent(JustifyContent.SpaceBetween)
+        flexWrap(FlexWrap.Wrap)
+        property(
+            "gap",
+            "8px",
+        )
+        "select" style {
+            maxWidth(100.percent)
+            minHeight(44.px)
+        }
     }
 
     init {
-        StyleSheetsAggregator.addStyleSheet(this)
+        val calm = CalmStudioStyleSheet
+        val detail = ".$screen .${calm.detail}"
+        val actions = "$detail .${calm.actbar}"
+        "$detail > div" style {
+            minWidth(0.px)
+        }
+        actions style {
+            flexWrap(FlexWrap.Wrap)
+            property(
+                "margin",
+                "0 0 22px",
+            )
+        }
+        "$detail .${calm.linkrow} svg" style {
+            property(
+                "margin-left",
+                "auto",
+            )
+            property(
+                "flex-shrink",
+                "0",
+            )
+        }
+
+        media(mediaMaxWidth(calm.compactMaxWidth)) {
+            detail style {
+                property(
+                    "padding-inline",
+                    "4px",
+                )
+                property(
+                    "--cs-h-detail",
+                    "25px",
+                )
+            }
+            actions style {
+                flexDirection(FlexDirection.Column)
+                alignItems(AlignItems.FlexStart)
+            }
+            "$detail h1" style {
+                property(
+                    "line-height",
+                    "1.18",
+                )
+            }
+            "$actions > button" style {
+                justifyContent(JustifyContent.Center)
+                width(100.percent)
+                minHeight(44.px)
+                property(
+                    "white-space",
+                    "normal",
+                )
+            }
+        }
     }
 }

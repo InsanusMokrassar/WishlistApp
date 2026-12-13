@@ -67,11 +67,11 @@ that role with `NewUser` until email verification promotes the account. The gene
   was REMOVED and folded into this generic `isFunctionalityAvailable` check.
 - `roles/server/JVMPlugin.startPlugin` runs its delegated plugin lifecycles, resolves the
   repositories, application-owned `CoroutineScope` and version repository, and calls the internal
-  `startRoles` operation. The operation launches the creation and deletion collectors in that order
-  on the shared scope before awaiting `setTableVersion`. The key `users_default_role_backfill` and
-  version `1` identify the backfill's record in `tables_versions`. The dispatcher controls when
-  the collectors become active. The subscription helper logs and drops event failures. Backfill
-  failures propagate to the startup caller. The launcher starts top-level plugins concurrently.
+  `startRoles` operation. It subscribes to creation and deletion before reading the version and
+  taking the backfill snapshot. A user created after the snapshot is handled by the live collector.
+  The key `users_default_role_backfill` and version `1` identify the backfill record in `tables_versions`.
+  The collectors log individual event failures and continue. Backfill failures propagate to the
+  startup caller. The launcher starts top-level plugins concurrently.
 - The live creation handler checks that the emitted user still exists under the role-transition
   mutex before granting roles. The live deletion handler removes all direct roles under the same
   mutex. A live creation callback processed after deletion finds the account missing and skips
