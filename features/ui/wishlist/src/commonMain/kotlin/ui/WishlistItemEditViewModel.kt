@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the wishlist item create/edit screen.
@@ -315,14 +316,24 @@ class WishlistItemEditViewModel(
         if (_isDirtyState.value) {
             _showConfirmDialogState.value = true
         } else {
-            scope.launchLoggingDropExceptions { interactor.onNavigateBackToParent(node) }
+            navigateBackToParent()
         }
     }
 
     /** Confirms discarding changes and navigates to the logical parent (see [onBack]). */
     fun onConfirmBack() {
         _showConfirmDialogState.value = false
-        scope.launchLoggingDropExceptions { interactor.onNavigateBackToParent(node) }
+        navigateBackToParent()
+    }
+
+    /**
+     * Returning to the parent can dispose the editor and cancel its own navigation job.
+     * Use structured cancellation so normal teardown does not produce an error log.
+     */
+    private fun navigateBackToParent() {
+        scope.launch {
+            interactor.onNavigateBackToParent(node)
+        }
     }
 
     /** Cancels the confirm dialog, returning the user to the form. */
