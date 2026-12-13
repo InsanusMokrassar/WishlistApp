@@ -2942,15 +2942,15 @@ class ServedWebSmokeTest {
 
                 val requests = ActiveRequests(page)
                 page.navigate(account.wishlistUrl)
-                page.editorButton("Add Item").first().click()
-                page.editorButton("Cancel").click()
+                page.itemEditorButton("Add Item").first().click()
+                page.itemEditorButton("Cancel").click()
                 assertThat(heading(
                     page,
                     "Editor list $width",
                 )).isVisible()
-                page.editorButton("Add Item").first().click()
-                assertThat(page.editorButton("Delete")).hasCount(0)
-                assertThat(page.editorButton("Save")).isDisabled()
+                page.itemEditorButton("Add Item").first().click()
+                assertThat(page.itemEditorButton("Delete")).hasCount(0)
+                assertThat(page.itemEditorButton("Save")).isDisabled()
                 page.locator("#item-title").fill(item)
                 page.locator("#item-title").press("Tab")
                 assertThat(page.locator("#item-desc")).isFocused()
@@ -2966,27 +2966,27 @@ class ServedWebSmokeTest {
                 presets.selectOption("$")
                 assertThat(page.locator("#item-units")).hasValue("$")
                 page.locator("#item-units").fill("USD")
-                page.editorButton("High").click()
-                assertThat(page.editorButton("High")).hasAttribute(
+                page.itemEditorButton("High").click()
+                assertThat(page.itemEditorButton("High")).hasAttribute(
                     "aria-pressed",
                     "true",
                 )
-                page.editorButton("Custom").press("Space")
+                page.itemEditorButton("Custom").press("Space")
                 page.getByLabel("Weight").fill("85")
                 val url = "https://carry.example/collections/travel/weekender-olive-42l"
                 val link = page.getByLabel("https://...")
                 link.fill(url)
-                page.editorButton("Add link").click()
+                page.itemEditorButton("Add link").click()
                 link.fill(url)
-                page.editorButton("Add link").click()
-                assertThat(page.editorButton("Save")).isDisabled()
+                page.itemEditorButton("Add link").click()
+                assertThat(page.itemEditorButton("Save")).isDisabled()
                 assertThat(page.getByText("Remove duplicate links to save")).isVisible()
                 captureState("duplicate")
-                page.editorButton("Remove link: $url").last().click()
-                assertThat(page.editorButton("Save")).isEnabled()
+                page.itemEditorButton("Remove link: $url").last().click()
+                assertThat(page.itemEditorButton("Save")).isEnabled()
                 page.getByLabel("Title (optional)").fill("Canvas Co.")
                 link.fill("https://carry.example/olive")
-                page.editorButton("Add link").click()
+                page.itemEditorButton("Add link").click()
                 repeat(2) {
                     index ->
                     val image = editorImage(index)
@@ -2997,7 +2997,7 @@ class ServedWebSmokeTest {
                         }
                     }
                     page.waitForFileChooser {
-                        page.editorButton("Add image").click()
+                        page.itemEditorButton("Add image").click()
                     }
                         .setFiles(FilePayload(
                             "image$index.png",
@@ -3008,8 +3008,8 @@ class ServedWebSmokeTest {
                         page.waitForCondition {
                             pending.isNotEmpty()
                         }
-                        assertThat(page.editorButton("Uploading image...")).isDisabled()
-                        assertThat(page.editorButton("Save")).isDisabled()
+                        assertThat(page.itemEditorButton("Uploading image...")).isDisabled()
+                        assertThat(page.itemEditorButton("Save")).isDisabled()
                         captureState("uploading")
                         assertEquals(
                             1,
@@ -3018,7 +3018,7 @@ class ServedWebSmokeTest {
                         pending.single().resume()
                         page.unroute("**/api/files/finalize")
                     }
-                    assertThat(page.editorButton("Remove image ${index + 1}")).isVisible()
+                    assertThat(page.itemEditorButton("Remove image ${index + 1}")).isVisible()
                 }
                 assertShellFits(
                     page,
@@ -3037,7 +3037,7 @@ class ServedWebSmokeTest {
                     url,
                 )
                 captureState("create")
-                page.editorButton("Save").click()
+                page.itemEditorButton("Save").click()
                 page.locator(".content").getByText(
                     item,
                     Locator.GetByTextOptions().setExact(true),
@@ -3074,7 +3074,7 @@ class ServedWebSmokeTest {
                         )).hasCount(0)
                     }
                 }
-                page.editorButton("Edit").click()
+                page.itemEditorButton("Edit").click()
                 assertThat(page.locator("#item-title")).hasValue(item)
                 requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
@@ -3082,8 +3082,8 @@ class ServedWebSmokeTest {
                 assertThat(page.locator("#item-price")).hasValue("129.95")
                 assertThat(page.locator("#item-units")).hasValue("USD")
                 assertThat(page.getByLabel("Weight")).hasValue("85")
-                assertThat(page.editorButton("Remove link: Canvas Co.")).isVisible()
-                assertThat(page.editorButton("Remove image 2")).isVisible()
+                assertThat(page.itemEditorButton("Remove link: Canvas Co.")).isVisible()
+                assertThat(page.itemEditorButton("Remove image 2")).isVisible()
                 checkEditorKeyboard(
                     page,
                     url,
@@ -3092,14 +3092,14 @@ class ServedWebSmokeTest {
                 captureState("edit")
                 page.locator("#item-weight").scrollIntoViewIfNeeded()
                 captureState("priority")
-                page.editorButton("Save").scrollIntoViewIfNeeded()
+                page.itemEditorButton("Save").scrollIntoViewIfNeeded()
                 captureState("attachments")
-                page.editorButton("Remove image 2").click()
-                page.editorButton("Remove link: $url").click()
+                page.itemEditorButton("Remove image 2").click()
+                page.itemEditorButton("Remove link: $url").click()
                 page.locator("#item-desc").fill("Updated description")
                 page.locator("#item-price").fill("1." + "0".repeat(64))
                 page.locator("#item-amount").fill("2")
-                page.editorButton("Save").click()
+                page.itemEditorButton("Save").click()
                 assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
                 requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
@@ -3114,15 +3114,15 @@ class ServedWebSmokeTest {
                     item,
                     Locator.GetByTextOptions().setExact(true),
                 ).click()
-                page.editorButton("Edit").click()
+                page.itemEditorButton("Edit").click()
                 assertThat(page.locator("#item-desc")).hasValue("Updated description")
-                assertThat(page.editorButton("Remove image 2")).hasCount(0)
-                assertThat(page.editorButton("Remove link: $url")).hasCount(0)
+                assertThat(page.itemEditorButton("Remove image 2")).hasCount(0)
+                assertThat(page.itemEditorButton("Remove link: $url")).hasCount(0)
                 page.locator("#item-price").fill("100000.00000000000001")
                 assertThat(page.locator(".content")).containsText("Price to save: 100000")
                 page.locator("#item-price").scrollIntoViewIfNeeded()
                 captureState("price-preview")
-                page.editorButton("Save").click()
+                page.itemEditorButton("Save").click()
                 assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
                 requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
@@ -3137,14 +3137,14 @@ class ServedWebSmokeTest {
                     item,
                     Locator.GetByTextOptions().setExact(true),
                 ).click()
-                page.editorButton("Edit").click()
+                page.itemEditorButton("Edit").click()
                 assertThat(page.locator("#item-price")).hasValue("100000")
                 page.setViewportSize(
                     width,
                     360,
                 )
                 page.locator("#item-title").fill("Unsaved title")
-                page.editorButton("Cancel").click()
+                page.itemEditorButton("Cancel").click()
                 assertThat(page.getByText("Discard changes?")).isVisible()
                 val cancel = page.locator(".modal").getByRole(
                     AriaRole.BUTTON,
@@ -3152,23 +3152,23 @@ class ServedWebSmokeTest {
                 )
                 assertThat(cancel).isFocused()
                 page.keyboard().press("Tab")
-                assertThat(page.editorButton("Discard")).isFocused()
+                assertThat(page.itemEditorButton("Discard")).isFocused()
                 page.keyboard().press("Tab")
                 assertThat(cancel).isFocused()
-                assertThat(page.editorButton("Discard")).isInViewport()
+                assertThat(page.itemEditorButton("Discard")).isInViewport()
                 captureState("discard")
                 cancel.click()
                 assertThat(cancel).isHidden()
-                assertThat(page.editorButton("Cancel")).isFocused()
+                assertThat(page.itemEditorButton("Cancel")).isFocused()
                 assertThat(page.locator("#item-title")).hasValue("Unsaved title")
-                page.editorButton("Cancel").click()
-                page.editorButton("Discard").click()
+                page.itemEditorButton("Cancel").click()
+                page.itemEditorButton("Discard").click()
                 assertThat(heading(
                     page,
                     item,
                 )).isVisible()
-                page.editorButton("Edit").click()
-                page.editorButton("Delete").click()
+                page.itemEditorButton("Edit").click()
+                page.itemEditorButton("Delete").click()
                 assertThat(cancel).isInViewport()
                 assertThat(cancel).isFocused()
                 page.keyboard().press("Tab")
@@ -3182,7 +3182,7 @@ class ServedWebSmokeTest {
                 cancel.click()
                 assertThat(cancel).isHidden()
                 assertThat(page.locator("#item-title")).hasValue(item)
-                page.editorButton("Delete").click()
+                page.itemEditorButton("Delete").click()
                 page.locator(".modal").getByRole(
                     AriaRole.BUTTON,
                     Locator.GetByRoleOptions().setName("Delete").setExact(true),
@@ -3195,7 +3195,7 @@ class ServedWebSmokeTest {
                     item,
                     Locator.GetByTextOptions().setExact(true),
                 )).hasCount(0)
-                page.editorButton("Add Item").first().click()
+                page.itemEditorButton("Add Item").first().click()
                 assertThat(page.locator("#item-title")).isVisible()
                 requests.waitForIdle()
                 page.locator(".topbar").getByText("Log out").click()
@@ -3205,7 +3205,7 @@ class ServedWebSmokeTest {
     }
 
     /** Matches the complete accessible name, including the attachment being removed. */
-    private fun Page.editorButton(name: String) = button(
+    private fun Page.itemEditorButton(name: String) = button(
         this,
         name,
     )
@@ -3225,24 +3225,24 @@ class ServedWebSmokeTest {
                 AriaRole.COMBOBOX,
                 Page.GetByRoleOptions().setName("Currency presets"),
             ),
-            page.editorButton("Low"),
-            page.editorButton("Medium"),
-            page.editorButton("High"),
-            page.editorButton("Custom"),
+            page.itemEditorButton("Low"),
+            page.itemEditorButton("Medium"),
+            page.itemEditorButton("High"),
+            page.itemEditorButton("Custom"),
             page.getByLabel("Weight"),
-            page.editorButton("Remove link: $url"),
-            page.editorButton("Remove link: Canvas Co."),
+            page.itemEditorButton("Remove link: $url"),
+            page.itemEditorButton("Remove link: Canvas Co."),
             page.getByLabel("Title (optional)"),
             page.getByLabel("https://..."),
-            page.editorButton("Remove image 1"),
-            page.editorButton("Remove image 2"),
-            page.editorButton("Add image"),
-            page.editorButton("Save"),
-            page.editorButton("Cancel"),
+            page.itemEditorButton("Remove image 1"),
+            page.itemEditorButton("Remove image 2"),
+            page.itemEditorButton("Add image"),
+            page.itemEditorButton("Save"),
+            page.itemEditorButton("Cancel"),
         )
-        val delete = page.editorButton("Delete")
+        val delete = page.itemEditorButton("Delete")
         val sequence = if (delete.isVisible) controls + delete else controls
-        assertThat(page.editorButton("Add link")).isDisabled()
+        assertThat(page.itemEditorButton("Add link")).isDisabled()
         controls.first().focus()
         sequence.forEachIndexed {
             index, control ->
