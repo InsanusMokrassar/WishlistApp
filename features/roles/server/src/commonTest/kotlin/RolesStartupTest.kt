@@ -112,6 +112,29 @@ class RolesStartupTest {
         assertTrue(roles.getDirectRoles(laterSubject).isEmpty())
     }
 
+    /** The live collector must see root created after the migration snapshot. */
+    @Test
+    fun rootCreatedAfterSnapshotHasDefaultRoles() = runTest {
+        val users = FakeUsersRepo()
+        val roles = FakeRolesRepo()
+        val versions = object : StandardVersionsRepoProxy<Unit> {
+            override val database = Unit
+
+            override suspend fun getTableVersion(tableName: String): Int? = null
+
+            override suspend fun updateTableVersion(tableName: String, version: Int) {
+                users.create(listOf(NewUser(Username("root"))))
+            }
+        }
+
+        startRoles(users, roles, backgroundScope, StandardVersionsRepo(versions))
+        runCurrent()
+
+        val root = checkNotNull(users.getUserByUsername(Username("root")))
+        val subject = BaseRoleSubject.Direct(root.id.long.toString())
+        assertEquals(setOf(UserRole, SuperAdminRole), roles.getDirectRoles(subject).toSet())
+    }
+
     /** A current version skips the snapshot but still installs both live handlers. */
     @Test
     fun currentVersionSkipsBackfillAndHandlesEvents() = runTest {

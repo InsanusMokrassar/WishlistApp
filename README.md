@@ -15,7 +15,7 @@ Multiplatform codebase.
 - **Wishlists** — each user owns wishlists. Owners can create, rename, and delete their
   own wishlists; edit controls are hidden for non-owners.
 - **Items** — every wishlist holds items with a title, description, price, a priority
-  (Low / Medium / High / Custom weight), and one or more images. Owners create, edit, and
+  (Low / Medium / High / Custom weight), and optional images. Owners create, edit, and
   delete items.
 - **Browsing other users** — wishlists are publicly readable. You can open another user's
   profile, view their wishlists, and view an aggregated "all items" screen across all of
@@ -311,14 +311,16 @@ Run the real-browser smoke suite with the Gradle wrapper:
 
 The gate builds the development Web bundle, provisions the Playwright-managed
 Chromium revision pinned by the Gradle catalog (`com.microsoft.playwright:playwright`
-1.52.0), starts the Ktor server on a loopback ephemeral port, and runs seventeen
+1.52.0), starts the Ktor server on a loopback ephemeral port, and runs the
 served Chromium smoke tests and six focused browser-response classifier tests. The
 served tests cover startup, registration, deep-link reload, Settings and Back.
 Desktop and compact authentication checks exercise the dialog, focus and dismissal,
 validation, short-height scrolling, Enter submission and logout. Shell checks
 exercise More with keyboard and touch at 320 and 375 CSS pixels, check desktop
 navigation at 1280 CSS pixels, and cover the 760/761 breakpoint. The wishlist
-overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
+index check covers empty and populated owner lists, long titles, selection, profile
+and creation at compact and desktop widths, including keyboard access to the desktop
+creation tile. The wishlist overview check exercises the Display options modal at 320, 375 and 1280 CSS pixels,
 including sort, currency, both display modes, localized labels, and dismissal by
 Close, Escape and backdrop. It covers section navigation at all three widths,
 item navigation and owner actions at 320 and 375 CSS pixels, and Profile navigation
@@ -341,11 +343,25 @@ navigation, disabled SMTP, and the Admin Panel entry's absence for a regular acc
 The user-detail check exercises Back, Edit, Add Wishlist,
 and opening an existing wishlist at 320 and 375 CSS pixels, and checks the desktop
 layout at 1280 CSS pixels.
+The admin dashboard suite checks wishlist loading, empty and populated states,
+long titles with owner IDs, selection, creation and return at 320, 375 and 1280 CSS pixels.
+
+Admin wishlist detail checks cover empty and populated lists, long titles, Back,
+wishlist and item editing, item creation, and deletion at 320, 375 and 1280 CSS
+pixels. Intercepted synthetic admin responses exercise delayed loading and a failed
+deletion followed by retry and refresh. These checks do not verify server persistence.
 Password-change checks open a direct link at 320, 375 and 1280 CSS pixels,
 exercise validation and desktop Enter submission, and capture the form, success
 and invalid-link states using synthetic completion responses. Item-copy checks cover
 compact rows at 320 and 375 CSS pixels and cover tiles at 1280 CSS pixels,
 including destination creation, feedback, and copy into the selected wishlist.
+[Item detail](features/ui/wishlist/README.md#web-item-detail) checks cover touch and
+keyboard photo selection, long text and links, currency conversion, owner editing,
+and visitor reservation and cancellation at 320, 375 and 1280 CSS pixels. The test
+also checks that owners and guests make no booking state requests.
+The same item-copy fixture checks [inline reservations](features/ui/booking/README.md#screens)
+at all three widths, including role visibility and persistence after reserve and cancel.
+See the [browser test guide](browserTests/README.md#verification) for screenshot locations.
 The fixture intercepts the external font stylesheet and uses the application's
 fallback font, so the gate does not depend on the font CDN.
 The default is headless. Use `./gradlew browserTest -PbrowserHeaded=true` to watch
