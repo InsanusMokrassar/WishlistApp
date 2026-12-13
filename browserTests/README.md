@@ -8,6 +8,10 @@
 
 This module owns Playwright checks against the Web bundle served by a disposable Ktor server. The suite includes the owner wishlist index at compact and desktop widths, including navigation, creation and keyboard access. The public `/user/<id>/wishlists` route opens the separate All Items overview. See the [wishlist UI guide](../features/ui/wishlist/README.md) for screen behavior.
 
+The `responsiveAdminDashboard` scenario covers the admin wishlist list at 320,
+375 and 1280 CSS pixels, including loading, empty and populated states, title and owner
+layout, mouse and keyboard selection, creation, cancellation and return.
+
 The admin wishlist detail fixture exercises the loading, empty and populated views, management actions, and retry after a failed deletion. See the [admin UI guide](../features/ui/adminPanel/README.md#architecture-notes).
 
 ## Architecture Notes

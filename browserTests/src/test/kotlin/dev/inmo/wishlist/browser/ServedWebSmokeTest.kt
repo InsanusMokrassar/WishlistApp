@@ -1092,6 +1092,7 @@ class ServedWebSmokeTest {
         }
     }
 
+    /** Exercises responsive admin navigation, wishlist states, selection, and creation. */
     @Test @Order(6)
     fun responsiveAdminDashboard() {
         val screenshots = Path.of(System.getProperty("browser.artifactsDir"), "admin-dashboard")
@@ -1183,8 +1184,187 @@ class ServedWebSmokeTest {
                 openAdminDashboard()
                 assertThat(recentUser).isVisible()
                 assertRequestsSettled("returned from users management")
+                val pendingWishlists = mutableListOf<Route>()
+                var holdWishlists = true
+                page.route("**/api/admin/wishlists/getAll") {
+                    route ->
+                    if (holdWishlists) pendingWishlists.add(route) else route.resume()
+                }
                 wishlists.click()
-                assertThat(heading(page, "All Wishlists")).isVisible()
+                assertThat(
+                    heading(
+                        page,
+                        "All Wishlists",
+                    ),
+                ).isVisible()
+                page.waitForCondition {
+                    pendingWishlists.isNotEmpty()
+                }
+                assertThat(page.getByText("Loading...")).isVisible()
+                capture(
+                    page,
+                    screenshots.resolve("wishlists-loading-$width.png"),
+                )
+                holdWishlists = false
+                pendingWishlists.forEach {
+                    it.fulfill(Route.FulfillOptions().setContentType("application/json").setBody("[]"))
+                }
+                assertThat(page.getByText("No wishlists found.")).isVisible()
+                capture(
+                    page,
+                    screenshots.resolve("wishlists-empty-$width.png"),
+                )
+                page.unroute("**/api/admin/wishlists/getAll")
+                button(
+                    page,
+                    "Add Wishlist",
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "New Wishlist",
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Back",
+                ).click()
+                assertThat(
+                    heading(
+                        page,
+                        "All Wishlists",
+                    ),
+                ).isVisible()
+
+                fun createWishlist(
+                    title: String,
+                    ownerIndex: Int,
+                ): String {
+                    button(
+                        page,
+                        "Add Wishlist",
+                    ).click()
+                    assertThat(
+                        heading(
+                            page,
+                            "New Wishlist",
+                        ),
+                    ).isVisible()
+                    val owner = page.locator("#wl-owner option").nth(ownerIndex)
+                    owner.waitFor(Locator.WaitForOptions().setState(WaitForSelectorState.ATTACHED))
+                    val ownerId = owner.getAttribute("value")!!
+                    page.locator("#wl-title").fill(title)
+                    page.locator("#wl-owner").selectOption(ownerId)
+                    button(
+                        page,
+                        "Save",
+                    ).click()
+                    assertThat(
+                        heading(
+                            page,
+                            "All Wishlists",
+                        ),
+                    ).isVisible()
+                    val created = page.locator(".adminWishlistRow").filter(Locator.FilterOptions().setHasText(title))
+                    assertThat(created).isVisible()
+                    assertThat(created).containsText("user #$ownerId")
+                    return ownerId
+                }
+
+                val wishlistTitle = "SummerRoadTripEssentials2027LongWishlist$width"
+                val multiwordTitle = "Books puzzles and art supplies for the after school club $width"
+                val ownerId = createWishlist(
+                    wishlistTitle,
+                    1,
+                )
+                val otherOwnerId = createWishlist(
+                    multiwordTitle,
+                    2,
+                )
+                assertTrue(ownerId != otherOwnerId)
+                val row = page.locator(".adminWishlistRow").filter(Locator.FilterOptions().setHasText(wishlistTitle))
+                val multiwordRow = page.locator(".adminWishlistRow").filter(Locator.FilterOptions().setHasText(multiwordTitle))
+
+                if (compact) {
+                    val titleBounds = heading(
+                        page,
+                        "All Wishlists",
+                    ).boundingBox()
+                    val actionBounds = button(
+                        page,
+                        "Add Wishlist",
+                    ).boundingBox()
+                    assertTrue(titleBounds.x + titleBounds.width <= actionBounds.x)
+                    assertTrue(actionBounds.height >= 44)
+                }
+
+                for (wishlistRow in listOf(
+                        row,
+                        multiwordRow,
+                    )) {
+                    val rowBounds = wishlistRow.boundingBox()
+                    val textBounds = wishlistRow.locator(".rmain").boundingBox()
+                    val pillBounds = wishlistRow.locator(".pill").boundingBox()
+                    assertTrue(rowBounds.height >= 52)
+                    assertTrue(textBounds.x + textBounds.width <= pillBounds.x)
+                    assertTrue(pillBounds.x + pillBounds.width <= rowBounds.x + rowBounds.width)
+                    assertEquals(
+                        true,
+                        wishlistRow.locator(".rmain").evaluate("element => element.scrollWidth <= element.clientWidth"),
+                    )
+                }
+
+                assertShellFits(
+                    page,
+                    width,
+                )
+                capture(
+                    page,
+                    screenshots.resolve("wishlists-populated-$width.png"),
+                )
+                row.scrollIntoViewIfNeeded()
+                val bounds = row.boundingBox()
+                page.mouse().move(
+                    bounds.x + bounds.width / 2,
+                    bounds.y + bounds.height / 2,
+                )
+                page.mouse().down()
+                capture(
+                    page,
+                    screenshots.resolve("wishlists-pressed-$width.png"),
+                )
+                page.mouse().up()
+                assertThat(
+                    heading(
+                        page,
+                        wishlistTitle,
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Back",
+                ).click()
+                assertThat(row).isVisible()
+                assertRequestsSettled("returned from wishlist detail")
+                val addWishlist = dashboardButton("Add Wishlist")
+                addWishlist.focus()
+                assertThat(addWishlist).isFocused()
+                page.keyboard().press("Tab")
+                assertThat(page.locator(".adminWishlistRow").first()).isFocused()
+                multiwordRow.focus()
+                assertThat(multiwordRow).isFocused()
+                multiwordRow.press("Enter")
+                assertThat(
+                    heading(
+                        page,
+                        multiwordTitle,
+                    ),
+                ).isVisible()
+                button(
+                    page,
+                    "Back",
+                ).click()
+                assertThat(multiwordRow).isVisible()
                 assertRequestsSettled("wishlist management")
                 openAdminDashboard()
                 assertThat(recentUser).isVisible()
