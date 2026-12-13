@@ -1252,16 +1252,20 @@ class ServedWebSmokeTest {
                             "New Wishlist",
                         ),
                     ).isVisible()
-                    page.locator("#wl-title").fill(title)
                     page.locator("#wl-owner").click()
                     val owner = ownerChoices(page).nth(ownerIndex)
                     val ownerId = owner.locator("small").innerText().removePrefix("#")
                     owner.click()
                     assertThat(page.locator("#wl-owner small")).hasText("#$ownerId")
-                    button(
+                    val titleField = page.locator("#wl-title")
+                    titleField.fill(title)
+                    assertThat(titleField).hasValue(title)
+                    val save = button(
                         page,
                         "Save",
-                    ).click()
+                    )
+                    assertThat(save).isEnabled()
+                    save.click()
                     assertThat(
                         heading(
                             page,
@@ -3724,7 +3728,11 @@ class ServedWebSmokeTest {
                     ),
                 ).isVisible()
                 assertThat(save).isDisabled()
+                ownerField.press("Enter")
+                assertThat(choice).containsText(ownerId)
+                ownerField.click()
                 title.fill("  $initial  ")
+                assertThat(title).hasValue("  $initial  ")
                 assertThat(ownerField).isEnabled()
                 assertThat(save).isDisabled()
                 assertShellFits(
