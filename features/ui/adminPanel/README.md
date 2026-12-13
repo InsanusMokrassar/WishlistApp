@@ -24,7 +24,7 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 | `AdminUserEditViewConfig(userId?)` | Create/edit user form; `null` = create mode |
 | `AdminWishlistsListViewConfig` | List of all wishlists |
 | `AdminWishlistViewConfig(wishlistId)` | Wishlist detail with inline items list |
-| `AdminWishlistEditViewConfig(wishlistId?, preselectedUserId?)` | Create/edit wishlist; owner dropdown; `null` wishlistId = create mode |
+| `AdminWishlistEditViewConfig(wishlistId?, preselectedUserId?)` | A null `wishlistId` starts creation with an optional preselected owner. An existing ID opens the wishlist for editing. |
 | `AdminWishlistItemEditViewConfig(itemId?, wishlistId)` | Create/edit wishlist item |
 | `AdminPanelModel.getAllUsers(): List<AdminUser>` / `getUserById(): AdminUser?` / `createUser(): AdminUser?` | Delegate to `AdminFeature.usersManagement`; return the `admin.common` feature model, not `RegisteredUser` |
 | `AdminPanelModel.getAllWishlists(): List<AdminWishlist>` / `getWishlistsByUser()` / `getWishlistById()` / `createWishlist()` | Delegate to `AdminFeature.wishlists`; return `AdminWishlist`, not `RegisteredWishlist` |
@@ -54,7 +54,6 @@ On Web wishlist detail, Back and Edit wishlist remain in the page header. The it
   (`ScaffoldViewConfig`).
 - Android `AndroidPlugin` registers all 8 `NavigationNodeFactory` entries (same as JS and JVM plugins).
 - JS views use Calm Studio components. JVM and Android use Compose Desktop / Material3.
-- Wishlist create screen (`AdminWishlistEditViewConfig(null, preselectedUserId)`) pre-selects the owner dropdown when `preselectedUserId` is non-null — used when "Add Wishlist" is tapped from a user detail screen.
 - Web user detail uses compact rows through 760 CSS pixels. Back and Edit appear above the username, Add Wishlist sits beside the section heading when space permits, and long wishlist titles wrap beside their IDs. On desktop, the username and its actions share the page header. The [served Web browser gate](../../../README.md#served-web-browser-verification) covers both layouts.
 - Dashboard refresh jobs use structured coroutine cancellation so that replacing an active refresh does not log a browser error when entering the dashboard.
 - Each `AdminPanelViewModel` owns a private `UsersLoader` for user refresh requests. The loader uses the serial scope that inherits the navigation ViewModel lifecycle job. Production uses `Dispatchers.Main.immediate` and deterministic tests inject a shared serial dispatcher. Initial display, resume, retry, and authenticated-session restoration request a refresh. On logout, a separate authorization collector cancels pending work, empties the list and resets the loading and failure flags. Request generations prevent stale results from changing current state. The dashboard shows loading, empty, and retryable failure states. Selecting a row opens `AdminUserViewConfig(userId)` through the dashboard interactor.
@@ -62,3 +61,21 @@ On Web wishlist detail, Back and Edit wishlist remain in the page header. The it
 - **Username-only admin edits:** `AdminUserEditViewModel` calls `AdminPanelModel.updateUsername` for existing users rather than building a partial `NewUser`; this preserves the server-owned email and approval fields.
 - **Feature Interface Return Model Rule:** `AdminPanelModel` and its ViewModels' state flows now hold `AdminUser`/`AdminWishlist`/`AdminWishlistItem` (from `admin.common.models`) instead of the `users`/`wishlist` features' `RegisteredUser`/`RegisteredWishlist`/`RegisteredWishlistItem` persistence entities — `DefaultAdminPanelModel` and `AdminUsersListViewModel`/`AdminUserViewModel`/`AdminWishlistsListViewModel`/`AdminWishlistViewModel`/`AdminWishlistEditViewModel`'s state flows were retyped accordingly. Field access (`.username`, `.title`, `.email`, etc.) is unchanged since the new models mirror the old ones' display fields.
 - **Logout exits open admin editors (issue #53):** `AdminUserEditViewModel`, `AdminWishlistEditViewModel`, and `AdminWishlistItemEditViewModel` route logout-exit through `AdminPanelModel.userAuthorisedState` and subscribe `model.userAuthorisedState.subscribeOnLoggedOut(scope) { interactor.onNavigateBack(node) }` (helper in `features/common/client` `utils/`) in `init`. On logout each admin editor pops to its read/list view, **bypassing the dirty-changes confirm dialog**. The model exposes `userAuthorisedState: StateFlow<Boolean>` so edit ViewModels exit via the model layer (MVVM boundary) instead of importing auth storage directly. Reuses existing `interactor.onNavigateBack` surface — no new interactor methods.
+
+### Web wishlist editor
+
+**Add Wishlist** from All Wishlists starts with no owner. From a user’s details it
+preselects that user. Open the owner picker below the title to see the directory
+inline. Long usernames wrap above their IDs. A check mark identifies the current
+choice. Choosing a user or clearing the selection with **Select owner** closes
+the list and returns focus to the picker.
+
+**Edit Wishlist** shows the existing owner as read-only because the update API
+accepts only the title. The [view model](src/commonMain/kotlin/ui/AdminWishlistEditViewModel.kt)
+trims the title before saving. Save is disabled while loading or saving, when the
+title is blank, or when the owner ID is missing.
+
+The [Web view](src/jsMain/kotlin/ui/AdminWishlistEditView.kt) keeps Back beside
+the heading. On compact screens, full-width Save sits at the bottom of the
+available space and scrolls with the form below the owner choices. After changes,
+Back asks for confirmation. Cancel keeps the draft and Confirm leaves without saving.
