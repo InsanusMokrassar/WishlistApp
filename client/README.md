@@ -27,6 +27,8 @@ that the editor is active, waits for the matching adjacent detail to leave the
 stack if present, then rechecks the editor before popping. This prevents a
 reload of the deleted detail and protects screens opened during deletion.
 
+The Android host registers both image pickers during activity creation. Follow the [registration and recreation contract](../features/common/client/README.md#android-picker-lifecycle) when changing the host.
+
 ## Verification
 
 Run `./gradlew :wishlist.client:jvmTest --tests '*WishlistEditNavigationTest'`

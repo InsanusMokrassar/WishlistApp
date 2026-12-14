@@ -19,7 +19,7 @@ import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /**
- * JVM Compose-Desktop view for the scaffold layout.
+ * Compose view for Android and Desktop for the scaffold layout.
  *
  * Renders up to three navigation sub-chains laid out as:
  * - top slot: full-width row at the top of the screen

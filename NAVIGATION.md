@@ -199,7 +199,7 @@ title: Android
 flowchart TB
     %% dev.inmo.wishlist.client.ClientAndroidPlugin client/android/src/main/kotlin/ClientAndroidPlugin.kt
     Launch["Launch"]
-    %% dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldView features/ui/scaffold/src/androidMain/kotlin/ui/ScaffoldView.kt
+    %% dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldView features/ui/scaffold/src/androidJvmMain/kotlin/ui/ScaffoldView.kt
     ScaffoldView["ScaffoldView"]
     %% dev.inmo.wishlist.features.ui.topBar.ui.TopBarView features/ui/topBar/src/androidMain/kotlin/ui/TopBarView.kt
     TopBarView["TopBarView"]
@@ -304,7 +304,7 @@ title: Desktop (JVM)
 flowchart TB
     %% dev.inmo.wishlist.client.ClientJVMPlugin client/src/jvmMain/kotlin/ClientJVMPlugin.kt
     Launch["Launch"]
-    %% dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldView features/ui/scaffold/src/jvmMain/kotlin/ui/ScaffoldView.kt
+    %% dev.inmo.wishlist.features.ui.scaffold.ui.ScaffoldView features/ui/scaffold/src/androidJvmMain/kotlin/ui/ScaffoldView.kt
     ScaffoldView["ScaffoldView"]
     %% dev.inmo.wishlist.features.ui.topBar.ui.TopBarView features/ui/topBar/src/jvmMain/kotlin/ui/TopBarView.kt
     TopBarView["TopBarView"]

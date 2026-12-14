@@ -6,3 +6,14 @@ apply from: "$addCompose"
 apply from: "$addComposeForDesktop"
 apply from: "$addComposeForJs"
 apply from: "$addComposeForAndroid"
+
+kotlin {
+    sourceSets {
+        jvmMain {
+            kotlin.srcDir("src/androidJvmMain/kotlin")
+        }
+        androidMain {
+            kotlin.srcDir("src/androidJvmMain/kotlin")
+        }
+    }
+}

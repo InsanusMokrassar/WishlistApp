@@ -7,6 +7,23 @@ navigation, Koin, Ktor and Compose. Platform source sets supply their respective
 client engines and UI implementations. HTTP configurators are collected by the
 client plugin, and the Web client registers `CalmStudioStyleSheet` at startup.
 
+The Compose template compiles `src/androidJvmMain/kotlin` as an additional source
+directory for both Android and Desktop. The shared Material3 list components live there.
+The Web components remain in `src/jsMain/kotlin`.
+
+The platform utilities supply the Web file input and Desktop Swing image chooser.
+On Android, `AndroidContentImagePicker` manages a GetContent launcher and copies
+the selected content into a temporary file with the caller's prefix and the MIME
+type's extension. Each feature owns its own picker instance. Android and Desktop
+also share the feature-facing image rendering contract through platform
+`RemoteImage` implementations that use BitmapFactory and Skia respectively.
+
+## Android picker lifecycle
+
+[MainActivity](../../../client/android/src/main/kotlin/MainActivity.kt) registers `AndroidImagePicker` followed by `AvatarImagePicker` in `onCreate`, before the activity reaches STARTED. Repeat the same order on recreation so activity result registrations remain aligned. Each feature wrapper owns a separate [AndroidContentImagePicker](src/androidMain/kotlin/utils/AndroidContentImagePicker.kt) instance, including its own launcher and pending result. A host integrating these features must register both wrappers under the same lifecycle and ordering contract.
+
+## Web admin wishlist styles
+
 The Web stylesheet owns `adminWishlists` and `adminWishlistRow` styles scoped to
 the admin wishlist screen. They provide compact header layout, wrapping titles,
 owner pill placement and button interaction states. The admin view renders

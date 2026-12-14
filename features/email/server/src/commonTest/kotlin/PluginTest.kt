@@ -17,13 +17,16 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import org.koin.core.KoinApplication
+import org.koin.core.error.NoDefinitionFoundException
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /**
  * Verifies `emailConfigElementOrNull` — the pure decision function `Plugin.kt` uses to drive its
@@ -34,13 +37,16 @@ import kotlin.test.assertSame
 class PluginTest {
 
     /** Builds the actual email plugin graph with fixture-owned non-SMTP collaborators. */
-    private fun pluginApplication(config: kotlinx.serialization.json.JsonObject): KoinApplication =
+    private fun pluginApplication(
+        config: kotlinx.serialization.json.JsonObject,
+        includeJson: Boolean = true,
+    ): KoinApplication =
         KoinApplication.init().modules(
             module {
                 single<UsersRepo> { FakeUsersRepo() }
                 single<RolesRepo> { FakeRolesRepo() }
                 single<RolesFeature> { FakeRolesFeature() }
-                single<Json> { Json { ignoreUnknownKeys = true } }
+                if (includeJson) single<Json> { Json { ignoreUnknownKeys = true } }
                 with(Plugin) { setupDI(config) }
             },
         )
@@ -60,6 +66,105 @@ class PluginTest {
         putJsonObject("smtp") {
             put("host", "smtp.example.com")
             put("from", "noreply@example.com")
+        }
+    }
+
+    /** Valid configuration uses the injected decoder, generated defaults, and one singleton. */
+    @Test
+    fun setupDiResolvesValidConfigAsSingleton() {
+        val email = buildJsonObject {
+            putJsonObject("smtp") {
+                put(
+                    "host",
+                    "smtp.example.com",
+                )
+                put(
+                    "from",
+                    "noreply@example.com",
+                )
+                put(
+                    "extra",
+                    true,
+                )
+            }
+        }
+        val application = pluginApplication(
+            rootConfig(
+                email = email,
+                includeEmail = true,
+            ),
+        )
+        try {
+            val config = application.koin.get<EmailConfig>()
+            assertSame(
+                config,
+                application.koin.get<EmailConfig>(),
+            )
+            assertEquals(
+                587,
+                config.smtp.port,
+            )
+            assertNull(config.smtp.username)
+            assertNull(config.smtp.password)
+            assertTrue(config.smtp.useTls)
+            assertFalse(config.smtp.useSsl)
+            assertFalse(config.smtp.unsafeSsl)
+        } finally {
+            application.close()
+        }
+    }
+
+    /** Malformed input fails lazily with fixed guidance and without exposing decoder details. */
+    @Test
+    fun setupDiSanitizesMalformedSmtpDiagnostics() {
+        val marker = "synthetic-secret-marker"
+        val malformed = listOf(
+            """{"smtp":{"host":"smtp.example.com","password":"$marker"}}""",
+            """{"smtp":{"host":"smtp.example.com","from":"noreply@example.com","password":{"secret":"$marker"}}}""",
+            """{"smtp":{"host":"smtp.example.com","from":"$marker"}}""",
+        )
+        malformed.forEach { input ->
+            val application = pluginApplication(
+                rootConfig(
+                    email = Json.parseToJsonElement(input),
+                    includeEmail = true,
+                ),
+            )
+            try {
+                val failure = assertFailsWith<Exception> { application.koin.get<EmailConfig>() }
+                val chain = generateSequence<Throwable>(failure) { it.cause }.toList()
+                val diagnostic = chain.last()
+                assertEquals(
+                    "Invalid email.smtp configuration. Check the SMTP host, sender address, and field types.",
+                    diagnostic.message,
+                )
+                assertNull(diagnostic.cause)
+                chain.forEach { error ->
+                    assertTrue(marker !in error.toString())
+                    assertTrue(error.suppressedExceptions.isEmpty())
+                }
+            } finally {
+                application.close()
+            }
+        }
+    }
+
+    /** Missing Json is a dependency failure rather than an SMTP input diagnostic. */
+    @Test
+    fun setupDiKeepsMissingDecoderDistinct() {
+        val application = pluginApplication(
+            rootConfig(
+                email = smtpConfig(),
+                includeEmail = true,
+            ),
+            includeJson = false,
+        )
+        try {
+            val failure = assertFailsWith<Exception> { application.koin.get<EmailConfig>() }
+            val chain = generateSequence<Throwable>(failure) { it.cause }.toList()
+            assertIs<NoDefinitionFoundException>(chain.last())
+        } finally {
+            application.close()
         }
     }
 

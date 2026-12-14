@@ -73,6 +73,8 @@ the same libraries used by CI before running the gate: `libnss3`, `libnspr4`,
 `libasound2t64`, `libcups2`, `libpango-1.0-0`, `libcairo2`, `libx11-6`, `libxcb1`,
 `libxext6`, and `libxkbcommon0`.
 
+The [Compose multiplatform template](gradle/templates/mppJvmJsAndroidWithCompose.gradle) adds `src/androidJvmMain/kotlin` to both Android and Desktop compilations, with platform dependencies still supplied separately. The lint version override in [gradle.properties](gradle.properties) reads Kotlin 2.5 metadata while the multiplatform modules use AGP 8.
+
 ## Development and test environment
 
 ### JDK, Android SDK, and browsers
