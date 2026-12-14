@@ -10,6 +10,10 @@ import dev.inmo.wishlist.features.common.client.utils.appendOrSetPartsWith
 import dev.inmo.wishlist.features.common.client.utils.fillAbsentPartsWith
 import dev.inmo.wishlist.features.common.client.utils.set
 import dev.inmo.wishlist.features.common.common.apiPathPart
+import io.ktor.util.AttributeKey
+
+/** Records which configured base address owns the completed request and any authentication retry. */
+internal val requestServerAddress = AttributeKey<String>("WishlistRequestServerAddress")
 
 /**
  * [HttpClientConfigurator] that points every outgoing request at the user-configured server.
@@ -34,6 +38,10 @@ class DefaultUrlHttpClientConfigurator(
             onRequest { request, _ ->
                 if (request.attributes.contains(skipDefaultServerUrl)) return@onRequest
                 val currentUrl = storage.getServerUrl() ?: return@onRequest
+                request.attributes.put(
+                    requestServerAddress,
+                    currentUrl
+                )
                 val schemeFixedUrl = if (currentUrl.contains("://")) {
                     currentUrl
                 } else {

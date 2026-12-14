@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -26,8 +27,8 @@ import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.ListRow
-import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
+import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
@@ -43,6 +44,7 @@ class AdminUsersListView(
     override val title: String
         @Composable get() = AdminPanelStrings.usersListTitle.translation(LocalResources.current)
 
+    /** Wraps user names while keeping account identifiers readable. */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -65,15 +67,22 @@ class AdminUsersListView(
                 loading -> CircularProgressIndicator()
                 users.isEmpty() -> Text(AdminPanelStrings.emptyUsers.translation(resources))
                 else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(users) { user ->
                             ListRow(onSelect = { viewModel.onUserSelected(user.id) }) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(user.username.string)
-                                    Text("#${user.id.long}", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                    Text(
+                                        user.username.string,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        "#${user.id.long}",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }

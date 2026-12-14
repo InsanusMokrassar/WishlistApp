@@ -9,6 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.benasher44.uuid.uuid4
 import dev.inmo.micro_utils.common.MPPFile
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import java.io.IOException
 import java.io.File
 
 /**
@@ -37,10 +44,20 @@ class AndroidContentImagePicker(
      */
     fun register(activity: ComponentActivity) {
         appContext = activity.applicationContext
-        launcher = activity.registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-            pending?.complete(uri)
+        val registered = activity.registerForActivityResult(ActivityResultContracts.GetContent()) {
+            uri ->
+            val request = pending
             pending = null
+            request?.complete(uri)
         }
+        launcher = registered
+        activity.lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    if (launcher === registered) launcher = null
+                }
+            }
+        )
     }
 
     /**
@@ -48,17 +65,42 @@ class AndroidContentImagePicker(
      *
      * @return The picked image as an [MPPFile], or `null` when cancelled, unregistered, or the content cannot be opened.
      */
-    suspend fun pick(): MPPFile? {
-        val launcher = launcher ?: return null
-        val context = appContext ?: return null
-        val deferred = CompletableDeferred<Uri?>()
+    suspend fun pick(): MPPFile? = withContext(Dispatchers.Main.immediate) {
+        val launcher = launcher ?: return@withContext null
+        val context = appContext ?: return@withContext null
+        // Keep the occupied slot until the native callback consumes it, even after cancellation.
+        if (pending != null) return@withContext null
+        val deferred = CompletableDeferred<Uri?>(currentCoroutineContext()[Job])
         pending = deferred
-        launcher.launch("image/*")
-        val uri = deferred.await() ?: return null
-        return copyToTempFile(
-            context,
-            uri,
-        )
+        try {
+            launcher.launch("image/*")
+        } catch (_: IllegalStateException) {
+            pending = null
+            deferred.cancel()
+            return@withContext null
+        } catch (_: android.content.ActivityNotFoundException) {
+            pending = null
+            deferred.cancel()
+            return@withContext null
+        }
+        val uri = deferred.await() ?: return@withContext null
+        var copy: File? = null
+        try {
+            withContext(Dispatchers.IO) {
+                copy = copyToTempFile(
+                    context,
+                    uri
+                )
+            }
+            copy
+        } catch (exception: kotlinx.coroutines.CancellationException) {
+            copy?.delete()
+            throw exception
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
     }
 
     /** Copies the content at [uri] into a temp file named with the matching image extension. */
@@ -70,14 +112,23 @@ class AndroidContentImagePicker(
         val extension = mime
             ?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
             ?: "img"
-        val target = File.createTempFile(
-            "${filePrefix}${uuid4()}",
-            ".$extension",
-        )
-        target.deleteOnExit()
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        return target
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        return input.use {
+            val target = File.createTempFile(
+                "${filePrefix}${uuid4()}",
+                ".$extension",
+                context.cacheDir,
+            )
+            try {
+                target.outputStream().use {
+                    output ->
+                    input.copyTo(output)
+                }
+                target
+            } catch (exception: Exception) {
+                target.delete()
+                throw exception
+            }
+        }
     }
 }

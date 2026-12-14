@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -26,8 +27,8 @@ import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.ListRow
-import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
+import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
@@ -43,6 +44,7 @@ class AdminWishlistsListView(
     override val title: String
         @Composable get() = AdminPanelStrings.wishlistsListTitle.translation(LocalResources.current)
 
+    /** Wraps wishlist titles alongside their owner identifiers. */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -65,15 +67,22 @@ class AdminWishlistsListView(
                 loading -> CircularProgressIndicator()
                 wishlists.isEmpty() -> Text(AdminPanelStrings.emptyWishlists.translation(resources))
                 else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(wishlists) { wishlist ->
                             ListRow(onSelect = { viewModel.onWishlistSelected(wishlist.id) }) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(wishlist.title)
-                                    Text("user #${wishlist.userId.long}", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+                                    Text(
+                                        wishlist.title,
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
+                                    Text(
+                                        "${AdminPanelStrings.ownerIdLabel.translation(resources)} #${wishlist.userId.long}",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }

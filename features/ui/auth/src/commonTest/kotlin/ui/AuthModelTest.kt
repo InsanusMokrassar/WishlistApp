@@ -1,6 +1,9 @@
 package dev.inmo.wishlist.features.ui.auth.ui
 
 import dev.inmo.kslog.common.KSLog
+import dev.inmo.navigation.core.NavigationChain
+import dev.inmo.navigation.core.NavigationNode
+import dev.inmo.navigation.core.NavigationNodeFactory
 import dev.inmo.wishlist.features.auth.client.AuthCredentialsStorage
 import dev.inmo.wishlist.features.auth.client.ClientAuthFeature
 import dev.inmo.wishlist.features.auth.common.models.AuthConfig
@@ -10,12 +13,20 @@ import dev.inmo.wishlist.features.auth.common.models.Password
 import dev.inmo.wishlist.features.auth.common.models.RefreshToken
 import dev.inmo.wishlist.features.auth.common.models.RegistrationResult
 import dev.inmo.wishlist.features.auth.common.models.Token
+import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.ui.auth.Plugin
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.users.common.models.Username
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
@@ -30,6 +41,75 @@ import kotlin.test.assertTrue
 
 /** Verifies the default authentication model and its production singleton binding. */
 class AuthModelTest {
+    /** A retained widget forgets failed logout on sign-out, even if another widget performed the retry. */
+    @Test
+    fun logoutFailureBelongsToTheOriginalSession() = runTest {
+        withContext(Dispatchers.Default) {
+            val storage = RecordingCredentialsStorage()
+            storage.userAuthorised.value = true
+            val auth = RecordingAuthFeature()
+            val view = AuthViewModel(
+                NavigationNode.Empty(
+                    NavigationChain<ViewConfig>(
+                        nodeFactory = NavigationNodeFactory {
+                            _, _ ->
+                            null
+                        },
+                        parentNode = null,
+                    ),
+                    AuthViewConfig(),
+                ),
+                DefaultAuthModel(
+                    auth,
+                    storage,
+                ),
+                object : AuthViewInteractor {
+                    override suspend fun onUserLoggedIn(node: NavigationNode<AuthViewConfig, ViewConfig>) = Unit
+                    override suspend fun onUserLoggedOut() = Unit
+                },
+            )
+            try {
+                withTimeout(6_000L) {
+                    val rejection = CompletableDeferred<Unit>()
+                    auth.logoutResponse = rejection
+                    view.onLogout()
+                    view.onLogout()
+                    rejection.completeExceptionally(IllegalStateException())
+                    view.logoutFailed.first {
+                        it
+                    }
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertEquals(
+                        1,
+                        auth.logoutCalls,
+                    )
+
+                    storage.userAuthorised.value = false
+                    view.logoutFailed.first {
+                        !it
+                    }
+                    storage.userAuthorised.value = true
+                    assertFalse(view.logoutFailed.value)
+
+                    val late = CompletableDeferred<Unit>()
+                    auth.logoutResponse = late
+                    view.onLogout()
+                    storage.userAuthorised.value = false
+                    late.completeExceptionally(IllegalStateException())
+                    view.loadingState.first {
+                        !it
+                    }
+                    storage.userAuthorised.value = true
+                    assertFalse(view.logoutFailed.value)
+                }
+            } finally {
+                checkNotNull(view.scope.coroutineContext[Job]).cancelAndJoin()
+            }
+        }
+    }
+
     @Test
     fun delegatesAuthenticationAndPreservesFallbackBehavior() = runTest {
         val storage = RecordingCredentialsStorage()
@@ -117,6 +197,10 @@ class AuthModelTest {
         var registrationResult: RegistrationResult? = null
         var getMeCalls = 0
         var logoutCalls = 0
+
+        /** Optional gate for testing failures and session changes during logout. */
+        var logoutResponse: CompletableDeferred<Unit>? = null
+
         val loginCalls = mutableListOf<Pair<Username, Password>>()
         val registrationCalls = mutableListOf<Triple<Username, Password, Email?>>()
 
@@ -132,6 +216,7 @@ class AuthModelTest {
 
         override suspend fun logout() {
             logoutCalls += 1
+            logoutResponse?.await()
         }
 
         override suspend fun refresh(refreshToken: RefreshToken): AuthCredentials? = null

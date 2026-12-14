@@ -2,7 +2,7 @@ package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.wishlist.features.currency.common.models.CurrencyCode
@@ -41,10 +42,10 @@ fun CurrencySelector(
     val resources = LocalResources.current
     var expanded by remember { mutableStateOf(false) }
     val buttonLabel = selected?.code ?: WishlistStrings.currencyOriginal.translation(resources)
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(WishlistStrings.currencyLabel.translation(resources), style = MaterialTheme.typography.bodySmall)
         Box {

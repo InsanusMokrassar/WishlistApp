@@ -28,9 +28,11 @@ import dev.inmo.wishlist.features.users.common.models.Username
  * Sends Auth requests to the shared endpoints through the configured Ktor client.
  *
  * @param client HTTP client that applies the configured server URL and bearer policy.
+ * @param strictLogout Reject non-success logout responses when true.
  */
 class KtorAuthFeature(
-    private val client: HttpClient
+    private val client: HttpClient,
+    private val strictLogout: Boolean = false,
 ) : ClientAuthFeature {
     /**
      * Submits credentials for an existing account.
@@ -61,7 +63,9 @@ class KtorAuthFeature(
 
     /** Posts logout through the configured client so the current bearer can identify the session. */
     override suspend fun logout() {
-        client.post(AuthConstants.logoutPath)
+        client.post(AuthConstants.logoutPath) {
+            if (strictLogout) expectSuccess = true
+        }
     }
 
     /** Delegates the legacy registration surface to the email-aware request. */

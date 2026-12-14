@@ -21,6 +21,7 @@ import dev.inmo.navigation.core.extensions.rootChain
 import dev.inmo.navigation.core.repo.NavigationConfigsRepo
 import dev.inmo.navigation.core.repo.storeHierarchy
 import dev.inmo.wishlist.features.common.client.models.EmptyConfig
+import dev.inmo.wishlist.features.currency.client.CurrencyService
 import dev.inmo.wishlist.features.common.client.models.MainNavigationChainId
 import dev.inmo.wishlist.features.common.client.models.RootNodeFactoryGetter
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
@@ -79,6 +80,8 @@ import dev.inmo.wishlist.features.ui.wishlist.ui.UserWishlistsViewInteractor
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistItemId
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonObject
@@ -253,7 +256,13 @@ object ClientPlugin : StartPlugin {
 
         single<ServerUrlViewInteractor> {
             val rootChain = get<NavigationChain<ViewConfig>>()
+            val currencyService = get<CurrencyService>()
             object : ServerUrlViewInteractor {
+                /** A reopened editor can leave without treating its unsaved input as a successful save. */
+                override suspend fun onCancelled(node: NavigationNode<ServerUrlViewConfig, ViewConfig>) {
+                    if (node.chain.stackFlow.value.lastOrNull() === node) node.chain.drop(node)
+                }
+
                 override suspend fun onSaved(
                     node: NavigationNode<ServerUrlViewConfig, ViewConfig>
                 ) {
@@ -262,6 +271,48 @@ object ClientPlugin : StartPlugin {
                         rootChain.push(mainScaffoldConfig)
                     }
                     rootChain.dropNodesInSubTree { it.config is ServerUrlViewConfig }
+                }
+
+                /** Replaces server-scoped views before revealing the signed-out directory. */
+                override suspend fun onAddressChanged(
+                    node: NavigationNode<ServerUrlViewConfig, ViewConfig>,
+                ) = withContext(NonCancellable) {
+                    val scaffold = rootChain.stackFlow.value.firstOrNull {
+                        it.config is ScaffoldViewConfig
+                    }
+                    if (scaffold != null && rootChain.stackFlow.value.lastOrNull() === node) {
+                        retireServerChildren(scaffold)
+                        currencyService.invalidate()
+                        checkNotNull(
+                            rootChain.replace(
+                                scaffold,
+                                mainScaffoldConfig
+                            )
+                        )
+                        rootChain.stackFlow.first {
+                            stack -> stack.none {
+                                it === scaffold
+                            }
+                        }
+                    } else {
+                        currencyService.invalidate()
+                    }
+                    onSaved(node)
+                }
+
+                /** Removes descendants while their own chains can deliver the destroy event. */
+                private suspend fun retireServerChildren(node: NavigationNode<*, ViewConfig>) {
+                    for (chain in node.subchainsFlow.value) {
+                        for (child in chain.stackFlow.value.asReversed()) {
+                            retireServerChildren(child)
+                            chain.drop(child)
+                            chain.stackFlow.first {
+                                stack -> stack.none {
+                                    it === child
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -413,7 +464,7 @@ object ClientPlugin : StartPlugin {
                 override suspend fun onSaved(
                     node: NavigationNode<WishlistEditViewConfig, ViewConfig>
                 ) {
-                    node.chain.pop()
+                    if (node.chain.stackFlow.value.lastOrNull() === node) node.chain.drop(node)
                 }
             }
         }
@@ -438,7 +489,7 @@ object ClientPlugin : StartPlugin {
                 override suspend fun onSaved(
                     node: NavigationNode<WishlistItemEditViewConfig, ViewConfig>
                 ) {
-                    node.chain.pop()
+                    if (node.chain.stackFlow.value.lastOrNull() === node) node.chain.drop(node)
                 }
             }
         }
@@ -581,7 +632,7 @@ object ClientPlugin : StartPlugin {
                     node.chain.pop()
                 }
                 override suspend fun onSaved(node: NavigationNode<AdminWishlistEditViewConfig, ViewConfig>) {
-                    node.chain.pop()
+                    if (node.chain.stackFlow.value.lastOrNull() === node) node.chain.drop(node)
                 }
             }
         }
@@ -592,7 +643,7 @@ object ClientPlugin : StartPlugin {
                     node.chain.pop()
                 }
                 override suspend fun onSaved(node: NavigationNode<AdminWishlistItemEditViewConfig, ViewConfig>) {
-                    node.chain.pop()
+                    if (node.chain.stackFlow.value.lastOrNull() === node) node.chain.drop(node)
                 }
             }
         }

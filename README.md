@@ -73,6 +73,8 @@ the same libraries used by CI before running the gate: `libnss3`, `libnspr4`,
 `libasound2t64`, `libcups2`, `libpango-1.0-0`, `libcairo2`, `libx11-6`, `libxcb1`,
 `libxext6`, and `libxkbcommon0`.
 
+The [root build](build.gradle) checks Google Maven last in both the buildscript and project repository lists.
+
 The [Compose multiplatform template](gradle/templates/mppJvmJsAndroidWithCompose.gradle) adds `src/androidJvmMain/kotlin` to both Android and Desktop compilations, with platform dependencies still supplied separately. The lint version override in [gradle.properties](gradle.properties) reads Kotlin 2.5 metadata while the multiplatform modules use AGP 8.
 
 ## Development and test environment
@@ -515,7 +517,7 @@ Hardening notes for production:
 The desktop client is the JVM target of `:wishlist.client`. Its entry point is
 `dev.inmo.wishlist.client.MainKt` (`client/src/jvmMain/kotlin/Main.kt`), launched with the
 Compose for Desktop runtime — run it from your IDE's run configuration for that `main`.
-Set the server address in the client's login screen.
+Set the server address at first launch. Reopen the editor from the Desktop top bar.
 
 ## Running the Android client
 
@@ -524,4 +526,7 @@ Set the server address in the client's login screen.
 ./gradlew :wishlist.client.android:installDebug
 ```
 
-Then launch the installed app and set the server address on the login screen.
+Launch the app and enter a server base URL reachable from the device, for example
+`https://wishlist.example`. Browse opens after setup. To change the address,
+log out and choose **More → Server**. See the [Android host guide](client/android/README.md)
+for recreation, navigation and phone checks.

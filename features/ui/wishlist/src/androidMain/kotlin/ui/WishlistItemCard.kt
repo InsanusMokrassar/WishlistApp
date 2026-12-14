@@ -1,9 +1,11 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -41,7 +43,37 @@ fun WishlistItemCard(
     loadImageBytes: suspend (FileId) -> ByteArray?,
     onSelect: () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    WishlistItemCard(
+        item = item,
+        wishlistTitle = wishlistTitle,
+        loadImageBytes = loadImageBytes,
+        priceText = formatItemPriceWithAmount(
+            item.approximatePrice,
+            item.priceUnits,
+            item.amount,
+            null,
+            null,
+        ),
+        onSelect = onSelect,
+    )
+}
+
+/** Displays a card with the same converted price and quantity as the collection's list rows. */
+@Composable
+internal fun WishlistItemCard(
+    item: WishlistsFeatureItem,
+    wishlistTitle: String?,
+    loadImageBytes: suspend (FileId) -> ByteArray?,
+    priceText: String,
+    onSelect: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
         Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 val firstImage = item.imageIds.firstOrNull()
@@ -50,11 +82,11 @@ fun WishlistItemCard(
                         key = firstImage.string,
                         loader = { loadImageBytes(firstImage) },
                         contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(160.dp)
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1.15f)
                     )
                 } else {
                     WishlistItemImagePlaceholder(
-                        modifier = Modifier.fillMaxWidth().height(160.dp)
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1.15f)
                     )
                 }
                 Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
@@ -70,10 +102,13 @@ fun WishlistItemCard(
                         Spacer(Modifier.height(4.dp))
                         Text(item.description, style = MaterialTheme.typography.bodyMedium)
                     }
-                    val priceText = formatItemPriceWithAmount(item.approximatePrice, item.priceUnits, item.amount, null, null)
                     if (priceText.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(priceText, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            priceText,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
             }

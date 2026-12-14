@@ -58,7 +58,6 @@ class PasswordChangeViewTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
-    /** Pending form keeps its configuration, exposes password Done semantics, and admits one corrected request. */
     /** Verifies the pending factory masks fields and admits one corrected IME submission. */
     @Test
     fun pendingFactoryDrawsProtectedFormAndAdmitsOneCorrectedImeSubmission() {
@@ -74,8 +73,8 @@ class PasswordChangeViewTest {
             assertEquals(fixture.config, fixture.view.config)
             passwordField(UsersListStrings.newPasswordLabel.translation()).assertExists()
             passwordField(UsersListStrings.confirmPasswordLabel.translation()).assertExists()
-            passwordField(UsersListStrings.newPasswordLabel.translation()).assertPasswordDoneInput()
-            passwordField(UsersListStrings.confirmPasswordLabel.translation()).assertPasswordDoneInput()
+            passwordField(UsersListStrings.newPasswordLabel.translation()).assertPasswordInput(ImeAction.Next)
+            passwordField(UsersListStrings.confirmPasswordLabel.translation()).assertPasswordInput(ImeAction.Done)
 
             passwordField(UsersListStrings.newPasswordLabel.translation()).performTextInput("short")
             passwordField(UsersListStrings.confirmPasswordLabel.translation()).performTextInput("different")
@@ -84,6 +83,7 @@ class PasswordChangeViewTest {
             composeRule.onNodeWithText(UsersListStrings.passwordChangeInvalidPassword.translation()).assertExists()
             composeRule.onNodeWithText(UsersListStrings.changePasswordButton.translation()).assertIsNotEnabled()
             passwordField(UsersListStrings.newPasswordLabel.translation()).performImeAction()
+            passwordField(UsersListStrings.confirmPasswordLabel.translation()).performImeAction()
             assertEquals(0, model.passwordChangeRequests.size)
 
             passwordField(UsersListStrings.newPasswordLabel.translation()).performTextClearance()
@@ -180,10 +180,10 @@ class PasswordChangeViewTest {
         useUnmergedTree = true,
     )
 
-    /** Verifies observable Password and Done semantics; Compose does not expose a single-line semantics key. */
-    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertPasswordDoneInput() {
+    /** Verifies masking and the field-specific keyboard action. */
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertPasswordInput(action: ImeAction) {
         assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Password))
-        assert(hasImeAction(ImeAction.Done))
+        assert(hasImeAction(action))
         assert(hasPerformImeAction())
     }
 

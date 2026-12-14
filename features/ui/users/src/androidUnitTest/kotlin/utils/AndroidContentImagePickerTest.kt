@@ -3,10 +3,12 @@ package dev.inmo.wishlist.features.ui.users.utils
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import dev.inmo.wishlist.features.common.client.utils.AndroidContentImagePicker
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -65,6 +67,10 @@ class AndroidContentImagePickerTest {
                     Activity.RESULT_OK,
                     Intent().setData(Uri.fromFile(source)),
                 )
+                while (!avatarResult.isCompleted) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    delay(1L)
+                }
                 copied = assertNotNull(avatarResult.await())
                 assertTrue(copied.name.startsWith("avatar_"))
                 assertContentEquals(

@@ -1,15 +1,18 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -22,26 +25,25 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
+import dev.inmo.wishlist.features.common.client.CommonStrings
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.BackButton
 import dev.inmo.wishlist.features.common.client.ui.components.ListRow
+import dev.inmo.wishlist.features.common.client.ui.components.SectionCard
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.wishlist.WishlistStrings
-import dev.inmo.wishlist.features.ui.wishlist.ui.WishlistItemEditViewConfig
-import dev.inmo.wishlist.features.ui.wishlist.ui.WishlistItemEditViewModel
 import dev.inmo.wishlist.features.ui.wishlist.utils.pickImageFile
 import dev.inmo.wishlist.features.wishlist.common.models.Priority
 import dev.inmo.wishlist.features.wishlist.common.models.displayText
-import kotlinx.coroutines.launch
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
@@ -61,9 +63,11 @@ class WishlistItemEditView(
                 else WishlistStrings.editItemTitle.translation(resources)
         }
 
+    /** Groups the item draft by purpose and blocks Save during uploads or with repeated links. */
     @Composable
     override fun onDraw() {
         super.onDraw()
+        BackHandler(onBack = viewModel::onBack)
         val resources = LocalResources.current
         val title by viewModel.titleState.collectAsState()
         val backLabel by viewModel.backLabelState.collectAsState()
@@ -73,14 +77,17 @@ class WishlistItemEditView(
         val priceUnits by viewModel.priceUnitsState.collectAsState()
         val priority by viewModel.priorityState.collectAsState()
         val links by viewModel.linksState.collectAsState()
+        val duplicateLinks = links.distinctBy {
+            it.url.trim()
+        }.size != links.size
         val newLinkTitle by viewModel.newLinkTitleState.collectAsState()
         val newLink by viewModel.newLinkState.collectAsState()
         val imageIds by viewModel.imageIdsState.collectAsState()
         val uploadingImage by viewModel.uploadingImageState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
         val showDeleteDialog by viewModel.showDeleteDialogState.collectAsState()
-        val scope = rememberCoroutineScope()
 
         if (showDeleteDialog) {
             AlertDialog(
@@ -122,7 +129,7 @@ class WishlistItemEditView(
         }
 
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -132,146 +139,274 @@ class WishlistItemEditView(
             ) {
                 BackButton(backLabel ?: WishlistStrings.backButton.translation(resources)) { viewModel.onBack() }
             }
-            OutlinedTextField(
-                value = title,
-                onValueChange = { viewModel.onTitleChanged(it) },
-                label = { Text(WishlistStrings.titleLabel.translation(resources)) },
-                singleLine = true,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = description,
-                onValueChange = { viewModel.onDescriptionChanged(it) },
-                label = { Text(WishlistStrings.descriptionLabel.translation(resources)) },
-                minLines = 3,
-                maxLines = 5,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = amount,
-                onValueChange = { viewModel.onAmountChanged(it) },
-                label = { Text(WishlistStrings.amountLabel.translation(resources)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionCard {
                 OutlinedTextField(
-                    value = price,
-                    onValueChange = { viewModel.onPriceChanged(it) },
-                    label = { Text(WishlistStrings.priceLabel.translation(resources)) },
-                    singleLine = true,
-                    enabled = !loading,
-                    modifier = Modifier.weight(1f)
-                )
-                PriceUnitsSelector(
-                    label = WishlistStrings.priceUnitsLabel.translation(resources),
-                    value = priceUnits,
-                    enabled = !loading,
-                    onValueChange = { viewModel.onPriceUnitsChanged(it) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Text(WishlistStrings.priorityLabel.translation(resources), style = MaterialTheme.typography.titleSmall)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PriorityChip(WishlistStrings.prioritySmall.translation(resources), priority == Priority.Small, !loading) {
-                    viewModel.onPrioritySelected(Priority.Small)
-                }
-                PriorityChip(WishlistStrings.priorityMedium.translation(resources), priority == Priority.Medium, !loading) {
-                    viewModel.onPrioritySelected(Priority.Medium)
-                }
-                PriorityChip(WishlistStrings.priorityHigh.translation(resources), priority == Priority.High, !loading) {
-                    viewModel.onPrioritySelected(Priority.High)
-                }
-                PriorityChip(WishlistStrings.priorityCustom.translation(resources), priority is Priority.Custom, !loading) {
-                    viewModel.onPrioritySelected(Priority.Custom((priority as? Priority.Custom)?.weight ?: 0u))
-                }
-            }
-            if (priority is Priority.Custom) {
-                OutlinedTextField(
-                    value = (priority as Priority.Custom).weight.toString(),
-                    onValueChange = { viewModel.onCustomWeightChanged(it) },
-                    label = { Text(WishlistStrings.priorityCustomWeightLabel.translation(resources)) },
+                    value = title,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    onValueChange = {
+                        viewModel.onTitleChanged(it)
+                    },
+                    label = {
+                        Text(WishlistStrings.titleLabel.translation(resources))
+                    },
                     singleLine = true,
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        viewModel.onDescriptionChanged(it)
+                    },
+                    label = {
+                        Text(WishlistStrings.descriptionLabel.translation(resources))
+                    },
+                    minLines = 3,
+                    maxLines = 5,
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = {
+                        viewModel.onAmountChanged(it)
+                    },
+                    label = {
+                        Text(WishlistStrings.amountLabel.translation(resources))
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                    ),
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = {
+                            viewModel.onPriceChanged(it)
+                        },
+                        label = {
+                            Text(WishlistStrings.priceLabel.translation(resources))
+                        },
+                        singleLine = true,
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    PriceUnitsSelector(
+                        label = WishlistStrings.priceUnitsLabel.translation(resources),
+                        value = priceUnits,
+                        enabled = !loading,
+                        onValueChange = {
+                            viewModel.onPriceUnitsChanged(it)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
-            Text(WishlistStrings.linksLabel.translation(resources), style = MaterialTheme.typography.titleSmall)
-            links.forEachIndexed { index, link ->
-                ListRow(
-                    trailing = {
-                        TextButton(onClick = { viewModel.onRemoveLink(index) }) {
-                            Text("×")
-                        }
+            SectionCard {
+                Text(
+                    WishlistStrings.priorityLabel.translation(resources),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    maxItemsInEachRow = 2,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WishlistOptionButton(
+                        label = WishlistStrings.prioritySmall.translation(resources),
+                        selected = priority == Priority.Small,
+                        enabled = !loading,
+                    ) {
+                        viewModel.onPrioritySelected(Priority.Small)
                     }
-                ) {
-                    Text(link.displayText, style = MaterialTheme.typography.bodyMedium)
+                    WishlistOptionButton(
+                        label = WishlistStrings.priorityMedium.translation(resources),
+                        selected = priority == Priority.Medium,
+                        enabled = !loading,
+                    ) {
+                        viewModel.onPrioritySelected(Priority.Medium)
+                    }
+                    WishlistOptionButton(
+                        label = WishlistStrings.priorityHigh.translation(resources),
+                        selected = priority == Priority.High,
+                        enabled = !loading,
+                    ) {
+                        viewModel.onPrioritySelected(Priority.High)
+                    }
+                    WishlistOptionButton(
+                        label = WishlistStrings.priorityCustom.translation(resources),
+                        selected = priority is Priority.Custom,
+                        enabled = !loading,
+                    ) {
+                        viewModel.onPrioritySelected(Priority.Custom((priority as? Priority.Custom)?.weight ?: 0u))
+                    }
+                }
+                if (priority is Priority.Custom) {
+                    OutlinedTextField(
+                        value = (priority as Priority.Custom).weight.toString(),
+                        onValueChange = {
+                            viewModel.onCustomWeightChanged(it)
+                        },
+                        label = {
+                            Text(WishlistStrings.priorityCustomWeightLabel.translation(resources))
+                        },
+                        singleLine = true,
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = newLink,
-                    onValueChange = { viewModel.onNewLinkChanged(it) },
-                    label = { Text(WishlistStrings.newLinkPlaceholder.translation(resources)) },
-                    singleLine = true,
-                    enabled = !loading,
-                    modifier = Modifier.weight(1f)
+
+            SectionCard {
+                Text(
+                    WishlistStrings.linksLabel.translation(resources),
+                    style = MaterialTheme.typography.titleSmall,
                 )
-                OutlinedTextField(
-                    value = newLinkTitle,
-                    onValueChange = { viewModel.onNewLinkTitleChanged(it) },
-                    label = { Text(WishlistStrings.linkTitlePlaceholder.translation(resources)) },
-                    singleLine = true,
-                    enabled = !loading,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(
-                    onClick = { viewModel.onAddLink() },
-                    enabled = newLink.isNotBlank()
+                links.forEachIndexed {
+                    index, link ->
+                    ListRow(
+                        trailing = {
+                            TextButton(
+                                onClick = {
+                                    viewModel.onRemoveLink(index)
+                                },
+                            ) {
+                                Text(WishlistStrings.removeLinkButton.translation(resources))
+                            }
+                        }
+                    ) {
+                        Text(
+                            link.displayText,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(WishlistStrings.addLinkButton.translation(resources))
+                    OutlinedTextField(
+                        value = newLink,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next,
+                        ),
+                        onValueChange = {
+                            viewModel.onNewLinkChanged(it)
+                        },
+                        label = {
+                            Text(WishlistStrings.newLinkPlaceholder.translation(resources))
+                        },
+                        singleLine = true,
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = newLinkTitle,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (!loading && newLink.isNotBlank()) viewModel.onAddLink()
+                            },
+                        ),
+                        onValueChange = {
+                            viewModel.onNewLinkTitleChanged(it)
+                        },
+                        label = {
+                            Text(WishlistStrings.linkTitlePlaceholder.translation(resources))
+                        },
+                        singleLine = true,
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            viewModel.onAddLink()
+                        },
+                        enabled = !loading && newLink.isNotBlank()
+                    ) {
+                        Text(WishlistStrings.addLinkButton.translation(resources))
+                    }
                 }
             }
-            Text(WishlistStrings.imagesLabel.translation(resources), style = MaterialTheme.typography.titleSmall)
-            if (imageIds.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    imageIds.forEachIndexed { index, id ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            RemoteImage(
-                                key = id.string,
-                                loader = { viewModel.loadImageBytes(id) },
-                                contentDescription = null,
-                                modifier = Modifier.size(96.dp)
-                            )
-                            TextButton(onClick = { viewModel.onRemoveImage(index) }, enabled = !loading) {
-                                Text(WishlistStrings.removeImageButton.translation(resources))
+
+            SectionCard {
+                Text(
+                    WishlistStrings.imagesLabel.translation(resources),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (imageIds.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        imageIds.forEachIndexed {
+                            index, id ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                RemoteImage(
+                                    key = id.string,
+                                    loader = {
+                                        viewModel.loadImageBytes(id)
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(96.dp)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        viewModel.onRemoveImage(index)
+                                    },
+                                    enabled = !loading,
+                                ) {
+                                    Text(
+                                        WishlistStrings.removeImageAt.translation(resources).format(
+                                            index + 1,
+                                            imageIds.size,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
-            Button(
-                onClick = { scope.launch { pickImageFile()?.let { viewModel.onAddImage(it) } } },
-                enabled = !loading && !uploadingImage,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    if (uploadingImage) WishlistStrings.uploadingImage.translation(resources)
-                    else WishlistStrings.addImageButton.translation(resources)
-                )
+                OutlinedButton(
+                    onClick = {
+                        viewModel.onPickImage(::pickImageFile) {
+                            it.delete()
+                        }
+                    },
+                    enabled = !loading && !uploadingImage,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (uploadingImage) WishlistStrings.uploadingImage.translation(resources)
+                        else WishlistStrings.addImageButton.translation(resources)
+                    )
+                }
             }
 
+            if (duplicateLinks) {
+                Text(
+                    WishlistStrings.duplicateLinksHint.translation(resources),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            if (saveFailed) {
+                Text(
+                    CommonStrings.saveFailed.translation(resources),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
             Button(
-                onClick = { viewModel.onSave() },
-                enabled = !loading && title.isNotBlank(),
+                onClick = viewModel::onSave,
+                enabled = !loading && !uploadingImage && !duplicateLinks && title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(WishlistStrings.saveButton.translation(resources))
@@ -286,23 +421,6 @@ class WishlistItemEditView(
                     Text(WishlistStrings.deleteButton.translation(resources))
                 }
             }
-        }
-    }
-
-    /**
-     * Renders one priority option as a selectable button.
-     *
-     * @param label Localized option text.
-     * @param selected `true` when this option is the active priority (filled vs outlined).
-     * @param enabled Disables the button while a request is in flight.
-     * @param onClick Invoked when the option is clicked.
-     */
-    @Composable
-    private fun PriorityChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
-        if (selected) {
-            Button(onClick = onClick, enabled = enabled) { Text(label) }
-        } else {
-            OutlinedButton(onClick = onClick, enabled = enabled) { Text(label) }
         }
     }
 }

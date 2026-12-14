@@ -6,7 +6,7 @@
 
 ## Overview
 
-Calm Studio left sidebar for the **web client only**. Rendered in the scaffold's
+Web sidebar and [Android bottom navigation](#android-navigation). On Web the Calm Studio sidebar is rendered in the scaffold's
 `leftConfig` slot (wired on JS in `client/ClientJSPlugin`). Provides the app's
 primary navigation and the signed-in caller's context:
 
@@ -15,8 +15,24 @@ primary navigation and the signed-in caller's context:
 - The caller's own wishlists pinned below, plus a **New list** affordance.
 - A bottom profile row when signed in; the inline login widget (`features/ui/auth`) when anonymous.
 
-The Android and Desktop (Material 3) clients do **not** use this feature — they keep
-their own navigation chrome. The module ships `commonMain` + `jsMain` only.
+Desktop does not mount this feature.
+
+## Android navigation
+
+[SidebarView](src/androidMain/kotlin/ui/SidebarView.kt) mounts in the scaffold's
+left slot below the main content. Browse is public. Home and Saved require a
+resolved signed-in caller. More opens a scrolling sheet with Server, Settings
+for the current caller and Admin Panel only with admin permission.
+[PhoneNavigationViewModel](src/androidMain/kotlin/ui/PhoneNavigationViewModel.kt)
+rechecks access at dispatch without fetching pinned lists or a badge count.
+
+Home, Browse, Saved and Admin reset the main stack through the shared interactor.
+Losing the active caller returns to Browse. The [Android host](../../../client/android/README.md)
+pushes Settings on the main stack and Server on the root. System Back returns
+from either admin directory to the dashboard, and from the dashboard, Home or
+Saved to Browse. Details and editors handle Back themselves. Editors and the
+visible keyboard hide the bar. Run `./gradlew :wishlist.features.ui.sidebar:testDebugUnitTest`
+for [Back and editor cases](src/androidUnitTest/kotlin/ui/PhoneNavigationTest.kt).
 
 ## Routes
 
@@ -33,6 +49,8 @@ None — client-only UI feature.
 | `SidebarViewInteractor` | Drives the scaffold **main** chain (My Lists / Discover / Reserved / Settings / wishlist / new list / profile / admin panel (root-only)) |
 
 ## Architecture Notes
+
+### Web sidebar
 
 - At widths up to and including 760 CSS pixels, Home, Browse and Saved reuse
   My Lists, Discover and Reserved actions. The chosen Shortcuts + More layout
@@ -74,12 +92,11 @@ None — client-only UI feature.
 - The shared common-client `tintClass` helper selects the existing `t0` through `t7` tokens for
   pinned wishlist swatches and the signed-in avatar. Both classes remain keyed by their original
   IDs. [Shared tint helper](../../common/client/src/jsMain/kotlin/ui/components/CalmIcons.kt)
-- Register only `JSPlugin` (in `client/Main.kt` JS plugin list); there is no Android/JVM view.
+- Register `JSPlugin` on Web and `AndroidPlugin` on Android.
 - Added a 5th primary item, **Admin** (root-only), gated by `SidebarModel.isCurrentUserRootFlow` →
   `SidebarViewModel.isRootState`, which delegates to the already-existing
-  `UsersModel.isCurrentUserRootFlow` (`Username.string == "root"` check, same mechanism
-  `UserEditViewModel.isRootState` already uses) — no new `"root"` string literal, no new module
-  dependency needed for the root check itself (the feature already depended on `ui.users`).
+  `UsersModel.isCurrentUserRootFlow`. [DefaultUsersModel](../users/src/commonMain/kotlin/ui/DefaultUsersModel.kt)
+  derives the flag from the admin panel permission.
 - Unlike the other primary items (which stay visible-but-disabled while signed out), the Admin item is
   fully **absent** — not disabled — for non-root/anonymous callers, per the issue's wording ("If user is
   root, left panel must include item").

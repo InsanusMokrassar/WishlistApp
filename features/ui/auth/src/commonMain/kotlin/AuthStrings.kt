@@ -37,6 +37,10 @@ object AuthStrings {
         IetfLang.Russian("Выйти")
     }
     /** Error message shown when the credentials are rejected. */
+    val errorLogoutFailed = buildStringResource("Could not log out. Please try again.") {
+        IetfLang.Russian("Не удалось выйти из аккаунта. Попробуйте ещё раз.")
+    }
+
     val errorLoginFailed = buildStringResource("Login failed. Check your credentials.") {
         IetfLang.Russian("Не удалось войти. Проверьте логин и пароль.")
     }

@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
 import dev.inmo.micro_utils.coroutines.subscribeLoggingDropExceptions
@@ -64,10 +66,19 @@ class WishlistEditViewModel(
     /** `true` when any field has been modified since the screen was opened. */
     val isDirtyState = _isDirtyState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    private val _loadingState = MutableStateFlow(false)
 
     /** `true` while a network request is in flight. */
     val loadingState = _loadingState.asStateFlow()
+
+    /** Prevents a second write while a confirmed edit awaits navigation. */
+    private val saveCompleted = MutableStateFlow(false)
+
+    /** Signals that the last mutation failed and the current draft can be retried. */
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** Whether to show the retry message for this draft. */
+    val saveFailed = _saveFailed.asStateFlow()
 
     private val _showConfirmDialogState = MutableRedeliverStateFlow(false)
 
@@ -199,24 +210,52 @@ class WishlistEditViewModel(
         _showDeleteDialogState.value = false
     }
 
-    /**
-     * Saves the wishlist (create or update) and delegates to [WishlistEditViewInteractor.onSaved] on success.
-     * No-op when [titleState] is blank or a request is already in flight.
-     */
+    /** Captures the current draft and reserves a single validated write. */
     fun onSave() {
+        val title = _titleState.value.trim()
+        if (title.isBlank()) return
+        val defaultPriceUnits = _defaultPriceUnitsState.value.trim()
+        val id = node.config.wishlistId
+        saveWishlist {
+            if (id == null) {
+                model.createWishlist(
+                    title,
+                    defaultPriceUnits
+                ) != null
+            } else {
+                model.updateWishlist(
+                    id,
+                    title,
+                    defaultPriceUnits
+                )
+            }
+        }
+    }
+
+    /** Closes the originating editor only after a confirmed write. */
+    private fun saveWishlist(write: suspend () -> Boolean) {
+        if (node.chain.stackFlow.value.lastOrNull() !== node || !model.userAuthorisedState.value) return
+        if (!_loadingState.compareAndSet(
+            false,
+            true
+        )) return
+        if (saveCompleted.value) {
+            _loadingState.value = false
+            return
+        }
+        _saveFailed.value = false
         scope.launchLoggingDropExceptions {
-            val title = _titleState.value.trim()
-            if (title.isBlank()) return@launchLoggingDropExceptions
-            val defaultPriceUnits = _defaultPriceUnitsState.value.trim()
-            _loadingState.value = true
             try {
-                val id = node.config.wishlistId
-                if (id == null) {
-                    model.createWishlist(title, defaultPriceUnits)
-                } else {
-                    model.updateWishlist(id, title, defaultPriceUnits)
+                val saved = write()
+                saveCompleted.value = saved
+                _saveFailed.value = !saved
+                if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
+                    interactor.onSaved(node)
                 }
-                interactor.onSaved(node)
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _saveFailed.value = true
             } finally {
                 _loadingState.value = false
             }

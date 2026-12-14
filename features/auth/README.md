@@ -87,6 +87,8 @@ The focused checks cover configured senders, server routes, and the production J
 
 **Password-change commit preservation:** Email's final authorization callback now succeeds only after persistent conditional approval consumption. Auth retains its existing account/role/credential checks and local password write lock, and writes only after that callback succeeds. Consumption and password persistence remain separate commits: a failure after consumption requires another approval and does not restore the old approval. The operation issues no new session or role change and keeps pre-existing sessions. An uncertain client response cannot prove whether the password write happened; the UI stops the current form and offers safe navigation. Shared-storage same-approval protection does not change Auth's documented process-local session ownership.
 
+The [Auth client](client/README.md#android-session-and-address-changes) coordinates credential writes with Android server changes and selects the logout response policy per host.
+
 ## Client-side "me" State
 
 - New `features/auth/client/src/commonMain/kotlin/Me.kt` defines `meQualifier = named("me")` (Koin qualifier) and extensions `Koin.meStateFlow` / `Scope.meStateFlow` returning `StateFlow<AuthFeatureUser?>`.

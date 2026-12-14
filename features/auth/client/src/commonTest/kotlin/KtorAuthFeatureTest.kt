@@ -13,9 +13,33 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 /** Verifies configuration transport compatibility with servers predating `/auth/config`. */
 class KtorAuthFeatureTest {
+    /** Strict logout rejects server errors while the default accepts returned HTTP responses. */
+    @Test
+    fun logoutResponsePolicyIsScopedToStrictClients() = runTest {
+        val client = HttpClient(
+            MockEngine {
+                respond(
+                    "",
+                    HttpStatusCode.InternalServerError
+                )
+            }
+        )
+        try {
+            KtorAuthFeature(client).logout()
+            assertFailsWith<io.ktor.client.plugins.ServerResponseException> {
+                KtorAuthFeature(
+                    client,
+                    strictLogout = true
+                ).logout()
+            }
+        } finally {
+            client.close()
+        }
+    }
     /** A missing config route falls back to the legacy availability endpoint in request order. */
     @Test
     fun missingConfigRouteFallsBackToLegacyAvailability() = runTest {

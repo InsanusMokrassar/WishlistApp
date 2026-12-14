@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
 import dev.inmo.micro_utils.coroutines.subscribeLoggingDropExceptions
@@ -61,10 +63,19 @@ class AdminWishlistItemEditViewModel(
     /** `true` when any field has been modified since the screen was opened. */
     val isDirtyState = _isDirtyState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    private val _loadingState = MutableStateFlow(false)
 
     /** `true` while a network request is in flight. */
     val loadingState = _loadingState.asStateFlow()
+
+    /** Prevents a second write while a confirmed edit awaits navigation. */
+    private val saveCompleted = MutableStateFlow(false)
+
+    /** Signals that the last mutation failed and the current draft can be retried. */
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** Whether to show the retry message for this draft. */
+    val saveFailed = _saveFailed.asStateFlow()
 
     private val _showConfirmDialogState = MutableRedeliverStateFlow(false)
 
@@ -168,41 +179,50 @@ class AdminWishlistItemEditViewModel(
         }
     }
 
-    /**
-     * Creates or updates the item and calls [AdminWishlistItemEditViewInteractor.onSaved]
-     * after any normal model return, including null on create or false on update.
-     * A thrown model exception skips navigation. Loading clears in either case.
-     *
-     * [parsePrice] omits blank or invalid prices and falls back to Amount(Double) for
-     * numeric input outside the exact decimal limits, including .5 and 1e3.
-     * Blank titles prevent submission. The view disables Save during loading.
-     */
+    /** Reserves one valid submission and closes the originating editor after a confirmed write. */
     fun onSave() {
-        scope.launchLoggingDropExceptions {
-            val title = _titleState.value.trim()
-            if (title.isBlank()) return@launchLoggingDropExceptions
+        val title = _titleState.value.trim()
+        if (title.isBlank()) return
 
-            val units = _priceUnitsState.value.trim()
-            val description = _descriptionState.value.trim()
-            val item = NewWishlistItem(
-                wishlistId = node.config.wishlistId,
-                title = title,
-                approximatePrice = parsePrice(_priceState.value.trim()),
-                priceUnits = units,
-                description = description
-            )
-            _loadingState.value = true
+        val units = _priceUnitsState.value.trim()
+        val description = _descriptionState.value.trim()
+        val item = NewWishlistItem(
+            wishlistId = node.config.wishlistId,
+            title = title,
+            approximatePrice = parsePrice(_priceState.value.trim()),
+            priceUnits = units,
+            description = description
+        )
+        if (node.chain.stackFlow.value.lastOrNull() !== node || !model.userAuthorisedState.value) return
+        if (!_loadingState.compareAndSet(
+            false,
+            true
+        )) return
+        if (saveCompleted.value) {
+            _loadingState.value = false
+            return
+        }
+        _saveFailed.value = false
+        scope.launchLoggingDropExceptions {
             try {
                 val id = node.config.itemId
-                if (id == null) {
-                    model.createWishlistItem(item)
+                val saved = if (id == null) {
+                    model.createWishlistItem(item) != null
                 } else {
                     model.updateWishlistItem(
                         id,
                         item,
                     )
                 }
-                interactor.onSaved(node)
+                saveCompleted.value = saved
+                _saveFailed.value = !saved
+                if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
+                    interactor.onSaved(node)
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                _saveFailed.value = true
             } finally {
                 _loadingState.value = false
             }

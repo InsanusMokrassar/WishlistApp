@@ -2,10 +2,13 @@ package dev.inmo.wishlist.features.ui.adminPanel.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,14 +23,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.ListRow
+import dev.inmo.wishlist.features.common.client.ui.components.SectionCard
 import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
+import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
@@ -35,11 +42,19 @@ import org.koin.core.parameter.parametersOf
 class AdminPanelView(
     chain: NavigationChain<ViewConfig>,
     config: AdminPanelViewConfig,
-) : ComposeView<AdminPanelViewConfig, ViewConfig, AdminPanelViewModel>(config, chain) {
+) : ComposeView<AdminPanelViewConfig, ViewConfig, AdminPanelViewModel>(
+    config,
+    chain,
+), TopBarTitleProvider {
+    /** Current administration destination for the phone header. */
+    override val title: String
+        @Composable get() = AdminPanelStrings.title.translation(LocalResources.current)
+
     override val viewModel: AdminPanelViewModel by inject(mode = LazyThreadSafetyMode.SYNCHRONIZED) {
         parametersOf(this@AdminPanelView)
     }
 
+    /** Groups the navigation shortcuts, five latest accounts and available mail-test controls. */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -58,11 +73,7 @@ class AdminPanelView(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                AdminPanelStrings.title.translation(resources),
-                style = MaterialTheme.typography.headlineLarge
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { viewModel.onOpenUsers() }) {
                     Text(AdminPanelStrings.usersSection.translation(resources))
                 }
@@ -72,7 +83,7 @@ class AdminPanelView(
             }
 
             Text(
-                AdminPanelStrings.dashboardUsersSection.translation(resources),
+                AdminPanelStrings.recentUsersSection.translation(resources),
                 style = MaterialTheme.typography.titleMedium,
             )
             when {
@@ -84,7 +95,10 @@ class AdminPanelView(
                     }
                 }
                 users.isEmpty() -> Text(AdminPanelStrings.dashboardUsersEmpty.translation(resources))
-                else -> users.forEach { user ->
+                else -> users.sortedByDescending {
+                    it.id.long
+                }.take(5).forEach {
+                    user ->
                     ListRow(
                         text = "${user.username.string}  #${user.id.long}",
                         onSelect = { viewModel.onUserSelected(user.id) },
@@ -92,43 +106,65 @@ class AdminPanelView(
                 }
             }
 
-            if (emailFeatureEnabled) {
-                Text(
-                    AdminPanelStrings.sendTestEmailSection.translation(resources),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    AdminPanelStrings.sendTestEmailExplanation.translation(resources),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                OutlinedTextField(
-                    value = recipientInput,
-                    onValueChange = { recipientInput = it },
-                    label = { Text(AdminPanelStrings.sendTestEmailRecipientLabel.translation(resources)) },
-                    isError = recipientInput.isNotEmpty() && !emailValid,
-                    enabled = !sendingTestEmail,
-                )
-                Button(
-                    onClick = {
-                        Email.parse(recipientInput).onSuccess { viewModel.onSendTestEmail(it) }
-                    },
-                    enabled = emailValid && !sendingTestEmail,
-                ) {
+            SectionCard {
+                if (emailFeatureEnabled) {
                     Text(
-                        if (sendingTestEmail) {
-                            AdminPanelStrings.sendTestEmailSending.translation(resources)
-                        } else {
-                            AdminPanelStrings.sendTestEmailButton.translation(resources)
-                        }
+                        AdminPanelStrings.sendTestEmailSection.translation(resources),
+                        style = MaterialTheme.typography.titleMedium,
                     )
+                    Text(
+                        AdminPanelStrings.sendTestEmailExplanation.translation(resources),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    OutlinedTextField(
+                        value = recipientInput,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = {
+                                if (emailValid && !sendingTestEmail) {
+                                    Email.parse(recipientInput).onSuccess(viewModel::onSendTestEmail)
+                                }
+                            },
+                        ),
+                        onValueChange = {
+                            recipientInput = it
+                        },
+                        label = {
+                            Text(AdminPanelStrings.sendTestEmailRecipientLabel.translation(resources))
+                        },
+                        isError = recipientInput.isNotEmpty() && !emailValid,
+                        enabled = !sendingTestEmail,
+                    )
+                    Button(
+                        onClick = {
+                            Email.parse(recipientInput).onSuccess {
+                                viewModel.onSendTestEmail(it)
+                            }
+                        },
+                        enabled = emailValid && !sendingTestEmail,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (sendingTestEmail) {
+                                AdminPanelStrings.sendTestEmailSending.translation(resources)
+                            } else {
+                                AdminPanelStrings.sendTestEmailButton.translation(resources)
+                            }
+                        )
+                    }
+                    when (sendState) {
+                        true -> Text(AdminPanelStrings.sendTestEmailSuccess.translation(resources))
+                        false -> Text(AdminPanelStrings.sendTestEmailFailure.translation(resources))
+                        null -> Unit
+                    }
+                } else {
+                    Text(AdminPanelStrings.sendTestEmailUnavailable.translation(resources))
                 }
-                when (sendState) {
-                    true -> Text(AdminPanelStrings.sendTestEmailSuccess.translation(resources))
-                    false -> Text(AdminPanelStrings.sendTestEmailFailure.translation(resources))
-                    null -> Unit
-                }
-            } else {
-                Text(AdminPanelStrings.sendTestEmailUnavailable.translation(resources))
             }
         }
     }

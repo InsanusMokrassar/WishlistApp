@@ -22,6 +22,7 @@ object AndroidPlugin : StartPlugin {
             ScaffoldView(
                 chain,
                 scaffoldConfig,
+                navigationBelowContent = true,
             )
         }
     }
