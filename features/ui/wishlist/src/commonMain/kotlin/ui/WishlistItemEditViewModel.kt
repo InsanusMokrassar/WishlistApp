@@ -1,5 +1,6 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
 import dev.inmo.micro_utils.coroutines.subscribeLoggingDropExceptions
@@ -8,6 +9,7 @@ import dev.inmo.navigation.core.onResumeFlow
 import dev.inmo.navigation.mvvm.ViewModel
 import dev.inmo.micro_utils.common.MPPFile
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.utils.attemptEditorWrite
 import dev.inmo.wishlist.features.common.client.utils.subscribeOnLoggedOut
 import dev.inmo.wishlist.features.common.common.models.Amount
 import dev.inmo.wishlist.features.files.common.models.FileId
@@ -193,10 +195,19 @@ class WishlistItemEditViewModel(
     /** `true` when any field has been modified since the screen was opened. */
     val isDirtyState = _isDirtyState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    private val _loadingState = MutableStateFlow(false)
 
     /** `true` while a network request is in flight. */
     val loadingState = _loadingState.asStateFlow()
+
+    /** Prevents a second write while a confirmed edit awaits navigation. */
+    private val saveCompleted = MutableStateFlow(false)
+
+    /** Signals that the last mutation failed and the current draft can be retried. */
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** Whether to show the retry message for this draft. */
+    val saveFailed = _saveFailed.asStateFlow()
 
     private val _showConfirmDialogState = MutableRedeliverStateFlow(false)
 
@@ -340,16 +351,37 @@ class WishlistItemEditViewModel(
      */
     fun onAddImage(file: MPPFile) {
         scope.launchLoggingDropExceptions {
-            _uploadingImageState.value = true
+            uploadImage(file)
+        }
+    }
+
+    /** Waits in the retained editor, then consumes and releases only its own picked file. */
+    fun onPickImage(
+        pick: suspend () -> MPPFile?,
+        release: (MPPFile) -> Unit,
+    ) {
+        scope.launchLoggingDropExceptions {
+            if (!(node.chain.stackFlow.value.lastOrNull() === node && model.userAuthorisedState.value)) return@launchLoggingDropExceptions
+            val file = pick() ?: return@launchLoggingDropExceptions
             try {
-                val id = model.uploadImage(file)
-                if (id != null) {
-                    _imageIdsState.value = _imageIdsState.value + id
-                    _isDirtyState.value = true
-                }
+                if (node.chain.stackFlow.value.lastOrNull() === node && model.userAuthorisedState.value) uploadImage(file)
             } finally {
-                _uploadingImageState.value = false
+                release(file)
             }
+        }
+    }
+
+    /** Keeps uploaded image IDs in the draft for later save attempts. */
+    private suspend fun uploadImage(file: MPPFile) {
+        _uploadingImageState.value = true
+        try {
+            val id = model.uploadImage(file)
+            if (id != null) {
+                _imageIdsState.value = _imageIdsState.value + id
+                _isDirtyState.value = true
+            }
+        } finally {
+            _uploadingImageState.value = false
         }
     }
 
@@ -445,17 +477,25 @@ class WishlistItemEditViewModel(
         _showDeleteDialogState.value = false
     }
 
-    /**
-     * Saves the item (create or update) and delegates to [WishlistItemEditViewInteractor.onSaved] on success.
-     * No-op when [titleState] is blank or a request is already in flight.
-     */
+    /** Reserves one valid submission and closes the originating editor after a confirmed write. */
     fun onSave() {
+        val title = _titleState.value.trim()
+        if (title.isBlank() || _uploadingImageState.value) return
+        val links = _linksState.value
+        if (links.size != links.distinctBy {
+            it.url.trim()
+        }.size) return
+        if (node.chain.stackFlow.value.lastOrNull() !== node || !model.userAuthorisedState.value) return
+        if (!_loadingState.compareAndSet(
+            false,
+            true
+        )) return
+        if (saveCompleted.value) {
+            _loadingState.value = false
+            return
+        }
+        _saveFailed.value = false
         scope.launchLoggingDropExceptions {
-            val title = _titleState.value.trim()
-            if (title.isBlank()) return@launchLoggingDropExceptions
-            val links = _linksState.value
-            if (links.size != links.distinctBy { it.url.trim() }.size) return@launchLoggingDropExceptions
-            _loadingState.value = true
             try {
                 val decision = itemPriceDecision(
                     _priceState.value,
@@ -473,12 +513,21 @@ class WishlistItemEditViewModel(
                     imageIds = _imageIdsState.value
                 )
                 val itemId = node.config.wishlistItemId
-                if (itemId == null) {
-                    model.createWishlistItem(item)
-                } else {
-                    model.updateWishlistItem(itemId, item)
+                val saved = attemptEditorWrite {
+                    if (itemId == null) {
+                        model.createWishlistItem(item) != null
+                    } else {
+                        model.updateWishlistItem(
+                            itemId,
+                            item,
+                        )
+                    }
                 }
-                interactor.onSaved(node)
+                saveCompleted.value = saved
+                _saveFailed.value = !saved
+                if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
+                    interactor.onSaved(node)
+                }
             } finally {
                 _loadingState.value = false
             }

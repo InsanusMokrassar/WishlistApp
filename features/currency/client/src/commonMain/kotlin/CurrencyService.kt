@@ -30,6 +30,7 @@ class CurrencyService(
     val selectedCurrency: StateFlow<CurrencyCode?> = _selectedCurrency
 
     private val locker = SmartRWLocker()
+    private var generation: Long = 0
     private var cachedEnabled: Boolean? = null
     private var cachedCurrencies: List<CurrencyInfo>? = null
     private var cachedRates: CurrencyRates? = null
@@ -40,14 +41,23 @@ class CurrencyService(
      * @return `true` when the server reports the feature enabled; `false` on disable or any error.
      */
     override suspend fun isFeatureEnabled(): Boolean {
-        locker.withReadAcquire { cachedEnabled }?.let { return it }
+        val (epoch, cached) = locker.withReadAcquire {
+            generation to cachedEnabled
+        }
+        cached?.let {
+            return it
+        }
         // Cache only a successful answer (enabled or genuinely disabled); a transient error must not
         // poison the cache and leave the feature stuck disabled for the rest of the session.
-        runCatchingLogging { feature.isFeatureEnabled() }.getOrNull()?.let { value ->
-            locker.withWriteLock { cachedEnabled = value }
-            return value
+        val value = runCatchingLogging {
+            feature.isFeatureEnabled()
+        }.getOrNull()
+        return locker.withWriteLock {
+            if (epoch != generation) false else {
+                if (value != null) cachedEnabled = value
+                value ?: false
+            }
         }
-        return false
     }
 
     /**
@@ -56,12 +66,19 @@ class CurrencyService(
      * @return Available currencies, or an empty list when disabled/unavailable.
      */
     override suspend fun getCurrencies(): List<CurrencyInfo> {
-        locker.withReadAcquire { cachedCurrencies }?.let { return it }
-        val value = runCatchingLogging { feature.getCurrencies() }.getOrDefault(emptyList())
-        if (value.isNotEmpty()) {
-            locker.withWriteLock { cachedCurrencies = value }
+        val (epoch, cached) = locker.withReadAcquire {
+            generation to cachedCurrencies
         }
-        return value
+        cached?.let {
+            return it
+        }
+        val value = runCatchingLogging { feature.getCurrencies() }.getOrDefault(emptyList())
+        return locker.withWriteLock {
+            if (epoch != generation) emptyList() else {
+                if (value.isNotEmpty()) cachedCurrencies = value
+                value
+            }
+        }
     }
 
     /**
@@ -72,12 +89,30 @@ class CurrencyService(
      * @return Latest [CurrencyRates], or `null` when disabled/unavailable.
      */
     override suspend fun getRates(): CurrencyRates? {
-        locker.withReadAcquire { cachedRates }?.let { return it }
-        val value = runCatchingLogging { feature.getRates() }.getOrNull()
-        if (value != null) {
-            locker.withWriteLock { cachedRates = value }
+        val (epoch, cached) = locker.withReadAcquire {
+            generation to cachedRates
         }
-        return value
+        cached?.let {
+            return it
+        }
+        val value = runCatchingLogging { feature.getRates() }.getOrNull()
+        return locker.withWriteLock {
+            if (epoch != generation) null else {
+                if (value != null) cachedRates = value
+                value
+            }
+        }
+    }
+
+    /** Clears server-scoped values and rejects responses started before this transition. */
+    suspend fun invalidate() {
+        locker.withWriteLock {
+            generation++
+            _selectedCurrency.value = null
+            cachedEnabled = null
+            cachedCurrencies = null
+            cachedRates = null
+        }
     }
 
     /**

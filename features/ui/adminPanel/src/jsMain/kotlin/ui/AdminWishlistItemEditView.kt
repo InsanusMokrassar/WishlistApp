@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
+import dev.inmo.wishlist.features.common.client.CommonStrings
+import dev.inmo.wishlist.features.common.client.ui.components.SaveFailureAlert
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -228,6 +230,7 @@ class AdminWishlistItemEditView(
         val priceUnits by viewModel.priceUnitsState.collectAsState()
         val description by viewModel.descriptionState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
 
         Style(AdminWishlistItemEditViewStylesheet)
@@ -293,6 +296,9 @@ class AdminWishlistItemEditView(
                             disabled = loading,
                             id = "item-units",
                         )
+                    }
+                    if (saveFailed) {
+                        SaveFailureAlert(CommonStrings.saveFailed.translation())
                     }
                 }
             }

@@ -6,14 +6,27 @@
 
 ## Overview
 
-Client-only UI scenario for gift booking, extracted from `features/ui/wishlist` (issue #29, PR #31). Wraps `features/booking/client` via `BookingModel`. Web (JS) views rebuilt to Calm Studio markup; JVM uses Material v2; Android uses Material3. New Calm-Studio-only string resources in `BookingStrings` keep existing Material copy untouched.
+Client-only UI scenario for gift booking, extracted from `features/ui/wishlist` (issue #29, PR #31). Wraps `features/booking/client` via `BookingModel`. Web (JS) views rebuilt to Calm Studio markup; JVM uses Material v2; Android uses Material3. Android shares the localized Reserved labels with Web.
 
 ## Screens
 
 | Screen | ViewConfig | ViewModel | Description |
 |--------|-----------|-----------|-------------|
 | Book item (view A) | `BookingViewConfig(itemId, wishlistId)` | `BookingViewModel` | Inline on item detail. A null state shows no controls. `Free` offers “Reserve this gift”. `BookedByMe` pairs “Reserved by you” with “Cancel reservation”. `Booked` shows only “Reserved by someone”, keeping the booker anonymous. |
-| My presents (view B) | `MyPresentsBooksViewConfig()` | `MyPresentsBooksViewModel` | Lists only the signed-in caller’s bookings. `SidebarViewInteractor.onSelectReserved` opens the section through `client/ClientPlugin`. The sidebar badge shows `BookingModel.myPresentsBooks().size`. |
+| My presents (view B) | `MyPresentsBooksViewConfig()` | `MyPresentsBooksViewModel` | Lists only the signed-in caller’s bookings. `SidebarViewInteractor.onSelectReserved` opens the section through `client/ClientPlugin`. The Web sidebar badge shows `BookingModel.myPresentsBooks().size`. |
+
+### Android reservations
+
+On a loaded item, the [wishlist host](../wishlist/README.md#android-collections-and-editors)
+mounts [BookingView](src/androidMain/kotlin/ui/BookingView.kt) only for a signed-in
+non-owner with a known parent. Reserve a free item or cancel your own booking.
+A different visitor sees anonymous occupancy without cancellation.
+
+**Saved** opens [Reserved](src/androidMain/kotlin/ui/MyPresentsBooksView.kt).
+The privacy message remains visible while loading replaces previous results.
+Empty guidance or read-only cards follow. To verify, reserve as a visitor,
+reopen Saved, check anonymity as another user and cancel from the booker's
+item detail. Confirm removal on the next visit to Saved.
 
 ### Reserved on Web
 
@@ -43,7 +56,7 @@ Run `./gradlew :wishlist.features.ui.booking:jvmTest` from the repository root t
 - The server booking feature owns authorization, privacy, persistence and other booking business rules. The views render `BookingState` and forward user intents. The wishlist UI owns the inline provider and host. [Booking feature](../../booking/README.md#architecture-notes) · [Wishlist UI](../wishlist/README.md#architecture-notes)
 - The [Web item host](../wishlist/README.md#web-item-detail) mounts View A only for signed-in non-owners. On every platform, View A hides the controls when `bookingState` is null.
 - `BookingViewModel` / `MyPresentsBooksViewModel` are Koin `factory` registrations; both views registered as `NavigationNodeFactory.Typed` in each platform plugin (`JSPlugin`, `JVMPlugin`, `AndroidPlugin`).
-- Web (JS) views use Calm Studio markup (`.btn`, `.pill`, `.card`, `.reserved-flag`, `.content-inner`, `.grid`). JVM and Android views unchanged; Material v2 and Material3 copy untouched.
-- Localized strings live in `BookingStrings` (EN + RU). Calm-Studio-only strings (reserveGiftButton, cancelReservationButton, reservedByYouLabel, reservedBySomeoneLabel, reservedTitle, reservedSubline, reservedEmptyTitle, reservedEmptyBody, reservedFlag) kept separate from Material strings.
+- Web (JS) views use Calm Studio markup (`.btn`, `.pill`, `.card`, `.reserved-flag`, `.content-inner`, `.grid`). Android uses Material 3 cards.
+- Localized strings live in `BookingStrings` (EN + RU). Web and Android presentation strings (reserveGiftButton, cancelReservationButton, reservedByYouLabel, reservedBySomeoneLabel, reservedTitle, reservedSubline, reservedEmptyTitle, reservedEmptyBody, reservedFlag) kept separate from Material strings.
 - Privacy: owner-hidden / booker-anonymous rules server-enforced in `features/booking`. Owners see only THAT item is reserved (item card marker + count), never WHO. Reserved section lists only caller's own bookings.
 - **Feature Interface Return Model Rule:** `BookingModel.myPresentsBooks()` and `MyPresentsBooksViewModel.presentsState` now hold `BookingFeatureItem` (from `booking.common.models`) instead of `RegisteredWishlistItem`, per `agents/CODING.md`'s Feature Interface Return Model Rule — `BookingFeature.myPresentsBooks` (client) and `BookingService.myPresentsBooks` (server) were retyped to match. `MyPresentsBooksView`'s `ReservedCard(item: BookingFeatureItem)` field access is unchanged since the new model mirrors `RegisteredWishlistItem`'s display fields.

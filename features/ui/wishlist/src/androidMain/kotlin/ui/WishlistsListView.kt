@@ -1,8 +1,9 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,7 @@ class WishlistsListView(
             } ?: WishlistStrings.wishlistsTitle.translation(resources)
         }
 
+    /** Wraps owner and profile actions above the selectable wishlist rows. */
     @Composable
     override fun onDraw() {
         super.onDraw()
@@ -62,32 +64,35 @@ class WishlistsListView(
         val isOwner by viewModel.isOwnerState.collectAsState()
         val stack by chain.stackFlow.collectAsState()
 
+        BackHandler(
+            enabled = stack.size > 1,
+            onBack = viewModel::onBack,
+        )
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (stack.size > 1) {
-                        BackButton(WishlistStrings.backButton.translation(resources)) { viewModel.onBack() }
+                if (stack.size > 1) {
+                    BackButton(
+                        WishlistStrings.backButton.translation(resources),
+                        viewModel::onBack,
+                    )
+                }
+                CreateWishlistButton(
+                    isOwner,
+                    viewModel::onCreateWishlist,
+                )
+                if (profileUserId != null) {
+                    OutlinedButton(onClick = viewModel::onShowProfile) {
+                        Text(WishlistStrings.profileButton.translation(resources))
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (profileUserId != null) {
-                        OutlinedButton(onClick = { viewModel.onShowProfile() }) {
-                            Text(WishlistStrings.profileButton.translation(resources))
-                        }
+                if (viewModel.targetUserId != null) {
+                    OutlinedButton(onClick = viewModel::onShowUserWishlists) {
+                        Text(WishlistStrings.allItemsButton.translation(resources))
                     }
-                    if (viewModel.targetUserId != null) {
-                        OutlinedButton(onClick = { viewModel.onShowUserWishlists() }) {
-                            Text(WishlistStrings.allItemsButton.translation(resources))
-                        }
-                    }
-                    CreateWishlistButton(isOwner) { viewModel.onCreateWishlist() }
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -95,14 +100,14 @@ class WishlistsListView(
                 loading -> CircularProgressIndicator()
                 wishlists.isEmpty() -> Text(WishlistStrings.emptyWishlists.translation(resources))
                 else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(wishlists) { wishlist ->
                             ListRow(
                                 text = wishlist.title,
                                 onSelect = { viewModel.onWishlistSelected(wishlist.id) },
                                 leading = {
                                     WishlistImagePlaceholder(
-                                        modifier = Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)),
+                                        modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)),
                                         contentDescription = WishlistStrings.wishlistImagePlaceholderAlt.translation(resources)
                                     )
                                 }

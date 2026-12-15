@@ -189,6 +189,7 @@ class UsersListView(
         val users by viewModel.usersState.collectAsState()
         val avatars by viewModel.avatarsState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val failed by viewModel.failedState.collectAsState()
         val currentUserId by viewModel.currentUserIdState.collectAsState()
 
         Style(UsersListViewStylesheet)
@@ -213,6 +214,16 @@ class UsersListView(
                     EmptyState(
                         icon = { Path("M12 2a10 10 0 1 1-10 10") },
                         title = UsersListStrings.loading.translation(),
+                    )
+                }
+                failed -> Div {
+                    EmptyState(
+                        icon = CalmIcons.compass,
+                        title = UsersListStrings.loadFailed.translation(),
+                    )
+                    CalmButton(
+                        text = UsersListStrings.retry.translation(),
+                        onClick = viewModel::retry,
                     )
                 }
                 users.isEmpty() -> EmptyState(

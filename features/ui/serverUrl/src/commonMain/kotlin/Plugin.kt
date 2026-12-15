@@ -28,7 +28,14 @@ object Plugin : StartPlugin {
                 polymorphic(ViewConfig::class, ServerUrlViewConfig::class, ServerUrlViewConfig.serializer())
             }
         }
-        factory { ServerUrlViewModel(node = it.get(), model = get(), interactor = get()) }
+        factory {
+            ServerUrlViewModel(
+                node = it.get(),
+                model = get(),
+                interactor = get(),
+                policy = getOrNull(),
+            )
+        }
         single<ServerUrlModel> {
             DefaultServerUrlModel(storage = get())
         }

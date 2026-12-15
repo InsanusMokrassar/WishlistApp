@@ -16,6 +16,16 @@ object UsersListStrings {
         IetfLang.Russian("Загрузка пользователей…")
     }
 
+    /** Feedback when the directory could not be loaded. */
+    val loadFailed = buildStringResource("Could not load users.") {
+        IetfLang.Russian("Не удалось загрузить пользователей.")
+    }
+
+    /** Action to retry the directory read. */
+    val retry = buildStringResource("Retry") {
+        IetfLang.Russian("Повторить")
+    }
+
     /** Placeholder rendered when no users are registered. */
     val empty = buildStringResource("No registered users") {
         IetfLang.Russian("Зарегистрированных пользователей нет")

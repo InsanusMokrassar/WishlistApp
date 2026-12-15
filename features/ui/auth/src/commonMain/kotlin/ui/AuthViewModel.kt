@@ -8,12 +8,20 @@ import dev.inmo.wishlist.features.auth.common.models.Password
 import dev.inmo.wishlist.features.auth.common.models.RegistrationResult
 import dev.inmo.wishlist.features.email.common.models.Email
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.ui.auth.models.LogoutAttempt
 import dev.inmo.wishlist.features.users.common.models.Username
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * ViewModel for the inline auth widget embedded in the top bar.
@@ -56,11 +64,29 @@ class AuthViewModel(
     private val _emailState = MutableRedeliverStateFlow("")
     val emailState = _emailState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    /** Atomic gate shared by login, registration and logout. Only [beginRequest] can acquire it. */
+    private val _loadingState = MutableStateFlow(false)
+
+    /** True while an admitted authentication request holds the gate and excludes further submissions. */
     val loadingState = _loadingState.asStateFlow()
 
     private val _errorState = MutableRedeliverStateFlow(false)
     val errorState = _errorState.asStateFlow()
+
+    /**
+     * Observing sign-out clears feedback and prevents late rejection. The Boolean authorization
+     * flow cannot identify a session replacement if the intervening sign-out is never observed.
+     */
+    private val logoutAttempt = MutableStateFlow<LogoutAttempt?>(null)
+
+    /** Shows retry feedback while the last logout rejection remains recorded. */
+    val logoutFailed = logoutAttempt.map {
+        it == LogoutAttempt.Rejected
+    }.stateIn(
+        scope,
+        SharingStarted.Eagerly,
+        false,
+    )
 
     private val _formExpandedState = MutableRedeliverStateFlow(false)
 
@@ -108,6 +134,13 @@ class AuthViewModel(
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            loggedInState.collect {
+                signedIn ->
+                if (!signedIn) logoutAttempt.value = null
+            }
+        }
+
         scope.launchLoggingDropExceptions {
             if (model.isAlreadyLoggedIn()) {
                 interactor.onUserLoggedIn(node)
@@ -115,6 +148,7 @@ class AuthViewModel(
         }
         scope.launchLoggingDropExceptions {
             val config = model.getConfig()
+            currentCoroutineContext().ensureActive()
             _registrationEnabledState.value = config.enableRegistration
             _requireEmailForRegistrationState.value = config.requireEmailForRegistration
         }
@@ -237,27 +271,48 @@ class AuthViewModel(
         }
     }
 
-    /** Invalidates the current session via [AuthModel.logout]. */
+    /** Starts one logout and discards late failures after an observed sign-out. */
     fun onLogout() {
+        if (!loggedInState.value || !beginRequest()) return
+        logoutAttempt.value = LogoutAttempt.Pending
         scope.launchLoggingDropExceptions {
-            _loadingState.value = true
             try {
                 model.logout()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                if (loggedInState.value) {
+                    logoutAttempt.compareAndSet(
+                        LogoutAttempt.Pending,
+                        LogoutAttempt.Rejected,
+                    )
+                }
             } finally {
+                logoutAttempt.compareAndSet(
+                    LogoutAttempt.Pending,
+                    null,
+                )
                 _loadingState.value = false
             }
         }
     }
 
+    /** Admits one logout, login or registration request at a time. */
+    private fun beginRequest(): Boolean = _loadingState.compareAndSet(
+        false,
+        true,
+    )
+
     /**
      * Runs an already validated authentication request and its result handling.
      * Loading is cleared even if the operation or its callback fails or is cancelled.
-     * Concurrent requests retain the existing shared Boolean loading behavior.
+     * A concurrent click or keyboard submit cannot start a second request.
      *
      * @param operation Model request and its result handling, including any callback.
      */
     private suspend fun withAuthRequest(operation: suspend () -> Unit) {
-        _loadingState.value = true
+        if (!beginRequest()) return
+        logoutAttempt.value = null
         _errorState.value = false
         try {
             operation()

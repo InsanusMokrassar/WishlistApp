@@ -7,6 +7,10 @@ plugins {
 }
 
 android {
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
     defaultConfig {
         applicationId "dev.inmo.wishlist.client"
         minSdk libs.versions.android.minSdk.get().toInteger()
@@ -51,4 +55,8 @@ android {
 
 dependencies {
     api project(":wishlist.client")
+    testImplementation libs.android.test.junit
+    testImplementation libs.android.test.espresso
+    testImplementation libs.robolectric
+    testImplementation libs.androidx.compose.ui.test.junit4
 }

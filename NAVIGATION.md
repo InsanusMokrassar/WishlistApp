@@ -235,17 +235,61 @@ flowchart TB
     Register["Registration form"]
     %% dev.inmo.wishlist.features.ui.auth.ui.AuthView features/ui/auth/src/androidMain/kotlin/ui/AuthView.kt
     VerifyEmail["Pending email verification"]
+    %% dev.inmo.wishlist.features.ui.sidebar.ui.SidebarView features/ui/sidebar/src/androidMain/kotlin/ui/SidebarView.kt
+    SidebarView["Bottom navigation"]
+    %% dev.inmo.wishlist.features.ui.sidebar.ui.SidebarView features/ui/sidebar/src/androidMain/kotlin/ui/SidebarView.kt
+    SidebarMore["More sheet"]
+    %% dev.inmo.wishlist.features.ui.wishlist.ui.WishlistsListView features/ui/wishlist/src/androidMain/kotlin/ui/WishlistsListView.kt
+    WishlistsListView["Home (My Lists)"]
+    %% dev.inmo.wishlist.features.ui.booking.ui.MyPresentsBooksView features/ui/booking/src/androidMain/kotlin/ui/MyPresentsBooksView.kt
+    MyPresentsBooksView["Saved (Reserved)"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminPanelView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminPanelView.kt
+    AdminPanelView["AdminPanelView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminUsersListView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminUsersListView.kt
+    AdminUsersListView["AdminUsersListView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminUserView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminUserView.kt
+    AdminUserView["AdminUserView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminUserEditView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminUserEditView.kt
+    AdminUserEditView["AdminUserEditView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminWishlistsListView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminWishlistsListView.kt
+    AdminWishlistsListView["AdminWishlistsListView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminWishlistView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminWishlistView.kt
+    AdminWishlistView["AdminWishlistView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminWishlistEditView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminWishlistEditView.kt
+    AdminWishlistEditView["AdminWishlistEditView"]
+    %% dev.inmo.wishlist.features.ui.adminPanel.ui.AdminWishlistItemEditView features/ui/adminPanel/src/androidMain/kotlin/ui/AdminWishlistItemEditView.kt
+    AdminWishlistItemEditView["AdminWishlistItemEditView"]
 
     Launch -- "Open the app" --> ScaffoldView
 
-    ScaffoldView -- "Mount the top slot" --> TopBarView
-    ScaffoldView -- "Mount the default users list" --> UsersListView
-    ScaffoldView -- "Detect no saved server URL at startup" --> ServerUrlView
+    ScaffoldView -- "Start with no saved address, before mounting slots" --> ServerUrlView
+    ScaffoldView -- "Mount the top slot with a configured server" --> TopBarView
+    ScaffoldView -- "Mount Browse as the initial main slot" --> UsersListView
+    ScaffoldView -- "Mount the navigation slot below the main pane" --> SidebarView
 
     TopBarView -- "Mount the account control" --> AuthView
-    TopBarView -- "Click Server" --> ServerUrlView
 
-    ServerUrlView -- "Save an accepted server URL and remove the server URL editor" --x ScaffoldView
+    SidebarView -- "Select Home with a resolved account" --x WishlistsListView
+    SidebarView -- "Select Browse or lose the active account" --x UsersListView
+    SidebarView -- "Select Saved with a resolved account" --x MyPresentsBooksView
+    SidebarView == "Tap More" ==> SidebarMore
+
+    SidebarMore == "Dismiss" ==> SidebarView
+    SidebarMore -- "Tap Server" --> ServerUrlView
+    SidebarMore -- "Tap Settings with a resolved account" --> UserEditView
+    SidebarMore -- "Tap Admin Panel with an account and admin permission" --x AdminPanelView
+
+    ServerUrlView -. "Cancel or press Back with a stored address and no save pending" .-> Previous
+    ServerUrlView -- "Save an equivalent address as a guest and resume existing content" --x Previous
+    ServerUrlView -- "Save a first or changed address as an idle guest and open fresh Browse" --x ScaffoldView
+    ServerUrlView == "Reject invalid input or fail to write, keep draft for retry" ==> ServerUrlView
+
+    WishlistsListView -- "Select a wishlist" --> WishlistView
+    WishlistsListView -- "Create a wishlist as owner" --> WishlistEditView
+    WishlistsListView -- "Open Profile when available" --> UserView
+    WishlistsListView -- "Press system Back from Home" --x UsersListView
+
+    MyPresentsBooksView -- "Press system Back from Saved" --x UsersListView
 
     UsersListView -- "Click a user" --> UserWishlistsView
     UsersListView -- "Click My Profile while signed in" --> UserView
@@ -271,21 +315,57 @@ flowchart TB
     WishlistItemView -- "Click Edit item as the owner" --> WishlistItemEditView
     WishlistItemView -- "Click Copy to my wishlist when signed in as a non-owner of the parent wishlist" --> WishlistItemCopyView
     WishlistItemView -- "Click Back or find that the item no longer exists" --x WishlistView
-    WishlistItemView -- "Mount the inline reservation controls with the item details" --> BookingView
+    WishlistItemView -- "Mount for a loaded item with a known parent and signed-in non-owner" --> BookingView
 
-    WishlistEditView -. "Save, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
+    BookingView == "Reserve a free item or cancel own reservation and refresh" ==> BookingView
+
+    WishlistEditView == "Save fails, keep draft for retry" ==> WishlistEditView
+    WishlistEditView -. "Confirm save while active, receive a delete rejection or exit create mode by clean Back, confirmed discard or sign-out" .-> Previous
     WishlistEditView -. "In edit mode, clean Back, confirmed discard or sign-out with matching detail directly below" .-> WishlistView
     WishlistEditView -- "Same edit exit with no adjacent match, return to earlier matching detail or replace editor" --x WishlistView
     WishlistEditView -. "Delete succeeds while editor is active, skip only an adjacent matching detail" .-> Previous
 
+    WishlistItemEditView == "Save fails, keep draft for retry" ==> WishlistItemEditView
     WishlistItemEditView -- "In create mode, click Back, confirm discard or sign out to return to the wishlist" --x WishlistView
     WishlistItemEditView -- "In edit mode, click Back, confirm discard or sign out to return to the item" --x WishlistItemView
-    WishlistItemEditView -. "Finish saving or deleting the item" .-> Previous
+    WishlistItemEditView -. "Confirm save while active or finish deleting the item" .-> Previous
 
     WishlistItemCopyView -. "Click Back or select a destination wishlist and finish copying the item" .-> Previous
     WishlistItemCopyView -- "Click Create wishlist" --> WishlistEditView
 
-    AuthView == "Click Log out and end the session" ==> AuthView
+    AdminPanelView -- "Press system Back" --x UsersListView
+    AdminPanelView -- "Click Users" --> AdminUsersListView
+    AdminPanelView -- "Click Wishlists" --> AdminWishlistsListView
+    AdminPanelView -- "Select a recent user" --> AdminUserView
+
+    AdminUsersListView -- "Press system Back" --x AdminPanelView
+    AdminUsersListView -- "Click a user row" --> AdminUserView
+    AdminUsersListView -- "Click Add User" --> AdminUserEditView
+
+    AdminUserView -. "Click Back" .-> Previous
+    AdminUserView -- "Click Edit" --> AdminUserEditView
+    AdminUserView -- "Click one of the user’s wishlists" --> AdminWishlistView
+    AdminUserView -- "Click Add Wishlist" --> AdminWishlistEditView
+
+    AdminUserEditView -. "Click Back with no changes, confirm discard, finish saving, or sign out" .-> Previous
+
+    AdminWishlistsListView -- "Press system Back" --x AdminPanelView
+    AdminWishlistsListView -- "Click a wishlist row" --> AdminWishlistView
+    AdminWishlistsListView -- "Click Create wishlist" --> AdminWishlistEditView
+
+    AdminWishlistView == "Confirm item deletion and reload items" ==> AdminWishlistView
+    AdminWishlistView -. "Click Back" .-> Previous
+    AdminWishlistView -- "Click Edit wishlist" --> AdminWishlistEditView
+    AdminWishlistView -- "Click Add item or click Edit on an existing item" --> AdminWishlistItemEditView
+
+    AdminWishlistEditView == "Save fails, keep draft for retry" ==> AdminWishlistEditView
+    AdminWishlistEditView -. "Clean Back, confirm discard or save successfully while active" .-> Previous
+
+    AdminWishlistItemEditView == "Save fails, keep draft for retry" ==> AdminWishlistItemEditView
+    AdminWishlistItemEditView -. "Clean Back, confirm discard or save successfully while active" .-> Previous
+
+    AuthView == "Logout fails, keep the account and offer retry" ==> AuthView
+    AuthView -- "Log out and lose the active caller" --x UsersListView
     AuthView == "Click Log in while signed out" ==> Login
     AuthView == "Click Register when registration is available" ==> Register
 

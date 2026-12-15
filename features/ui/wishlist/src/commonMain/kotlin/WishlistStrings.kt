@@ -96,6 +96,11 @@ object WishlistStrings {
     val imagesLabel = buildStringResource("Images") { IetfLang.Russian("Изображения") }
     val addImageButton = buildStringResource("Add image") { IetfLang.Russian("Добавить изображение") }
     val removeImageButton = buildStringResource("Remove image") { IetfLang.Russian("Удалить изображение") }
+    /** Localized removal label with the current image position and total. */
+    val removeImageAt = buildStringResource("Remove image %1\$d of %2\$d") {
+        IetfLang.Russian("Удалить изображение %1\$d из %2\$d")
+    }
+
     /** Accessible label for removing an individual link. */
     val removeLinkButton = buildStringResource("Remove link") {
         IetfLang.Russian("Удалить ссылку")

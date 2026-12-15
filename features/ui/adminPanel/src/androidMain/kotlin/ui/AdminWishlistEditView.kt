@@ -1,11 +1,16 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -24,14 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.inmo.micro_utils.strings.translation
 import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
+import dev.inmo.wishlist.features.common.client.CommonStrings
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.BackButton
-import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
+import dev.inmo.wishlist.features.common.client.ui.components.SectionCard
 import dev.inmo.wishlist.features.ui.adminPanel.AdminPanelStrings
+import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
@@ -51,14 +60,17 @@ class AdminWishlistEditView(
                 else AdminPanelStrings.editWishlistTitle.translation(resources)
         }
 
+    /** Allows owner selection on creation and preserves the saved owner on edits. */
     @Composable
     override fun onDraw() {
         super.onDraw()
+        BackHandler(onBack = viewModel::onBack)
         val resources = LocalResources.current
         val title by viewModel.titleState.collectAsState()
         val users by viewModel.usersState.collectAsState()
         val selectedUserId by viewModel.selectedUserIdState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
         var dropdownExpanded by remember { mutableStateOf(false) }
 
@@ -76,7 +88,10 @@ class AdminWishlistEditView(
             )
         }
 
-        Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -84,43 +99,88 @@ class AdminWishlistEditView(
             ) {
                 BackButton(AdminPanelStrings.backButton.translation(resources)) { viewModel.onBack() }
             }
-            OutlinedTextField(
-                value = title,
-                onValueChange = { viewModel.onTitleChanged(it) },
-                label = { Text(AdminPanelStrings.wishlistTitleLabel.translation(resources)) },
-                singleLine = true,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth()
-            )
-            val selectedUser = users.firstOrNull { it.id == selectedUserId }
-            Column {
-                Text(AdminPanelStrings.ownerLabel.translation(resources), style = MaterialTheme.typography.labelMedium)
-                OutlinedButton(
-                    onClick = { dropdownExpanded = true },
+            SectionCard {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        viewModel.onTitleChanged(it)
+                    },
+                    label = {
+                        Text(AdminPanelStrings.wishlistTitleLabel.translation(resources))
+                    },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (!loading && title.isNotBlank() && selectedUserId != null) viewModel.onSave()
+                        },
+                    ),
+                    singleLine = true,
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(selectedUser?.let { "${it.username.string} (#${it.id.long})" }
-                        ?: AdminPanelStrings.selectOwner.translation(resources))
+                )
+                val selectedUser = users.firstOrNull {
+                    it.id == selectedUserId
                 }
-                DropdownMenu(expanded = dropdownExpanded, onDismissRequest = { dropdownExpanded = false }) {
-                    users.forEach { user ->
-                        DropdownMenuItem(
-                            text = { Text("${user.username.string} (#${user.id.long})") },
-                            onClick = {
-                                viewModel.onOwnerSelected(user.id)
-                                dropdownExpanded = false
-                            }
+                Column {
+                    Text(
+                        AdminPanelStrings.ownerLabel.translation(resources),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            dropdownExpanded = true
+                        },
+                        enabled = viewModel.isCreating && !loading,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            selectedUser?.let {
+                                "${it.username.string} (#${it.id.long})"
+                            } ?: AdminPanelStrings.selectOwner.translation(resources)
                         )
                     }
+                    DropdownMenu(
+                        expanded = dropdownExpanded,
+                        onDismissRequest = {
+                            dropdownExpanded = false
+                        },
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(AdminPanelStrings.selectOwner.translation(resources))
+                            },
+                            onClick = {
+                                viewModel.onOwnerSelected(null)
+                                dropdownExpanded = false
+                            },
+                        )
+                        users.forEach {
+                            user ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text("${user.username.string} (#${user.id.long})")
+                                },
+                                onClick = {
+                                    viewModel.onOwnerSelected(user.id)
+                                    dropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
                 }
-            }
-            Button(
-                onClick = { viewModel.onSave() },
-                enabled = !loading && title.isNotBlank() && selectedUserId != null,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(AdminPanelStrings.saveButton.translation(resources))
+                if (saveFailed) {
+                    Text(
+                        CommonStrings.saveFailed.translation(resources),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Button(
+                    onClick = viewModel::onSave,
+                    enabled = !loading && title.isNotBlank() && selectedUserId != null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(AdminPanelStrings.saveButton.translation(resources))
+                }
             }
         }
     }

@@ -18,14 +18,20 @@ import dev.inmo.wishlist.features.wishlist.common.models.NewWishlist
 import dev.inmo.wishlist.features.wishlist.common.models.NewWishlistItem
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistItemId
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -40,6 +46,215 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AdminPanelViewModelTest {
+    /** Keeps navigation logs inside the test until its background workers stop. */
+    private fun runSaveTest(block: suspend TestScope.() -> Unit) = runTest {
+        withSilentPlatformLogs {
+            try {
+                block()
+            } finally {
+                withContext(NonCancellable) {
+                    backgroundScope.coroutineContext[Job]?.cancelAndJoin()
+                }
+            }
+        }
+    }
+
+    /** Failed admin wishlist update preserves the draft for one successful retry. */
+    @Test
+    fun adminListUpdateCanRetryAfterRejectedWrite() = runSaveTest {
+        val attempts = SaveAttempts()
+        val initialRead = CompletableDeferred<Unit>()
+        val model = object : AdminPanelModel by DashboardTestModel() {
+            override suspend fun getAllUsers(): List<AdminUser> {
+                initialRead.await()
+                return emptyList()
+            }
+
+            override suspend fun updateWishlist(
+                id: WishlistId,
+                userId: UserId,
+                title: String
+            ): Boolean =
+                attempts.write(title)
+        }
+        val config = AdminWishlistEditViewConfig(
+            WishlistId(10L),
+            UserId(7L)
+        )
+        val chain = NavigationChain<ViewConfig>(
+            parentNode = null,
+            nodeFactory = NavigationNodeFactory {
+                parent, value ->
+                NavigationNode.Empty(
+                    parent,
+                    value
+                )
+            },
+            scope = backgroundScope,
+        )
+        val saved = Channel<Unit>(Channel.UNLIMITED)
+        val interactor = object : AdminWishlistEditViewInteractor {
+            override suspend fun onNavigateBack(node: NavigationNode<AdminWishlistEditViewConfig, ViewConfig>) = Unit
+
+            override suspend fun onSaved(node: NavigationNode<AdminWishlistEditViewConfig, ViewConfig>) {
+                saved.send(Unit)
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val node = checkNotNull(chain.push(config)) as NavigationNode<AdminWishlistEditViewConfig, ViewConfig>
+        chain.stackFlow.first {
+            it.lastOrNull() === node
+        }
+        val view = AdminWishlistEditViewModel(
+            node,
+            model,
+            interactor
+        )
+        try {
+            withContext(Dispatchers.Default) {
+                withTimeout(6_000L) {
+                    view.loadingState.first {
+                        it
+                    }
+                    initialRead.complete(Unit)
+                    view.loadingState.first {
+                        !it
+                    }
+                    view.onTitleChanged("Retained draft")
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    view.onSave()
+                    attempts.results.send(false)
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertTrue(view.saveFailed.value)
+                    assertEquals(
+                        "Retained draft",
+                        view.titleState.value
+                    )
+                    assertTrue(saved.tryReceive().isFailure)
+                    assertTrue(attempts.titles.tryReceive().isFailure)
+
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    attempts.results.send(true)
+                    saved.receive()
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertFalse(view.saveFailed.value)
+                    assertTrue(saved.tryReceive().isFailure)
+                }
+            }
+        } finally {
+            view.scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    /** Failed admin item creation preserves the draft for one successful retry. */
+    @Test
+    fun adminItemCreateCanRetryAfterRejectedWrite() = runSaveTest {
+        val attempts = SaveAttempts()
+        val model = object : AdminPanelModel by DashboardTestModel() {
+            override suspend fun createWishlistItem(item: NewWishlistItem): AdminWishlistItem? =
+                if (attempts.write(item.title)) {
+                    AdminWishlistItem(
+                        id = WishlistItemId(31L),
+                        wishlistId = item.wishlistId,
+                        title = item.title,
+                        amount = item.amount,
+                        approximatePrice = item.approximatePrice,
+                        priceUnits = item.priceUnits,
+                        links = item.links,
+                        description = item.description,
+                        priority = item.priority,
+                        imageIds = item.imageIds,
+                    )
+                } else {
+                    null
+                }
+        }
+        val config = AdminWishlistItemEditViewConfig(
+            null,
+            WishlistId(10L)
+        )
+        val chain = NavigationChain<ViewConfig>(
+            parentNode = null,
+            nodeFactory = NavigationNodeFactory {
+                parent, value ->
+                NavigationNode.Empty(
+                    parent,
+                    value
+                )
+            },
+            scope = backgroundScope,
+        )
+        val saved = Channel<Unit>(Channel.UNLIMITED)
+        val interactor = object : AdminWishlistItemEditViewInteractor {
+            override suspend fun onNavigateBack(node: NavigationNode<AdminWishlistItemEditViewConfig, ViewConfig>) = Unit
+
+            override suspend fun onSaved(node: NavigationNode<AdminWishlistItemEditViewConfig, ViewConfig>) {
+                saved.send(Unit)
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val node = checkNotNull(chain.push(config)) as NavigationNode<AdminWishlistItemEditViewConfig, ViewConfig>
+        chain.stackFlow.first {
+            it.lastOrNull() === node
+        }
+        val view = AdminWishlistItemEditViewModel(
+            node,
+            model,
+            interactor
+        )
+        try {
+            withContext(Dispatchers.Default) {
+                withTimeout(6_000L) {
+                    view.onTitleChanged("Retained draft")
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    view.onSave()
+                    attempts.results.send(false)
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertTrue(view.saveFailed.value)
+                    assertEquals(
+                        "Retained draft",
+                        view.titleState.value
+                    )
+                    assertTrue(saved.tryReceive().isFailure)
+                    assertTrue(attempts.titles.tryReceive().isFailure)
+
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    attempts.results.send(true)
+                    saved.receive()
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertFalse(view.saveFailed.value)
+                    assertTrue(saved.tryReceive().isFailure)
+                }
+            }
+        } finally {
+            view.scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
     private val alice = AdminUser(UserId(7L), Username("alice"), Email("alice@example.com"))
     private val bob = AdminUser(UserId(8L), Username("bob"), Email("bob@example.com"))
     private val recipient = Email("smtp-test@example.com")
@@ -586,5 +801,20 @@ private suspend fun <T> withSilentPlatformLogs(block: suspend () -> T): T {
         block()
     } finally {
         KSLog.default = originalLogger
+    }
+}
+
+/** Controls the completion of each mutation after the editor sends its draft title. */
+private class SaveAttempts {
+    /** Draft titles in actual operation order. */
+    val titles = Channel<String>(Channel.UNLIMITED)
+
+    /** Success or rejection for each recorded mutation. */
+    val results = Channel<Boolean>()
+
+    /** Records an attempted mutation and waits so the test can dispatch a concurrent submission. */
+    suspend fun write(title: String): Boolean {
+        titles.send(title)
+        return results.receive()
     }
 }

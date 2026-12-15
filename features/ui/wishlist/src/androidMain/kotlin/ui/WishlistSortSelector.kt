@@ -1,11 +1,9 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,7 +17,7 @@ import dev.inmo.wishlist.features.ui.wishlist.labelResource
 
 /**
  * Reusable Material3 sort-mode selector row: a "Sort" caption followed by one button per
- * [WishlistSortMode]. The [selected] mode uses a filled [Button], the rest an [OutlinedButton].
+ * [WishlistSortMode]. The [selected] mode uses a filled button and other modes use outlined buttons.
  *
  * @param selected Currently active sort mode.
  * @param onSortModeSelected Invoked with the mode the user picked.
@@ -36,22 +34,26 @@ fun WishlistSortSelector(
     availableModes: List<WishlistSortMode> = WishlistSortMode.entries,
 ) {
     val resources = LocalResources.current
-    Row(
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Text(WishlistStrings.sortLabel.translation(resources), style = MaterialTheme.typography.bodySmall)
+        Text(
+            WishlistStrings.sortLabel.translation(resources),
+            style = MaterialTheme.typography.bodySmall,
+        )
         availableModes.forEach { mode ->
             val label = if (mode == WishlistSortMode.None) {
                 noneLabel.translation(resources)
             } else {
                 mode.labelResource().translation(resources)
             }
-            if (mode == selected) {
-                Button(onClick = { onSortModeSelected(mode) }) { Text(label) }
-            } else {
-                OutlinedButton(onClick = { onSortModeSelected(mode) }) { Text(label) }
+            WishlistOptionButton(
+                label = label,
+                selected = mode == selected,
+            ) {
+                onSortModeSelected(mode)
             }
         }
     }

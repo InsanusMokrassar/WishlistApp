@@ -30,7 +30,7 @@ Both password-change handlers set `Cache-Control: no-store` and `Referrer-Policy
 
 `AuthConstants` owns the nine API-relative paths used by the client and the segments used to register server routes. The original `Constants` keeps its twelve segment fields for compatibility. The pending-link builder returns `/password-change/{userId}/{approvalId}` for a positive user ID and a lower-case canonical UUID-v4 approval ID. Invalid inputs return `null`. [Canonical paths](common/src/commonMain/kotlin/AuthConstants.kt) · [Compatibility fields](common/src/commonMain/kotlin/Constants.kt)
 
-The configured client sends ordinary Auth requests and password-change issuance to the saved server under `/api`. The JS Auth plugin binds completion to `window.location.origin` plus `/api/auth/completePasswordChange`. Completion requests with that binding bypass default server URL rewriting and bearer refresh. Native completion uses the configured server and also bypasses bearer refresh. [Client guide](client/README.md) · [Server guide](server/README.md)
+The configured client sends ordinary Auth requests and password-change issuance to the saved server under `/api`. For relative requests, an [explicit saved port](client/README.md#server-url-resolution) takes precedence over the scheme default (443 for HTTPS, 80 for HTTP). The JS Auth plugin binds completion to `window.location.origin` plus `/api/auth/completePasswordChange`. Completion requests with that binding bypass default server URL rewriting and bearer refresh. Native completion uses the configured server and also bypasses bearer refresh. [Client guide](client/README.md) · [Server guide](server/README.md)
 
 The focused checks cover configured senders, server routes, and the production JS binding in browser and Node. The served Chromium checks cover startup and registration. [Issue #94](https://github.com/InsanusMokrassar/WishlistApp/issues/94)
 
@@ -86,6 +86,8 @@ The focused checks cover configured senders, server routes, and the production J
 
 
 **Password-change commit preservation:** Email's final authorization callback now succeeds only after persistent conditional approval consumption. Auth retains its existing account/role/credential checks and local password write lock, and writes only after that callback succeeds. Consumption and password persistence remain separate commits: a failure after consumption requires another approval and does not restore the old approval. The operation issues no new session or role change and keeps pre-existing sessions. An uncertain client response cannot prove whether the password write happened; the UI stops the current form and offers safe navigation. Shared-storage same-approval protection does not change Auth's documented process-local session ownership.
+
+The [Auth client](client/README.md#android-session-and-address-changes) coordinates credential writes with Android server changes and selects the logout response policy per host.
 
 ## Client-side "me" State
 

@@ -35,6 +35,27 @@ No server routes — UI-only feature. Consumes `features/admin/client` via `Admi
 | `AdminPanelModel.isEmailFeatureEnabled(): Boolean` | Delegates to `EmailFeature.isFeatureEnabled` |
 | `AdminPanelModel.updateUsername(id, username)` | Delegates to the safe username-only admin endpoint, preserving email approval state |
 
+## Android management
+
+With admin permission, open **More → Admin Panel**. The
+[dashboard](src/androidMain/kotlin/ui/AdminPanelView.kt) links to both full
+directories and up to five recent users. System Back from a directory returns
+to the dashboard. Details return to the preceding screen.
+
+Forms scroll with their actions. The user creation password is masked.
+Wishlist creation accepts an owner, preselected from user detail. Editing
+keeps the owner read-only. Wishlist and item editors admit one save at a
+time. Failure leaves the draft and retry feedback. Web shows a localized alert.
+See the [shared write boundary](../../common/client/README.md#editor-write-boundary)
+for browser classification and retry limits. Success closes only the
+active editor. Back with changes asks before discarding. On
+[wishlist detail](src/androidMain/kotlin/ui/AdminWishlistView.kt), confirm the
+named item before deleting it. Cancel leaves the list untouched.
+
+Run `./gradlew :wishlist.features.ui.adminPanel:jvmTest` for dashboard and
+editor checks. Verify the [phone navigation](../sidebar/README.md#android-navigation)
+with both authorized and ordinary accounts.
+
 ## Wishlist item editor
 
 From wishlist detail, **Add Item** opens a blank form and **Edit** loads the selected item.
@@ -66,7 +87,7 @@ On the Web All Users screen, each row wraps long usernames and keeps its ID badg
 
 On Web wishlist detail, Back and Edit wishlist remain in the page header. The item area shows loading, an empty message, or rows with a title, optional price, and visible Edit and Delete actions. Compact rows stack the title above the price and actions and wrap long titles. Desktop rows keep the controls alongside the title. Add Item is available when loading finishes. Deletion refreshes the current wishlist's items. The existing view model does not display a failure message when deletion returns false.
 
-- All 8 views use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for titles, back buttons, and list rows. List rows with badges/prices use the `ListRow(onSelect, trailing) { content }` custom-primary overload; item edit/delete buttons are passed via the `trailing` slot.
+- The views can use the shared `ScreenTitle` / `BackButton` / `ListRow` components from `features/common/client` (`ui.components`) for titles, back buttons, and list rows. List rows with badges/prices use the `ListRow(onSelect, trailing) { content }` custom-primary overload; item edit/delete buttons are passed via the `trailing` slot.
 - Single `AdminPanelModel` interface consumed by all 8 ViewModels; implemented by `DefaultAdminPanelModel` in the common UI package and registered as an interface `single` in `Plugin.kt`. Its constructor receives `AdminFeature`, `EmailFeature`, and `AuthCredentialsStorage`.
 - All 8 `*ViewInteractor` interfaces are implemented in `client/src/commonMain/kotlin/ClientPlugin.kt` as stateless anonymous objects (push/pop on `node.chain`).
 - `AdminPanelViewConfig` is reachable from the web client via the sidebar's root-only Admin item
@@ -81,7 +102,7 @@ On Web wishlist detail, Back and Edit wishlist remain in the page header. The it
 - **Email section (added in issue #44):** Dashboard (`AdminPanelView`) probes `EmailFeature.isFeatureEnabled()` and hides the complete SMTP test form when delivery is unavailable. When enabled, every platform labels the field **SMTP test recipient**, explains that the entered address receives only the test and does not alter any account email, validates with `Email.parse(...)`, and disables duplicate sends while the request is active. `AdminPanelViewModel.sendTestEmailState: StateFlow<Boolean?>` holds the result (`null` = not yet attempted). Real authorization is server-side (`requireRoot` on `POST /api/email/sendTest`). Requires `api project(":wishlist.features.email.client")` in `build.gradle`.
 - **Username-only admin edits:** `AdminUserEditViewModel` calls `AdminPanelModel.updateUsername` for existing users rather than building a partial `NewUser`; this preserves the server-owned email and approval fields.
 - **Feature Interface Return Model Rule:** `AdminPanelModel` and its ViewModels' state flows now hold `AdminUser`/`AdminWishlist`/`AdminWishlistItem` (from `admin.common.models`) instead of the `users`/`wishlist` features' `RegisteredUser`/`RegisteredWishlist`/`RegisteredWishlistItem` persistence entities — `DefaultAdminPanelModel` and `AdminUsersListViewModel`/`AdminUserViewModel`/`AdminWishlistsListViewModel`/`AdminWishlistViewModel`/`AdminWishlistEditViewModel`'s state flows were retyped accordingly. Field access (`.username`, `.title`, `.email`, etc.) is unchanged since the new models mirror the old ones' display fields.
-- **Logout exits open admin editors (issue #53):** `AdminUserEditViewModel`, `AdminWishlistEditViewModel`, and `AdminWishlistItemEditViewModel` route logout-exit through `AdminPanelModel.userAuthorisedState` and subscribe `model.userAuthorisedState.subscribeOnLoggedOut(scope) { interactor.onNavigateBack(node) }` (helper in `features/common/client` `utils/`) in `init`. On logout each admin editor pops to its read/list view, **bypassing the dirty-changes confirm dialog**. The model exposes `userAuthorisedState: StateFlow<Boolean>` so edit ViewModels exit via the model layer (MVVM boundary) instead of importing auth storage directly. Reuses existing `interactor.onNavigateBack` surface — no new interactor methods.
+- **Logout exits open admin editors (issue #53):** `AdminUserEditViewModel`, `AdminWishlistEditViewModel`, and `AdminWishlistItemEditViewModel` route logout-exit through `AdminPanelModel.userAuthorisedState` and subscribe `model.userAuthorisedState.subscribeOnLoggedOut(scope) { interactor.onNavigateBack(node) }` (helper in `features/common/client` `utils/`) in `init`. On logout each admin editor requests a pop and Android returns to Browse on caller loss, **bypassing the dirty-changes confirm dialog**. The model exposes `userAuthorisedState: StateFlow<Boolean>` so edit ViewModels exit via the model layer (MVVM boundary) instead of importing auth storage directly. Reuses existing `interactor.onNavigateBack` surface — no new interactor methods.
 
 ### Web wishlist editor
 

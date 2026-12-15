@@ -52,7 +52,10 @@ at 320, 375 and 1280 CSS pixels. Inspect create, edit, discard and delete
 captures under `browserTests/build/artifacts/<invocation>/wishlist-editor/`.
 The test intercepts one delete with HTTP 300 to exercise the client's false
 result, reopens the surviving detail and retries against the real server.
-Server authorization requires separate verification.
+The owner and admin wishlist and item editors also exercise refused creates and
+one-shot fetch rejection before dispatch on edit. The draft and alert remain,
+then keyboard retry persists the edit. This does not establish idempotency after
+a remote commit. Server authorization requires separate verification.
 
 ## Admin wishlist item editor
 

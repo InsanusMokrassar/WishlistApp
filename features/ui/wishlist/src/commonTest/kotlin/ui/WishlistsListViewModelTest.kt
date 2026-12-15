@@ -18,11 +18,16 @@ import dev.inmo.wishlist.features.wishlist.common.models.WishlistId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistItemId
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistsFeatureItem
 import dev.inmo.wishlist.features.wishlist.common.models.WishlistsFeatureWishlist
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,6 +47,217 @@ import kotlin.test.assertTrue
 /** Exercises auth-driven own-list loading through the real ViewModel flow and navigation node. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class WishlistsListViewModelTest {
+    /** Keeps navigation logs inside the test until its background workers stop. */
+    private fun runSaveTest(block: suspend TestScope.() -> Unit) = runTest {
+        withSilentPlatformLogs {
+            try {
+                block()
+            } finally {
+                withContext(NonCancellable) {
+                    backgroundScope.coroutineContext[Job]?.cancelAndJoin()
+                }
+            }
+        }
+    }
+
+    /** Failed wishlist creation preserves the draft for one successful retry. */
+    @Test
+    fun homeListCreateCanRetryAfterRejectedWrite() = runSaveTest {
+        val attempts = SaveAttempts()
+        val base = WishlistListTestModel().apply {
+            authorised.value = true
+        }
+        val model = object : WishlistsModel by base {
+            override suspend fun createWishlist(
+                title: String,
+                defaultPriceUnits: String
+            ): WishlistsFeatureWishlist? =
+                if (attempts.write(title)) {
+                    WishlistsFeatureWishlist(
+                        WishlistId(10L),
+                        UserId(7L),
+                        title,
+                        defaultPriceUnits
+                    )
+                } else {
+                    null
+                }
+        }
+        val config = WishlistEditViewConfig(null)
+        val chain = NavigationChain<ViewConfig>(
+            parentNode = null,
+            nodeFactory = NavigationNodeFactory {
+                parent, value ->
+                NavigationNode.Empty(
+                    parent,
+                    value
+                )
+            },
+            scope = backgroundScope,
+        )
+        val saved = Channel<Unit>(Channel.UNLIMITED)
+        val interactor = object : WishlistEditViewInteractor {
+            override suspend fun onNavigateBack(node: NavigationNode<WishlistEditViewConfig, ViewConfig>) = Unit
+            override suspend fun onDeleted(node: NavigationNode<WishlistEditViewConfig, ViewConfig>) = Unit
+            override suspend fun onNavigateBackToParent(node: NavigationNode<WishlistEditViewConfig, ViewConfig>) = Unit
+
+            override suspend fun onSaved(node: NavigationNode<WishlistEditViewConfig, ViewConfig>) {
+                saved.send(Unit)
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val node = checkNotNull(chain.push(config)) as NavigationNode<WishlistEditViewConfig, ViewConfig>
+        chain.stackFlow.first {
+            it.lastOrNull() === node
+        }
+        val view = WishlistEditViewModel(
+            node,
+            model,
+            interactor
+        )
+        try {
+            withContext(Dispatchers.Default) {
+                withTimeout(6_000L) {
+                    view.onTitleChanged("Retained draft")
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    view.onSave()
+                    attempts.results.send(false)
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertTrue(view.saveFailed.value)
+                    assertEquals(
+                        "Retained draft",
+                        view.titleState.value
+                    )
+                    assertTrue(saved.tryReceive().isFailure)
+                    assertTrue(attempts.titles.tryReceive().isFailure)
+
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    attempts.results.send(true)
+                    saved.receive()
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertFalse(view.saveFailed.value)
+                    assertTrue(saved.tryReceive().isFailure)
+                }
+            }
+        } finally {
+            view.scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
+    /** Failed item update preserves the draft for one successful retry. */
+    @Test
+    fun ownerItemUpdateCanRetryAfterRejectedWrite() = runSaveTest {
+        val attempts = SaveAttempts()
+        val initialRead = CompletableDeferred<Unit>()
+        val base = WishlistListTestModel().apply {
+            authorised.value = true
+        }
+        val model = object : WishlistsModel by base {
+            override suspend fun getWishlistItems(wishlistId: WishlistId): List<WishlistsFeatureItem> {
+                initialRead.await()
+                return emptyList()
+            }
+
+            override suspend fun updateWishlistItem(
+                id: WishlistItemId,
+                item: NewWishlistItem
+            ): Boolean =
+                attempts.write(item.title)
+        }
+        val config = WishlistItemEditViewConfig(
+            WishlistItemId(31L),
+            WishlistId(10L)
+        )
+        val chain = NavigationChain<ViewConfig>(
+            parentNode = null,
+            nodeFactory = NavigationNodeFactory {
+                parent, value ->
+                NavigationNode.Empty(
+                    parent,
+                    value
+                )
+            },
+            scope = backgroundScope,
+        )
+        val saved = Channel<Unit>(Channel.UNLIMITED)
+        val interactor = object : WishlistItemEditViewInteractor {
+            override suspend fun onNavigateBack(node: NavigationNode<WishlistItemEditViewConfig, ViewConfig>) = Unit
+            override suspend fun onNavigateBackToParent(node: NavigationNode<WishlistItemEditViewConfig, ViewConfig>) = Unit
+
+            override suspend fun onSaved(node: NavigationNode<WishlistItemEditViewConfig, ViewConfig>) {
+                saved.send(Unit)
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        val node = checkNotNull(chain.push(config)) as NavigationNode<WishlistItemEditViewConfig, ViewConfig>
+        chain.stackFlow.first {
+            it.lastOrNull() === node
+        }
+        val view = WishlistItemEditViewModel(
+            node,
+            model,
+            interactor
+        )
+        try {
+            withContext(Dispatchers.Default) {
+                withTimeout(6_000L) {
+                    view.loadingState.first {
+                        it
+                    }
+                    initialRead.complete(Unit)
+                    view.loadingState.first {
+                        !it
+                    }
+                    view.onTitleChanged("Retained draft")
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    view.onSave()
+                    attempts.results.send(false)
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertTrue(view.saveFailed.value)
+                    assertEquals(
+                        "Retained draft",
+                        view.titleState.value
+                    )
+                    assertTrue(saved.tryReceive().isFailure)
+                    assertTrue(attempts.titles.tryReceive().isFailure)
+
+                    view.onSave()
+                    assertEquals(
+                        "Retained draft",
+                        attempts.titles.receive()
+                    )
+                    attempts.results.send(true)
+                    saved.receive()
+                    view.loadingState.first {
+                        !it
+                    }
+                    assertFalse(view.saveFailed.value)
+                    assertTrue(saved.tryReceive().isFailure)
+                }
+            }
+        } finally {
+            view.scope.coroutineContext[Job]?.cancelAndJoin()
+        }
+    }
+
     /** Caller identity used by the protected-list test fixture. */
     private val caller = UserId(7L)
 
@@ -419,4 +635,19 @@ private class WishlistListTestModel : WishlistsModel {
     override fun selectCurrency(code: CurrencyCode?) = Unit
     override suspend fun getSavedViewMode(): WishlistViewMode = WishlistViewMode.Grid
     override suspend fun saveViewMode(mode: WishlistViewMode) = Unit
+}
+
+/** Controls the completion of each mutation after the editor sends its draft title. */
+private class SaveAttempts {
+    /** Draft titles in actual operation order. */
+    val titles = Channel<String>(Channel.UNLIMITED)
+
+    /** Success or rejection for each recorded mutation. */
+    val results = Channel<Boolean>()
+
+    /** Records an attempted mutation and waits so the test can dispatch a concurrent submission. */
+    suspend fun write(title: String): Boolean {
+        titles.send(title)
+        return results.receive()
+    }
 }

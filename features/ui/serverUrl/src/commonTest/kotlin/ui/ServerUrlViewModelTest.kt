@@ -27,6 +27,39 @@ import kotlin.test.assertTrue
 
 /** Checks server URL edits and save ordering through the real ViewModel worker. */
 class ServerUrlViewModelTest {
+    /** Cancellation dismisses an existing-address editor without saving its replacement draft. */
+    @Test
+    fun cancellationPreservesTheStoredAddress() = withFixture {
+        model.prefill.complete("https://stored.example")
+        model.reader.await().join()
+        assertTrue(view.canCancelState.value)
+        view.onUrlChanged("https://other.example")
+        view.onCancel()
+        assertSame(
+            node,
+            interactor.cancelled.await(),
+        )
+        assertTrue(model.attempts.tryReceive().isFailure)
+        assertTrue(interactor.calls.value.isEmpty())
+    }
+
+    /** First-run drafts must be saved before navigation can proceed. */
+    @Test
+    fun firstRunCannotDismissADraft() = withFixture {
+        model.prefill.complete(null)
+        model.reader.await().join()
+        view.onUrlChanged("https://example.test")
+        assertFalse(view.canCancelState.value)
+        val existing = worker.children.toSet()
+        view.onCancel()
+        worker.children.filterNot {
+            it in existing
+        }.toList().joinAll()
+        assertFalse(interactor.cancelled.isCompleted)
+        assertTrue(model.attempts.tryReceive().isFailure)
+        assertTrue(interactor.calls.value.isEmpty())
+    }
+
     /** Preserves prefilling, rejects blank dispatches and saves the trimmed nonblank value. */
     @Test
     fun preservesAdmissionAndNormalSaveOrdering() = withFixture {
@@ -84,6 +117,13 @@ class ServerUrlViewModelTest {
         assertTrue(model.persisted.value.isEmpty())
         assertTrue(interactor.calls.value.isEmpty())
 
+        val existingJobs = worker.children.toSet()
+        view.onSave()
+        worker.children.filterNot {
+            it in existingJobs
+        }.toList().joinAll()
+        assertTrue(model.attempts.tryReceive().isFailure)
+
         attempt.release.complete(Unit)
         attempt.worker.join()
         assertFalse(view.loadingState.value)
@@ -116,6 +156,11 @@ class ServerUrlViewModelTest {
         rejected.release.completeExceptionally(IllegalStateException("fixture write failure"))
         rejected.worker.join()
         assertFalse(view.loadingState.value)
+        assertTrue(view.saveFailed.value)
+        assertEquals(
+            "  example.test  ",
+            view.urlState.value
+        )
         assertTrue(interactor.calls.value.isEmpty())
         assertTrue(model.persisted.value.isEmpty())
         view.saveEnabledState.first {
@@ -260,6 +305,14 @@ class ServerUrlViewModelTest {
 
     /** Records the callback and the values that are already persisted at its entry. */
     private class Interactor(private val model: Model) : ServerUrlViewInteractor {
+        /** Distinguishes cancellation from a confirmed save. */
+        val cancelled = CompletableDeferred<NavigationNode<ServerUrlViewConfig, ViewConfig>>()
+
+        /** Captures the exact node returned without a write. */
+        override suspend fun onCancelled(node: NavigationNode<ServerUrlViewConfig, ViewConfig>) {
+            cancelled.complete(node)
+        }
+
         /** Sampled node and durable writes for each callback. */
         val calls = MutableStateFlow<List<Pair<NavigationNode<ServerUrlViewConfig, ViewConfig>, List<String?>>>>(emptyList())
         /** Enables a controlled callback failure after recording the handoff. */

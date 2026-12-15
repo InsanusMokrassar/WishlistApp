@@ -1,5 +1,6 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
 import dev.inmo.micro_utils.coroutines.subscribeLoggingDropExceptions
@@ -7,6 +8,7 @@ import dev.inmo.navigation.core.NavigationNode
 import dev.inmo.navigation.core.onResumeFlow
 import dev.inmo.navigation.mvvm.ViewModel
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.utils.attemptEditorWrite
 import dev.inmo.wishlist.features.common.client.utils.subscribeOnLoggedOut
 import dev.inmo.wishlist.features.admin.common.models.AdminUser
 import dev.inmo.wishlist.features.users.common.models.UserId
@@ -60,10 +62,19 @@ class AdminWishlistEditViewModel(
     /** `true` when any field has been modified since the screen was opened. */
     val isDirtyState = _isDirtyState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    private val _loadingState = MutableStateFlow(false)
 
     /** `true` while a network request is in flight. */
     val loadingState = _loadingState.asStateFlow()
+
+    /** Prevents a second write while a confirmed edit awaits navigation. */
+    private val saveCompleted = MutableStateFlow(false)
+
+    /** Signals that the last mutation failed and the current draft can be retried. */
+    private val _saveFailed = MutableStateFlow(false)
+
+    /** Whether to show the retry message for this draft. */
+    val saveFailed = _saveFailed.asStateFlow()
 
     private val _showConfirmDialogState = MutableRedeliverStateFlow(false)
 
@@ -136,24 +147,45 @@ class AdminWishlistEditViewModel(
         _showConfirmDialogState.value = false
     }
 
-    /**
-     * Saves the wishlist (create or update) and delegates to [AdminWishlistEditViewInteractor.onSaved] on success.
-     * No-op when [titleState] is blank, no owner is selected, or a request is already in flight.
-     */
+    /** Reserves one valid submission and closes the originating editor after a confirmed write. */
     fun onSave() {
+        val title = _titleState.value.trim()
+        val ownerId = _selectedUserIdState.value
+        if (title.isBlank() || ownerId == null) return
+        if (node.chain.stackFlow.value.lastOrNull() !== node || !model.userAuthorisedState.value) return
+        if (!_loadingState.compareAndSet(
+            false,
+            true
+        )) return
+        if (saveCompleted.value) {
+            _loadingState.value = false
+            return
+        }
+        _saveFailed.value = false
         scope.launchLoggingDropExceptions {
-            val title = _titleState.value.trim()
-            val ownerId = _selectedUserIdState.value
-            if (title.isBlank() || ownerId == null) return@launchLoggingDropExceptions
-            _loadingState.value = true
             try {
                 val id = node.config.wishlistId
-                if (id == null) {
-                    model.createWishlist(NewWishlist(ownerId, title))
-                } else {
-                    model.updateWishlist(id, ownerId, title)
+                val saved = attemptEditorWrite {
+                    if (id == null) {
+                        model.createWishlist(
+                            NewWishlist(
+                                ownerId,
+                                title
+                            )
+                        ) != null
+                    } else {
+                        model.updateWishlist(
+                            id,
+                            ownerId,
+                            title,
+                        )
+                    }
                 }
-                interactor.onSaved(node)
+                saveCompleted.value = saved
+                _saveFailed.value = !saved
+                if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
+                    interactor.onSaved(node)
+                }
             } finally {
                 _loadingState.value = false
             }

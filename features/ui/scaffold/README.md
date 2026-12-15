@@ -8,7 +8,7 @@
 
 Pure layout container view with three optional navigation slots:
 - **top** — full-width row pinned to the top of the screen
-- **left** — fixed-width column below the top slot, spanning remaining height
+- **left** — navigation column or bottom bar, depending on the host
 - **main** — flexible area filling all remaining width and height
 
 Each non-null slot is rendered as its own navigation sub-chain with a stable id
@@ -53,7 +53,11 @@ None — client-only UI feature, no server routes.
   shared/reloaded deep links re-populate the scaffold's main chain instead of being discarded.
   When the Web URL has no recognized route, `ClientJSPlugin` supplies Discover (Users) as the
   main slot for signed-out visitors and My Lists for visitors with a stored session.
-  JVM/Android always use `InjectNavigationChain` directly (in-memory repo, no restore path).
+  Desktop injects each slot directly. Android enables `navigationBelowContent`
+  in [AndroidPlugin](src/androidMain/kotlin/AndroidPlugin.kt). `ScaffoldView.Slot`
+  creates a chain on the scaffold or reuses the matching live chain after
+  recreation. Top and [bottom navigation](../sidebar/README.md#android-navigation)
+  leave the remaining height to the main pane. See the [host checks](../../../client/android/README.md#verification).
   [Web landing transitions](../../web-landing.md#transitions)
 - The three slot chain ids live in `features/common/client` (`models/NavigationChainIds.kt`).
 - Register `JSPlugin` / `JVMPlugin` / `AndroidPlugin` in each platform's plugin list

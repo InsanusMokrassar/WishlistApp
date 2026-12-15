@@ -867,15 +867,39 @@ class UserEditViewModel(
      * @param file Image chosen by the user on the current platform.
      */
     fun onAvatarPicked(file: MPPFile) {
-        if (!canUploadAvatarState.value) return
         workScope.launchLoggingDropExceptions {
-            _uploadingAvatarState.value = true
+            uploadAvatar(file)
+        }
+    }
+
+    /** Waits in the retained editor, then consumes and releases only its own picked file. */
+    fun onPickAvatar(
+        pick: suspend () -> MPPFile?,
+        release: (MPPFile) -> Unit,
+    ) {
+        workScope.launchLoggingDropExceptions {
+            if (!(node.chain.stackFlow.value.lastOrNull() === node && canUploadAvatarState.value)) return@launchLoggingDropExceptions
+            val file = pick() ?: return@launchLoggingDropExceptions
             try {
-                val newId = model.uploadAvatar(userId, file)
-                if (newId != null) _avatarIdState.value = newId
+                if (node.chain.stackFlow.value.lastOrNull() === node && canUploadAvatarState.value) uploadAvatar(file)
             } finally {
-                _uploadingAvatarState.value = false
+                release(file)
             }
+        }
+    }
+
+    /** Persists the picked avatar when the editor still has avatar permission. */
+    private suspend fun uploadAvatar(file: MPPFile) {
+        if (!canUploadAvatarState.value) return
+        _uploadingAvatarState.value = true
+        try {
+            val newId = model.uploadAvatar(
+                userId,
+                file
+            )
+            if (newId != null) _avatarIdState.value = newId
+        } finally {
+            _uploadingAvatarState.value = false
         }
     }
 

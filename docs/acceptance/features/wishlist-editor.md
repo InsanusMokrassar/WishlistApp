@@ -8,7 +8,11 @@ actions on a single row at 320 and 375 CSS pixels.
 - **WLE-ST02** is the edit form for an existing wishlist. Its parent is normally
   the matching detail view, including when Web restores an edit URL.
 - **WLE-T01** saves a nonblank title and the default unit, returning to the
-  preceding screen after the write. Cancel on a clean form returns immediately.
+  preceding screen after a confirmed write while the editor remains active.
+  A failed save retains the draft for retry. Web displays a localized alert.
+  Browser error classification and uncertain-commit limits are described in the
+  [shared write boundary](../../../features/common/client/README.md#editor-write-boundary).
+  See [Android AA-T05](android-client.md). Cancel on a clean form returns immediately.
   Cancel with changes asks for confirmation. Dismissing the prompt keeps the
   draft, and confirming leaves without saving. Sign-out bypasses the prompt.
   These exits pop WLE-ST01. In WLE-ST02, Cancel (Back on native clients),

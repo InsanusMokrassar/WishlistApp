@@ -3,10 +3,12 @@ package dev.inmo.wishlist.features.ui.users.utils
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import dev.inmo.wishlist.features.common.client.utils.AndroidContentImagePicker
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Test
@@ -65,6 +67,10 @@ class AndroidContentImagePickerTest {
                     Activity.RESULT_OK,
                     Intent().setData(Uri.fromFile(source)),
                 )
+                while (!avatarResult.isCompleted) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    delay(1L)
+                }
                 copied = assertNotNull(avatarResult.await())
                 assertTrue(copied.name.startsWith("avatar_"))
                 assertContentEquals(
@@ -85,4 +91,51 @@ class AndroidContentImagePickerTest {
             }
         }
     }
+
+    /** A retired host releases both live and cancelled callers; old callbacks cannot consume a new request. */
+    @Test
+    fun permanentDestructionReleasesPendingRequests() = runBlocking {
+        withTimeout(10_000) {
+            for (cancelCaller in listOf(
+                false,
+                true,
+            )) {
+                val picker = AndroidContentImagePicker("retired_")
+                val old = Robolectric.buildActivity(ComponentActivity::class.java).create()
+                picker.register(old.get())
+                old.start().resume()
+                val first = async(start = CoroutineStart.UNDISPATCHED) {
+                    picker.pick()
+                }
+                val oldLaunch = shadowOf(old.get()).nextStartedActivityForResult
+                if (cancelCaller) first.cancel()
+                old.pause().stop().destroy()
+                if (!cancelCaller) assertNull(first.await())
+                val fresh = Robolectric.buildActivity(ComponentActivity::class.java).create()
+                picker.register(fresh.get())
+                fresh.start().resume()
+                try {
+                    val second = async(start = CoroutineStart.UNDISPATCHED) {
+                        picker.pick()
+                    }
+                    val newLaunch = shadowOf(fresh.get()).nextStartedActivityForResult
+                    old.get().activityResultRegistry.dispatchResult(
+                        oldLaunch.requestCode,
+                        Activity.RESULT_CANCELED,
+                        null,
+                    )
+                    assertFalse(second.isCompleted)
+                    fresh.get().activityResultRegistry.dispatchResult(
+                        newLaunch.requestCode,
+                        Activity.RESULT_CANCELED,
+                        null,
+                    )
+                    assertNull(second.await())
+                } finally {
+                    fresh.pause().stop().destroy()
+                }
+            }
+        }
+    }
+
 }

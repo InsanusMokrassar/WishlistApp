@@ -82,7 +82,7 @@ The [server module guide](server/README.md) describes server ownership and cache
   the binding consumers resolve when they ask for `CurrencyFeature`. It owns the shared
   `selectedCurrency: StateFlow<CurrencyCode?>` (`null` = no conversion), plus light client-side
   memoization of the enabled flag / currency list / rates. The shared `HttpClient` comes from
-  `features/common/client`.
+  `features/common/client`. An effective Android server change clears the conversion target and cached responses. See the [client lifetime and tests](client/README.md).
 - **Conversion correctness:** because items store `priceUnits` as free-form text (not guaranteed ISO
   codes), conversion is best-effort. Items whose units cannot be resolved, or whose source/target
   currency is missing from the rates, are displayed unchanged. UI integration lives in

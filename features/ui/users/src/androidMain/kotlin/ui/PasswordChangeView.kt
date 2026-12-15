@@ -1,12 +1,15 @@
 package dev.inmo.wishlist.features.ui.users.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +28,7 @@ import dev.inmo.navigation.core.NavigationChain
 import dev.inmo.navigation.mvvm.compose.ComposeView
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.common.client.ui.components.BackButton
+import dev.inmo.wishlist.features.common.client.ui.components.SectionCard
 import dev.inmo.wishlist.features.ui.topBar.ui.TopBarTitleProvider
 import dev.inmo.wishlist.features.ui.users.UsersListStrings
 import org.koin.core.component.inject
@@ -55,6 +59,7 @@ class PasswordChangeView(
     @Composable
     public override fun onDraw() {
         super.onDraw()
+        BackHandler(onBack = viewModel::onContinue)
         val resources = LocalResources.current
         val password by viewModel.passwordState.collectAsState()
         val confirmation by viewModel.confirmationState.collectAsState()
@@ -65,66 +70,99 @@ class PasswordChangeView(
         val mismatch by viewModel.passwordsMismatchState.collectAsState()
         val invalidPassword by viewModel.passwordInvalidState.collectAsState()
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             BackButton(UsersListStrings.backButton.translation(resources)) { viewModel.onContinue() }
-            Text(UsersListStrings.passwordChangeTitle.translation(resources), style = MaterialTheme.typography.headlineSmall)
-            if (viewModel.completedState) {
-                Text(UsersListStrings.passwordChanged.translation(resources))
-                Button(onClick = viewModel::onContinue, modifier = Modifier.fillMaxWidth()) {
-                    Text(UsersListStrings.continueButton.translation(resources))
+            SectionCard {
+                if (viewModel.completedState) {
+                    Text(UsersListStrings.passwordChanged.translation(resources))
+                    Button(
+                        onClick = viewModel::onContinue,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(UsersListStrings.continueButton.translation(resources))
+                    }
+                    return@SectionCard
                 }
-                return@Column
-            }
-            if (stopped) {
-                passwordChangeMessage(result)?.let { Text(it) }
-                Button(onClick = viewModel::onContinue, modifier = Modifier.fillMaxWidth()) {
-                    Text(UsersListStrings.continueButton.translation(LocalResources.current))
+                if (stopped) {
+                    passwordChangeMessage(result)?.let {
+                        Text(it)
+                    }
+                    Button(
+                        onClick = viewModel::onContinue,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(UsersListStrings.continueButton.translation(LocalResources.current))
+                    }
+                    return@SectionCard
                 }
-                return@Column
-            }
-            OutlinedTextField(
-                value = password,
-                onValueChange = viewModel::onPasswordChanged,
-                label = { Text(UsersListStrings.newPasswordLabel.translation(resources)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { viewModel.onSubmitPasswordChange() }),
-                singleLine = true,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = confirmation,
-                onValueChange = viewModel::onConfirmationChanged,
-                label = { Text(UsersListStrings.confirmPasswordLabel.translation(resources)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { viewModel.onSubmitPasswordChange() }),
-                singleLine = true,
-                enabled = !loading,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(UsersListStrings.passwordChangePolicy.translation(resources))
-            passwordChangeMessage(result)?.let { message ->
-                Text(message, color = MaterialTheme.colorScheme.error)
-            }
-            if (mismatch && result != PasswordChangeSubmissionState.Mismatch) {
-                passwordChangeMessage(PasswordChangeSubmissionState.Mismatch)?.let { message ->
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = viewModel::onPasswordChanged,
+                    label = {
+                        Text(UsersListStrings.newPasswordLabel.translation(resources))
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Next,
+                    ),
+                    singleLine = true,
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(UsersListStrings.passwordChangePolicy.translation(resources))
+                OutlinedTextField(
+                    value = confirmation,
+                    onValueChange = viewModel::onConfirmationChanged,
+                    label = {
+                        Text(UsersListStrings.confirmPasswordLabel.translation(resources))
+                    },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (canSubmit && !loading) viewModel.onSubmitPasswordChange()
+                        },
+                    ),
+                    singleLine = true,
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                passwordChangeMessage(result)?.let {
+                    message ->
                     Text(message, color = MaterialTheme.colorScheme.error)
                 }
-            }
-            if (invalidPassword && result != PasswordChangeSubmissionState.InvalidPassword) {
-                passwordChangeMessage(PasswordChangeSubmissionState.InvalidPassword)?.let { message ->
-                    Text(message, color = MaterialTheme.colorScheme.error)
+                if (mismatch && result != PasswordChangeSubmissionState.Mismatch) {
+                    passwordChangeMessage(PasswordChangeSubmissionState.Mismatch)?.let {
+                        message ->
+                        Text(
+                            message,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                if (invalidPassword && result != PasswordChangeSubmissionState.InvalidPassword) {
+                    passwordChangeMessage(PasswordChangeSubmissionState.InvalidPassword)?.let {
+                        message ->
+                        Text(
+                            message,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                Button(
+                    onClick = viewModel::onSubmitPasswordChange,
+                    enabled = canSubmit,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(UsersListStrings.changePasswordButton.translation(resources))
                 }
             }
-            Button(
-                onClick = viewModel::onSubmitPasswordChange,
-                enabled = canSubmit,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(UsersListStrings.changePasswordButton.translation(resources)) }
         }
     }
 

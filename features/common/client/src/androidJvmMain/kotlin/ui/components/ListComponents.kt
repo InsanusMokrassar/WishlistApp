@@ -1,18 +1,24 @@
 package dev.inmo.wishlist.features.common.client.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -22,20 +28,31 @@ import androidx.compose.ui.unit.dp
  * @param modifier Modifier applied to the headline (e.g. `Modifier.weight(1f)` inside a row).
  */
 @Composable
-fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier = modifier, style = MaterialTheme.typography.headlineSmall)
+fun ScreenTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        modifier = modifier.semantics {
+            heading()
+        },
+        style = MaterialTheme.typography.headlineSmall,
+    )
 }
 
-/**
- * Back-navigation button.
- *
- * @param text Already-translated button label.
- * @param onClick Invoked when the user activates the button.
- */
+/** Secondary navigation keeps the primary action visually prominent and ellipsizes long parents. */
 @Composable
-fun BackButton(text: String, onClick: () -> Unit) {
-    Button(onClick = onClick) {
-        Text(text)
+fun BackButton(
+    text: String,
+    onClick: () -> Unit,
+) {
+    TextButton(onClick = onClick) {
+        Text(
+            text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -58,7 +75,12 @@ fun ListRow(
         onSelect = onSelect,
         leading = leading,
         trailing = trailing,
-        content = { Text(text) },
+        content = {
+            Text(
+                text,
+                style = MaterialTheme.typography.titleMedium,
+            )
+        },
     )
 }
 
@@ -79,33 +101,37 @@ fun ListRow(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        if (leading == null && trailing == null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .let { if (onSelect != null) it.clickable { onSelect() } else it }
-                    .padding(16.dp)
-            ) { content() }
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .let { if (onSelect != null) it.clickable { onSelect() } else it }
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    leading?.invoke()
-                    Box(modifier = Modifier.weight(1f)) { content() }
-                }
-                trailing?.invoke()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val primary = Modifier.weight(1f).heightIn(min = 56.dp)
+            val cell = if (onSelect == null) {
+                primary
+            } else {
+                primary.clickable(
+                    role = Role.Button,
+                    onClick = onSelect,
+                )
             }
+            Row(
+                modifier = cell.padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                leading?.invoke()
+                Box(modifier = Modifier.weight(1f)) {
+                    content()
+                }
+            }
+            trailing?.invoke()
         }
     }
 }

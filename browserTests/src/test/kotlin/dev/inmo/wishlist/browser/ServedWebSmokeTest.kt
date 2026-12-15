@@ -1199,8 +1199,11 @@ class ServedWebSmokeTest {
                 )
             }
 
-            fun saveItem(path: String): String {
-                save.click()
+            fun saveItem(
+                path: String,
+                keyboard: Boolean = false,
+            ): String {
+                if (keyboard) save.press("Enter") else save.click()
                 page.waitForCondition(
                     {
                         writes.isNotEmpty()
@@ -1298,6 +1301,17 @@ class ServedWebSmokeTest {
                 add.click()
                 assertThat(title).hasValue("")
                 enterCamera()
+                save.click()
+                page.waitForCondition {
+                    writes.isNotEmpty()
+                }
+                writes.single().fulfill(Route.FulfillOptions().setStatus(300))
+                writes.clear()
+                assertThat(page.getByRole(AriaRole.ALERT)).containsText("Could not save. Please try again.")
+                assertThat(page.getByRole(AriaRole.ALERT)).isInViewport()
+                assertThat(title).hasValue(camera)
+                assertThat(save).isEnabled()
+                snapshot("save-failed-$width")
                 val id = saveItem("create")
                 reopen(
                     camera,
@@ -1321,10 +1335,22 @@ class ServedWebSmokeTest {
                 description.fill("Foldable")
                 price.fill("32.75")
                 units.fill("USD")
+                failEditOnce(
+                    page,
+                    "/api/admin/wishlistItems/update/$id",
+                    title,
+                    updated,
+                    save,
+                )
+                assertTrue(writes.isEmpty())
                 assertEquals(
                     id,
-                    saveItem("update/$id"),
+                    saveItem(
+                        "update/$id",
+                        keyboard = true,
+                    ),
                 )
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 fun reopenTripod(expectedPrice: String = "32.75") = reopen(
                     updated,
                     "Foldable",
@@ -1333,6 +1359,7 @@ class ServedWebSmokeTest {
                 )
 
                 reopenTripod()
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 enterCamera()
                 if (width == 1280) {
                     for (resized in listOf(
@@ -3751,6 +3778,18 @@ class ServedWebSmokeTest {
                 title.fill(original)
                 preset.selectOption("$")
                 assertThat(units).hasValue("$")
+                val refusedCreate = "**/api/wishlist/create"
+                page.route(refusedCreate) {
+                    route ->
+                    route.fulfill(Route.FulfillOptions().setStatus(300))
+                }
+                action("Save").click()
+                assertThat(page.getByRole(AriaRole.ALERT)).containsText("Could not save. Please try again.")
+                assertThat(page.getByRole(AriaRole.ALERT)).isInViewport()
+                assertThat(title).hasValue(original)
+                assertThat(action("Save")).isEnabled()
+                snapshot("save-failed-$width.png")
+                page.unroute(refusedCreate)
                 action("Save").click()
                 page.locator(".content").getByText(
                     original,
@@ -3796,10 +3835,19 @@ class ServedWebSmokeTest {
 
                 title.fill(updated)
                 units.fill("custom currency units")
-                action("Save").click()
+                failEditOnce(
+                    page,
+                    "/api/wishlist/update/",
+                    title,
+                    updated,
+                    action("Save"),
+                )
+                action("Save").press("Enter")
                 assertThat(screenTitle(updated)).isVisible()
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
 
                 edit()
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 assertThat(title).hasValue(updated)
                 assertThat(units).hasValue("custom currency units")
 
@@ -3973,6 +4021,18 @@ class ServedWebSmokeTest {
                     url,
                 )
                 captureState("create")
+                val refusedCreate = "**/api/wishlistItem/create"
+                page.route(refusedCreate) {
+                    route ->
+                    route.fulfill(Route.FulfillOptions().setStatus(300))
+                }
+                page.itemEditorButton("Save").click()
+                assertThat(page.getByRole(AriaRole.ALERT)).containsText("Could not save. Please try again.")
+                assertThat(page.getByRole(AriaRole.ALERT)).isInViewport()
+                assertThat(page.locator("#item-title")).hasValue(item)
+                assertThat(page.itemEditorButton("Save")).isEnabled()
+                captureState("save-failed")
+                page.unroute(refusedCreate)
                 page.itemEditorButton("Save").click()
                 page.locator(".content").getByText(
                     item,
@@ -4038,7 +4098,17 @@ class ServedWebSmokeTest {
                 page.locator("#item-desc").fill("Updated description")
                 page.locator("#item-price").fill("1." + "0".repeat(64))
                 page.locator("#item-amount").fill("2")
-                page.itemEditorButton("Save").click()
+                val editedItem = "$item updated"
+                page.locator("#item-title").fill(editedItem)
+                failEditOnce(
+                    page,
+                    "/api/wishlistItem/update/",
+                    page.locator("#item-title"),
+                    editedItem,
+                    page.itemEditorButton("Save"),
+                )
+                page.itemEditorButton("Save").press("Enter")
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
                 requests.waitForIdle()
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
@@ -4050,10 +4120,11 @@ class ServedWebSmokeTest {
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 assertThat(page.locator(".content")).containsText("1 USDx2 (2 USD)")
                 page.locator(".content").getByText(
-                    item,
+                    editedItem,
                     Locator.GetByTextOptions().setExact(true),
                 ).click()
                 page.itemEditorButton("Edit").click()
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 assertThat(page.locator("#item-desc")).hasValue("Updated description")
                 assertThat(page.itemEditorButton("Remove image 2")).hasCount(0)
                 assertThat(page.itemEditorButton("Remove link: $url")).hasCount(0)
@@ -4073,7 +4144,7 @@ class ServedWebSmokeTest {
                 page.reload(Page.ReloadOptions().setWaitUntil(WaitUntilState.NETWORKIDLE))
                 assertThat(page.locator(".content")).containsText("100000 USDx2 (200000 USD)")
                 page.locator(".content").getByText(
-                    item,
+                    editedItem,
                     Locator.GetByTextOptions().setExact(true),
                 ).click()
                 page.itemEditorButton("Edit").click()
@@ -4104,7 +4175,7 @@ class ServedWebSmokeTest {
                 page.itemEditorButton("Discard").click()
                 assertThat(heading(
                     page,
-                    item,
+                    editedItem,
                 )).isVisible()
                 page.itemEditorButton("Edit").click()
                 page.itemEditorButton("Delete").click()
@@ -4120,7 +4191,7 @@ class ServedWebSmokeTest {
                 captureState("delete")
                 cancel.click()
                 assertThat(cancel).isHidden()
-                assertThat(page.locator("#item-title")).hasValue(item)
+                assertThat(page.locator("#item-title")).hasValue(editedItem)
                 page.itemEditorButton("Delete").click()
                 page.locator(".modal").getByRole(
                     AriaRole.BUTTON,
@@ -4131,7 +4202,7 @@ class ServedWebSmokeTest {
                     "No items yet",
                 )).isVisible()
                 assertThat(page.locator(".content").getByText(
-                    item,
+                    editedItem,
                     Locator.GetByTextOptions().setExact(true),
                 )).hasCount(0)
                 page.itemEditorButton("Add Item").first().click()
@@ -5095,6 +5166,7 @@ class ServedWebSmokeTest {
                     ),
                 ).isVisible()
                 assertThat(save).isDisabled()
+                assertThat(ownerField).isEnabled()
                 ownerField.press("Enter")
                 assertThat(choice).containsText(ownerId)
                 ownerField.click()
@@ -5157,6 +5229,24 @@ class ServedWebSmokeTest {
                 assertThat(save).isDisabled()
                 assertThat(title).isDisabled()
                 assertThat(ownerField).isDisabled()
+                pendingCreates.single().fulfill(Route.FulfillOptions().setStatus(300))
+                pendingCreates.clear()
+                assertEquals(
+                    listOf("POST"),
+                    writes.drop(count),
+                )
+                assertThat(page.getByRole(AriaRole.ALERT)).containsText("Could not save. Please try again.")
+                assertThat(page.getByRole(AriaRole.ALERT)).isInViewport()
+                assertThat(title).hasValue("  $initial  ")
+                assertThat(save).isEnabled()
+                capture(
+                    page,
+                    screenshots.resolve("save-failed-$width.png"),
+                )
+                save.click()
+                page.waitForCondition {
+                    pendingCreates.isNotEmpty()
+                }
                 pendingCreates.single().resume()
                 pendingCreates.clear()
 
@@ -5222,13 +5312,26 @@ class ServedWebSmokeTest {
                 ).click()
                 openEdit(initial)
                 assertEquals(
-                    count + 1,
+                    count + 2,
                     writes.size,
                 )
 
                 title.fill("  $updated  ")
-                save.click()
+                failEditOnce(
+                    page,
+                    "/api/admin/wishlists/update/",
+                    title,
+                    "  $updated  ",
+                    save,
+                )
+                assertEquals(
+                    count + 2,
+                    writes.size,
+                )
+                save.press("Enter")
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 openEdit(updated)
+                assertThat(page.getByRole(AriaRole.ALERT)).hasCount(0)
                 back.click()
                 assertThat(
                     heading(
@@ -5239,6 +5342,7 @@ class ServedWebSmokeTest {
                 assertEquals(
                     listOf(
                         "POST",
+                        "POST",
                         "PUT",
                     ),
                     writes.drop(count),
@@ -5246,6 +5350,42 @@ class ServedWebSmokeTest {
                 back.click()
             }
         }
+    }
+
+    /** Rejects one matching edit before fetch reaches the network, then verifies the retained draft. */
+    private fun failEditOnce(
+        page: Page,
+        endpoint: String,
+        title: Locator,
+        draft: String,
+        save: Locator,
+    ) {
+        page.evaluate(
+            """endpoint => {
+                const original = window.fetch;
+                window.__editFailureCount = 0;
+                window.fetch = function(url, init) {
+                    if (String(url).includes(endpoint) && init && init.method === 'PUT') {
+                        window.__editFailureCount++;
+                        window.fetch = original;
+                        return Promise.reject(new Error('Synthetic edit failure'));
+                    }
+                    return original.apply(this, arguments);
+                };
+            }""",
+            endpoint,
+        )
+        assertThat(save).isEnabled()
+        save.press("Enter")
+        val alert = page.getByRole(AriaRole.ALERT)
+        assertThat(alert).hasCount(1)
+        assertThat(alert).containsText("Could not save. Please try again.")
+        assertThat(title).hasValue(draft)
+        assertThat(save).isEnabled()
+        assertEquals(
+            1,
+            (page.evaluate("window.__editFailureCount") as Number).toInt(),
+        )
     }
 
     private fun capture(page: Page, path: Path) {

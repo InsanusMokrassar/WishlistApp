@@ -11,6 +11,11 @@ import dev.inmo.micro_utils.strings.buildStringResource
  * duplicated resources and translation drift.
  */
 object CommonStrings {
+    /** Tells the user that the current editor draft is available to retry. */
+    val saveFailed = buildStringResource("Could not save. Please try again.") {
+        IetfLang.Russian("Не удалось сохранить. Попробуйте ещё раз.")
+    }
+
     /** Generic "save" action label. */
     val save = buildStringResource("Save") {
         IetfLang.Russian("Сохранить")
