@@ -170,3 +170,27 @@ fun <T> PriorityOptions(
         }
     }
 }
+
+/** Announces [message] and brings the already translated text into view for a retry. */
+@Composable
+fun SaveFailureAlert(message: String) {
+    Div(
+        {
+            attr(
+                "role",
+                "alert",
+            )
+            ref {
+                element ->
+                element.asDynamic().scrollIntoView(js("({block: 'center'})"))
+                onDispose {
+                }
+            }
+        }
+    ) {
+        FormHint(
+            message,
+            error = true,
+        )
+    }
+}

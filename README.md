@@ -527,6 +527,9 @@ Set the server address at first launch. Reopen the editor from the Desktop top b
 ```
 
 Launch the app and enter a server base URL reachable from the device, for example
-`https://wishlist.example`. Browse opens after setup. To change the address,
+`https://wishlist.example`. A bare address is saved as HTTPS. Explicit HTTP
+requires the device network security policy to allow cleartext. The stock app
+does not opt in. Saving does not check connectivity or certificate trust. Browse
+opens after setup. To change the address,
 log out and choose **More → Server**. See the [Android host guide](client/android/README.md)
 for recreation, navigation and phone checks.

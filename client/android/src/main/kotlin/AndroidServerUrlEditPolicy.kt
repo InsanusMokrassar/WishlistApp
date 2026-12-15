@@ -1,5 +1,6 @@
 package dev.inmo.wishlist.client
 
+import android.security.NetworkSecurityPolicy
 import dev.inmo.wishlist.features.auth.client.AuthServerSwitch
 import dev.inmo.wishlist.features.ui.auth.ui.AuthModel
 import dev.inmo.wishlist.features.ui.serverUrl.ui.ServerUrlEditPolicy
@@ -36,17 +37,35 @@ internal class AndroidServerUrlEditPolicy(
     )
 
     /** Accepts HTTP(S) base URLs and recognizes equivalent spelling of the effective base. */
-    override fun normalize(address: String): String? = runCatching {
+    override fun normalize(address: String): String? = normalizeAddress(
+        address,
+        "https",
+    )
+
+    /** Resolves a legacy bare value using the HTTP fallback used by the client. */
+    override fun normalizeStored(address: String): String? = normalizeAddress(
+        address,
+        "http",
+    )
+
+    /** Validates the effective address using the given default scheme. */
+    private fun normalizeAddress(
+        address: String,
+        defaultScheme: String,
+    ): String? = runCatching {
         require(
             address.none {
                 it.isWhitespace()
             }
         )
         val builder = URLBuilder(
-            if ("://" in address) address else "http://$address",
+            if ("://" in address) address else "$defaultScheme://$address",
         )
         require(builder.protocol == URLProtocol.HTTP || builder.protocol == URLProtocol.HTTPS)
         require(builder.host.isNotBlank() && builder.encodedUser == null && builder.encodedPassword == null)
+        if (builder.protocol == URLProtocol.HTTP) {
+            require(NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(builder.host))
+        }
         builder.host = builder.host.lowercase()
         builder.encodedPathSegments = builder.encodedPathSegments.dropLastWhile {
             it.isEmpty()

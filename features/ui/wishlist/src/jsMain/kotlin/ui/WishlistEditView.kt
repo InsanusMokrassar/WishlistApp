@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import dev.inmo.wishlist.features.common.client.CommonStrings
+import dev.inmo.wishlist.features.common.client.ui.components.SaveFailureAlert
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -129,6 +131,7 @@ class WishlistEditView(
         val title by viewModel.titleState.collectAsState()
         val defaultPriceUnits by viewModel.defaultPriceUnitsState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
         val showDeleteDialog by viewModel.showDeleteDialogState.collectAsState()
 
@@ -186,6 +189,10 @@ class WishlistEditView(
                         onValueChange = viewModel::onDefaultPriceUnitsChanged,
                         id = "wl-default-units"
                     )
+
+                    if (saveFailed) {
+                        SaveFailureAlert(CommonStrings.saveFailed.translation())
+                    }
 
                     Div(
                         {

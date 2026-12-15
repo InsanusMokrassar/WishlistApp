@@ -33,10 +33,23 @@ owns system insets.
 
 Each picker accepts one request at a time. Cancelling the waiting coroutine
 keeps its slot occupied until the native callback arrives, preventing delivery
-to a later request. Activity destruction clears only its own launcher. Content
-copies use the application context and run on the IO dispatcher. Run
+to a later request. Activity destruction clears only its own launcher. A non-configuration
+destruction also resolves the pending request, while recreation preserves it.
+Content copies use the application context and run on the IO dispatcher. Failed
+partial copies and copies abandoned by cancellation are deleted. Successfully
+returned cache files remain available to the caller. Run
 `./gradlew :wishlist.features.ui.users:testDebugUnitTest` for
 [picker tests](../../ui/users/src/androidUnitTest/kotlin/utils/AndroidContentImagePickerTest.kt).
+
+## Editor write boundary
+
+[attemptEditorWrite](src/commonMain/kotlin/utils/AttemptEditorWrite.kt) wraps only
+the owner and admin wishlist and item mutations. It returns false for ordinary
+failures and for browser Kotlin errors with a cause, including Ktor-wrapped
+fetch rejections. Cancellation, cause-free Kotlin errors, and Kotlin errors
+outside the browser propagate. The browser classification can also catch an
+unrelated caused error. A retry after an uncertain remote commit is not
+guaranteed idempotent. Navigation remains outside the boundary.
 
 ## Web admin wishlist styles
 

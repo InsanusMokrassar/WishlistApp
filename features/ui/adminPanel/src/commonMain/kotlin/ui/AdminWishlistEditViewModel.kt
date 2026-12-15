@@ -1,6 +1,5 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
@@ -9,6 +8,7 @@ import dev.inmo.navigation.core.NavigationNode
 import dev.inmo.navigation.core.onResumeFlow
 import dev.inmo.navigation.mvvm.ViewModel
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.utils.attemptEditorWrite
 import dev.inmo.wishlist.features.common.client.utils.subscribeOnLoggedOut
 import dev.inmo.wishlist.features.admin.common.models.AdminUser
 import dev.inmo.wishlist.features.users.common.models.UserId
@@ -165,25 +165,27 @@ class AdminWishlistEditViewModel(
         scope.launchLoggingDropExceptions {
             try {
                 val id = node.config.wishlistId
-                val saved = if (id == null) {
-                    model.createWishlist(
-                        NewWishlist(
+                val saved = attemptEditorWrite {
+                    if (id == null) {
+                        model.createWishlist(
+                            NewWishlist(
+                                ownerId,
+                                title
+                            )
+                        ) != null
+                    } else {
+                        model.updateWishlist(
+                            id,
                             ownerId,
-                            title
+                            title,
                         )
-                    ) != null
-                } else {
-                    model.updateWishlist(id, ownerId, title)
+                    }
                 }
                 saveCompleted.value = saved
                 _saveFailed.value = !saved
                 if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
                     interactor.onSaved(node)
                 }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                _saveFailed.value = true
             } finally {
                 _loadingState.value = false
             }

@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
+import dev.inmo.wishlist.features.common.client.CommonStrings
+import dev.inmo.wishlist.features.common.client.ui.components.SaveFailureAlert
 import dev.inmo.wishlist.features.common.client.ui.CalmStudioStyleSheet
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -83,6 +85,7 @@ class WishlistItemEditView(
         val imageIds by viewModel.imageIdsState.collectAsState()
         val uploadingImage by viewModel.uploadingImageState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
         val showDeleteDialog by viewModel.showDeleteDialogState.collectAsState()
         val scope = rememberCoroutineScope()
@@ -406,6 +409,10 @@ class WishlistItemEditView(
                             disabled = loading || uploadingImage,
                             block = true,
                         )
+                    }
+
+                    if (saveFailed) {
+                        SaveFailureAlert(CommonStrings.saveFailed.translation())
                     }
 
                     Div({

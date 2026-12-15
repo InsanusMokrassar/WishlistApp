@@ -25,8 +25,12 @@ Process restart reads stored settings and credentials and starts a fresh stack.
 
 The host binds [AuthServerSwitch](../../features/auth/client/README.md) and
 [AndroidServerUrlEditPolicy](src/main/kotlin/AndroidServerUrlEditPolicy.kt).
-Use a reachable HTTPS base URL. An omitted scheme defaults to HTTP, subject to
-device network policy. Saving an address does not test connectivity.
+Use a reachable HTTPS base URL. A newly entered address without a scheme is
+saved as HTTPS. A legacy stored bare address still resolves as HTTP. Resaving
+it without a scheme switches it to HTTPS. Explicit HTTP is accepted only when
+Android network security policy permits cleartext for that host. The stock
+app does not opt into cleartext. Saving an address does not test connectivity
+or trust of its certificate.
 
 ## Verification
 

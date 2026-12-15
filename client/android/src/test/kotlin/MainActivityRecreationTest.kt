@@ -65,14 +65,15 @@ class MainActivityRecreationTest {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
             controller.recreate()
-            val address = "https://127.0.0.1:1"
+            val bareAddress = "127.0.0.1:1/service"
+            val address = "https://127.0.0.1:1/service"
             awaitText(ServerUrlStrings.title.translation())
-            compose.onNode(hasSetTextAction()).performTextInput(address)
+            compose.onNode(hasSetTextAction()).performTextInput(bareAddress)
             val root = GlobalContext.get().get<NavigationChain<ViewConfig>>()
             val storage = GlobalContext.get().get<ServerUrlStorage>()
             val editor = root.stackFlow.value.last()
             controller.recreate()
-            awaitText(address)
+            awaitText(bareAddress)
             assertNull(
                 runBlocking {
                     storage.getServerUrl()

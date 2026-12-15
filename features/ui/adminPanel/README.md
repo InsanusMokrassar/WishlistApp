@@ -45,7 +45,9 @@ to the dashboard. Details return to the preceding screen.
 Forms scroll with their actions. The user creation password is masked.
 Wishlist creation accepts an owner, preselected from user detail. Editing
 keeps the owner read-only. Wishlist and item editors admit one save at a
-time. Failure leaves the draft and retry feedback. Success closes only the
+time. Failure leaves the draft and retry feedback. Web shows a localized alert.
+See the [shared write boundary](../../common/client/README.md#editor-write-boundary)
+for browser classification and retry limits. Success closes only the
 active editor. Back with changes asks before discarding. On
 [wishlist detail](src/androidMain/kotlin/ui/AdminWishlistView.kt), confirm the
 named item before deleting it. Cancel leaves the list untouched.

@@ -134,14 +134,14 @@ class ServerUrlViewModel(
                     }
                     policy.save {
                         val previous = _storedUrlState.value
-                        if (previous.isNotBlank() && normalized == policy.normalize(previous)) {
+                        if (previous.isNotBlank() && normalized == policy.normalizeStored(previous)) {
                             completed.value = true
                             interactor.onSaved(node)
                         } else {
                             withContext(NonCancellable) {
-                                model.saveServerUrl(value)
+                                model.saveServerUrl(normalized)
                                 completed.value = true
-                                _storedUrlState.value = value
+                                _storedUrlState.value = normalized
                                 interactor.onAddressChanged(node)
                             }
                         }

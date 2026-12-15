@@ -91,4 +91,51 @@ class AndroidContentImagePickerTest {
             }
         }
     }
+
+    /** A retired host releases both live and cancelled callers; old callbacks cannot consume a new request. */
+    @Test
+    fun permanentDestructionReleasesPendingRequests() = runBlocking {
+        withTimeout(10_000) {
+            for (cancelCaller in listOf(
+                false,
+                true,
+            )) {
+                val picker = AndroidContentImagePicker("retired_")
+                val old = Robolectric.buildActivity(ComponentActivity::class.java).create()
+                picker.register(old.get())
+                old.start().resume()
+                val first = async(start = CoroutineStart.UNDISPATCHED) {
+                    picker.pick()
+                }
+                val oldLaunch = shadowOf(old.get()).nextStartedActivityForResult
+                if (cancelCaller) first.cancel()
+                old.pause().stop().destroy()
+                if (!cancelCaller) assertNull(first.await())
+                val fresh = Robolectric.buildActivity(ComponentActivity::class.java).create()
+                picker.register(fresh.get())
+                fresh.start().resume()
+                try {
+                    val second = async(start = CoroutineStart.UNDISPATCHED) {
+                        picker.pick()
+                    }
+                    val newLaunch = shadowOf(fresh.get()).nextStartedActivityForResult
+                    old.get().activityResultRegistry.dispatchResult(
+                        oldLaunch.requestCode,
+                        Activity.RESULT_CANCELED,
+                        null,
+                    )
+                    assertFalse(second.isCompleted)
+                    fresh.get().activityResultRegistry.dispatchResult(
+                        newLaunch.requestCode,
+                        Activity.RESULT_CANCELED,
+                        null,
+                    )
+                    assertNull(second.await())
+                } finally {
+                    fresh.pause().stop().destroy()
+                }
+            }
+        }
+    }
+
 }

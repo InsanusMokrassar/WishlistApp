@@ -39,7 +39,9 @@ The copy picker reloads after creating a destination. Verify a copy by
 checking the chosen list and the unchanged source.
 
 The wishlist and item editors admit one save at a time. A refused or failed
-save retains the draft for retry, including uploaded image IDs. Confirmed
+save retains the draft for retry, including uploaded image IDs. Web shows a
+localized alert. The [write boundary](../../common/client/README.md#editor-write-boundary)
+describes browser error classification and retry limits. Confirmed
 success closes only the still-active editor. The item form stacks link fields,
 wraps priorities and blocks Save during upload or for duplicate links.
 Check photo position labels after removal and test dirty Back with the keyboard

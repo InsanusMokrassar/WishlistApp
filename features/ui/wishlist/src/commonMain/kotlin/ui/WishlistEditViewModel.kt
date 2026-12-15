@@ -1,6 +1,5 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
@@ -9,6 +8,7 @@ import dev.inmo.navigation.core.NavigationNode
 import dev.inmo.navigation.core.onResumeFlow
 import dev.inmo.navigation.mvvm.ViewModel
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.utils.attemptEditorWrite
 import dev.inmo.wishlist.features.common.client.utils.subscribeOnLoggedOut
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -246,16 +246,14 @@ class WishlistEditViewModel(
         _saveFailed.value = false
         scope.launchLoggingDropExceptions {
             try {
-                val saved = write()
+                val saved = attemptEditorWrite {
+                    write()
+                }
                 saveCompleted.value = saved
                 _saveFailed.value = !saved
                 if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
                     interactor.onSaved(node)
                 }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                _saveFailed.value = true
             } finally {
                 _loadingState.value = false
             }

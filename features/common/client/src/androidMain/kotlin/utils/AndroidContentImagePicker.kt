@@ -44,17 +44,27 @@ class AndroidContentImagePicker(
      */
     fun register(activity: ComponentActivity) {
         appContext = activity.applicationContext
-        val registered = activity.registerForActivityResult(ActivityResultContracts.GetContent()) {
+        lateinit var registered: ActivityResultLauncher<String>
+        registered = activity.registerForActivityResult(ActivityResultContracts.GetContent()) {
             uri ->
-            val request = pending
-            pending = null
-            request?.complete(uri)
+            if (launcher === registered) {
+                val request = pending
+                pending = null
+                request?.complete(uri)
+            }
         }
         launcher = registered
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onDestroy(owner: LifecycleOwner) {
-                    if (launcher === registered) launcher = null
+                    if (launcher === registered) {
+                        launcher = null
+                        if (!activity.isChangingConfigurations) {
+                            val request = pending
+                            pending = null
+                            request?.complete(null)
+                        }
+                    }
                 }
             }
         )

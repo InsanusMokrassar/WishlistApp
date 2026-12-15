@@ -38,7 +38,11 @@ trimmed submission after initialization. Desktop writes it and calls `onSaved`.
 Android's [policy](../../../client/android/src/main/kotlin/AndroidServerUrlEditPolicy.kt)
 locks edits while signed in or busy. Log out successfully before switching.
 The policy checks HTTP(S), a host, no embedded credentials and no whitespace.
-It compares normalized addresses including host case and trailing slashes.
+New bare addresses default to HTTPS. Stored legacy bare addresses are compared
+using their effective HTTP fallback, so resaving a bare value switches it to
+HTTPS. Explicit HTTP is accepted only where Android network security policy
+permits cleartext. It compares normalized addresses including host case and
+trailing slashes. Saving does not verify connectivity or certificate trust.
 
 Cancel or Back with an existing address and no pending save dismisses the editor.
 An equivalent save also resumes the prior screen without writing. Invalid input

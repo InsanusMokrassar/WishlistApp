@@ -15,7 +15,10 @@ own stack changes. External password approval has no Android launcher entry.
   **AA-T01b** keeps a signed-in account read-only. Invalid input or a failed
   write retains the draft. **AA-T01c** accepts a first or changed address from
   an idle guest, writes [preferences](../../../features/auth/client/src/androidMain/kotlin/SharedPreferencesServerUrlStorage.kt)
-  and resets server state before fresh Browse. See [ServerUrlViewModel](../../../features/ui/serverUrl/src/commonMain/kotlin/ui/ServerUrlViewModel.kt)
+  and resets server state before fresh Browse. New bare addresses use HTTPS.
+  Legacy stored bare addresses resolve as HTTP, so resaving bare switches to
+  HTTPS. Explicit HTTP requires cleartext permission, and saving does not test
+  connectivity or certificate trust. See [ServerUrlViewModel](../../../features/ui/serverUrl/src/commonMain/kotlin/ui/ServerUrlViewModel.kt)
   and [AuthServerSwitch](../../../features/auth/client/src/commonMain/kotlin/AuthServerSwitch.kt).
 - **AA-T02** resets the main stack from AA-ST02 to Browse, Home (AA-ST05),
   Saved (AA-ST06) or Admin Panel (AA-ST07). [PhoneNavigationViewModel](../../../features/ui/sidebar/src/androidMain/kotlin/ui/PhoneNavigationViewModel.kt)

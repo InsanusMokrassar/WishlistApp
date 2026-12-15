@@ -1,5 +1,7 @@
 package dev.inmo.wishlist.features.ui.adminPanel.ui
 
+import dev.inmo.wishlist.features.common.client.CommonStrings
+import dev.inmo.wishlist.features.common.client.ui.components.SaveFailureAlert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -268,6 +270,7 @@ class AdminWishlistEditView(
         val users by viewModel.usersState.collectAsState()
         val selectedUserId by viewModel.selectedUserIdState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val saveFailed by viewModel.saveFailed.collectAsState()
         val showDialog by viewModel.showConfirmDialogState.collectAsState()
 
         if (showDialog) {
@@ -307,6 +310,10 @@ class AdminWishlistEditView(
                         selectedId = selectedUserId,
                         loading = loading,
                     )
+
+                    if (saveFailed) {
+                        SaveFailureAlert(CommonStrings.saveFailed.translation())
+                    }
 
                     Div(
                         {

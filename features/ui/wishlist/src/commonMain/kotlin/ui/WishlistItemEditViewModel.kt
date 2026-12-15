@@ -1,6 +1,5 @@
 package dev.inmo.wishlist.features.ui.wishlist.ui
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import dev.inmo.micro_utils.coroutines.MutableRedeliverStateFlow
 import dev.inmo.micro_utils.coroutines.launchLoggingDropExceptions
@@ -10,6 +9,7 @@ import dev.inmo.navigation.core.onResumeFlow
 import dev.inmo.navigation.mvvm.ViewModel
 import dev.inmo.micro_utils.common.MPPFile
 import dev.inmo.wishlist.features.common.client.models.ViewConfig
+import dev.inmo.wishlist.features.common.client.utils.attemptEditorWrite
 import dev.inmo.wishlist.features.common.client.utils.subscribeOnLoggedOut
 import dev.inmo.wishlist.features.common.common.models.Amount
 import dev.inmo.wishlist.features.files.common.models.FileId
@@ -513,20 +513,21 @@ class WishlistItemEditViewModel(
                     imageIds = _imageIdsState.value
                 )
                 val itemId = node.config.wishlistItemId
-                val saved = if (itemId == null) {
-                    model.createWishlistItem(item) != null
-                } else {
-                    model.updateWishlistItem(itemId, item)
+                val saved = attemptEditorWrite {
+                    if (itemId == null) {
+                        model.createWishlistItem(item) != null
+                    } else {
+                        model.updateWishlistItem(
+                            itemId,
+                            item,
+                        )
+                    }
                 }
                 saveCompleted.value = saved
                 _saveFailed.value = !saved
                 if (saved && model.userAuthorisedState.value && node.chain.stackFlow.value.lastOrNull() === node) {
                     interactor.onSaved(node)
                 }
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (_: Exception) {
-                _saveFailed.value = true
             } finally {
                 _loadingState.value = false
             }
