@@ -42,6 +42,16 @@ internal class UserEditTestUsersModel(
     var updateUsernameResult = true
     var setPasswordResult = true
 
+    /** Directory response controlled by list ViewModel tests. */
+    var usersHandler: suspend () -> List<UsersFeatureUser> = {
+        emptyList()
+    }
+
+    /** Avatar lookup controlled by list ViewModel tests. */
+    var avatarHandler: suspend (UserId) -> FileId? = {
+        null
+    }
+
     var probeHandler: suspend () -> Boolean = { emailFeatureEnabled }
     var profileHandler: suspend () -> EmailProfile? = { profileState.value }
     var saveEmailHandler: suspend (Email?) -> Boolean = { email ->
@@ -92,7 +102,7 @@ internal class UserEditTestUsersModel(
     override val isCurrentUserRootFlow: StateFlow<Boolean> = rootState
     override val canChangeAvatarForOthersFlow: StateFlow<Boolean> = avatarForOthersState
 
-    override suspend fun getAllUsers(): List<UsersFeatureUser> = emptyList()
+    override suspend fun getAllUsers(): List<UsersFeatureUser> = usersHandler()
     override suspend fun getUser(id: UserId): UsersFeatureUser? = null
 
     override suspend fun getMyEmailProfile(): EmailProfile? {
@@ -140,7 +150,7 @@ internal class UserEditTestUsersModel(
     }
 
     override suspend fun deleteUser(id: UserId): Boolean = false
-    override suspend fun getAvatar(userId: UserId): FileId? = null
+    override suspend fun getAvatar(userId: UserId): FileId? = avatarHandler(userId)
     override suspend fun uploadAvatar(userId: UserId, file: MPPFile): FileId? = null
     override fun imageUrl(id: FileId): String = ""
     override suspend fun loadImageBytes(id: FileId): ByteArray? = null

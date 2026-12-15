@@ -10,6 +10,9 @@ import dev.inmo.wishlist.features.common.client.models.ViewConfig
 import dev.inmo.wishlist.features.files.common.models.FileId
 import dev.inmo.wishlist.features.users.common.models.UserId
 import dev.inmo.wishlist.features.users.common.models.UsersFeatureUser
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -36,10 +39,18 @@ class UsersListViewModel(
     /** Current list of registered users. */
     val usersState = _usersState.asStateFlow()
 
-    private val _loadingState = MutableRedeliverStateFlow(false)
+    private val _loadingState = MutableRedeliverStateFlow(true)
 
-    /** `true` while a network request is in flight. */
+    /** `true` until the first read finishes and while a read is in flight. */
     val loadingState = _loadingState.asStateFlow()
+
+    private val _failedState = MutableRedeliverStateFlow(false)
+
+    /** Whether the most recent directory read failed. */
+    val failedState = _failedState.asStateFlow()
+
+    /** Prevents startup, resume and retry from overlapping directory reads. */
+    private val loadMutex = Mutex()
 
     /**
      * Authenticated caller id, or `null` when anonymous; gates the "My profile" button. Sourced
@@ -59,16 +70,47 @@ class UsersListViewModel(
         }
     }
 
-    private suspend fun loadUsers() {
+    /** Loads the directory with one active read, waiting for a finishing read on explicit retry. */
+    private suspend fun loadUsers(waitForPrevious: Boolean = false) {
+        when {
+            waitForPrevious -> loadMutex.lock()
+            !loadMutex.tryLock() -> return
+        }
         _loadingState.value = true
+        _failedState.value = false
         try {
             val users = model.getAllUsers()
+            currentCoroutineContext().ensureActive()
+            _avatarsState.value = emptyMap()
             _usersState.value = users
-            _avatarsState.value = users
-                .mapNotNull { user -> model.getAvatar(user.id)?.let { user.id to it } }
-                .toMap()
+            _loadingState.value = false
+            val avatars = users.mapNotNull {
+                user ->
+                val avatar = try {
+                    model.getAvatar(user.id)
+                } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    null
+                }
+                avatar?.let {
+                    user.id to it
+                }
+            }.toMap()
+            currentCoroutineContext().ensureActive()
+            _avatarsState.value = avatars
+        } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
+            _failedState.value = true
         } finally {
             _loadingState.value = false
+            loadMutex.unlock()
+        }
+    }
+
+    /** Retries a failed directory read using the same single-flight loader as startup and resume. */
+    fun retry() {
+        scope.launchLoggingDropExceptions {
+            loadUsers(waitForPrevious = true)
         }
     }
 

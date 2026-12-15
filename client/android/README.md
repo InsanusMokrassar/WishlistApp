@@ -39,4 +39,4 @@ Run `./gradlew :wishlist.client.android:testDebugUnitTest :wishlist.client.andro
 for [recreation](src/test/kotlin/MainActivityRecreationTest.kt) and packaging.
 On compact and wider phones, rotate with a draft open, scroll with the keyboard,
 check Back and discard, then verify logout, Server and a cold restart.
-See the [navigation scenarios](../../docs/acceptance/features/android-client.md).
+For guest Browse, also check a populated directory, successful empty response, failed response and Retry, including avatar fallback. See the [navigation scenarios](../../docs/acceptance/features/android-client.md).

@@ -52,11 +52,17 @@ email storage, and verification request), `features/admin/client` (root-only use
 | `UsersListViewInteractor` | `onUserSelected(node, userId)` (→ user's all-items view), `onOpenProfile(node, userId)` (→ profile view) |
 | `UserViewInteractor` | `onBack(node)`, `onEditUser(node)` (→ edit) |
 | `UserEditViewInteractor` | `onNavigateBack(node)`, `onSaved(node)`, `onDeleted(node)` |
-| `UsersListViewModel` | `usersState`, `avatarsState` (`Map<UserId, FileId>`), `loadingState`, `currentUserIdState`; `onUserSelected`, `onMyProfile`, `imageUrl`/`loadImageBytes` |
+| `UsersListViewModel` | `usersState`, `avatarsState` (`Map<UserId, FileId>`), `loadingState`, `failedState`, `currentUserIdState`; `retry`, `onUserSelected`, `onMyProfile`, `imageUrl`/`loadImageBytes` |
 | `UserViewModel` | `userState`, `avatarIdState`, `canEditState`, `loadingState`; auto-`onBack` when the user is gone after reload |
 | `UserEditViewModel` | Existing profile/avatar/admin-edit state plus owner-only saved-email profile, replacement draft, shared storage/delivery eligibility, loading/busy/error state, saved confirmation, and explicit verification result state |
 
 ## Architecture Notes
+
+### Directory loading and recovery
+
+The shared [list ViewModel](src/commonMain/kotlin/ui/UsersListViewModel.kt) loads the public directory on startup and resume. Android, desktop and Web show a loading indicator until the request completes. A failed request offers Retry. Only a successful response with no users shows the empty message. Reads are serialized, and a successful response publishes names before avatar lookups finish. A failed avatar lookup leaves the name selectable with its placeholder. Selection and signed-in My profile behavior remain unchanged. The [users feature](../../users/README.md) checks the HTTP status before decoding the response.
+
+Run `./gradlew :wishlist.features.ui.users:jvmTest` for [directory tests](src/jvmTest/kotlin/ui/UsersDirectoryTest.kt), including HTTP failure, retry, avatar fallback and successful empty results.
 
 ### Android directory and account
 

@@ -50,6 +50,7 @@ class UsersListView(
         val users by viewModel.usersState.collectAsState()
         val avatars by viewModel.avatarsState.collectAsState()
         val loading by viewModel.loadingState.collectAsState()
+        val failed by viewModel.failedState.collectAsState()
         val currentUserId by viewModel.currentUserIdState.collectAsState()
 
         Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -67,6 +68,12 @@ class UsersListView(
             Spacer(modifier = Modifier.height(8.dp))
             when {
                 loading -> CircularProgressIndicator()
+                failed -> Column {
+                    Text(UsersListStrings.loadFailed.translation())
+                    Button(onClick = viewModel::retry) {
+                        Text(UsersListStrings.retry.translation())
+                    }
+                }
                 users.isEmpty() -> Text(UsersListStrings.empty.translation())
                 else -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {

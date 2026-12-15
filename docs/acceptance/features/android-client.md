@@ -40,7 +40,10 @@ own stack changes. External password approval has no Android launcher entry.
 ## Directory and gifts
 
 - **AA-T04** opens a user's overview from Browse or the signed-in caller's
-  profile from My profile. **AA-ST04** includes public profile and permitted
+  profile from My profile. The [directory ViewModel](../../../features/ui/users/src/commonMain/kotlin/ui/UsersListViewModel.kt)
+  distinguishes loading, failure and a successful empty response. Retry reloads
+  the directory. Names stay selectable if avatars fail to load.
+  **AA-ST04** includes public profile and permitted
   edit states. [UserEditViewModel](../../../features/ui/users/src/commonMain/kotlin/ui/UserEditViewModel.kt)
   restricts email and password requests to the matching owner. Invalid email
   disables submission. Dirty Back asks before discard. Profile Back resolves
@@ -91,5 +94,6 @@ and isolated test accounts for phone checks.
   checked denial separately. [Password renderer tests](../../../features/ui/users/src/androidUnitTest/kotlin/ui/PasswordChangeViewTest.kt)
   cannot verify external approval on a device. TalkBack speech, touch
   exploration and display cutouts remain unverified.
+- **AA-CK03 and AA-CK05** additionally covered AA-T01, AA-T01c, AA-T02 and AA-T04 using a synthetic trusted HTTPS Android host. The checks covered guest setup and restart, selection, empty success, HTTP 503 with an empty array, Retry, avatar fallback and a delayed old-server response. Two API 26 loopback emulator sizes exercised failure and single-tap recovery. The report did not include the server address or its response, so the cause on that server remains unknown. Earlier accessibility limits remain.
 - **AA-CK06 / AA-E06** covered assembly, focused tests and the full build.
   The served browser suite checked Web compatibility only.
