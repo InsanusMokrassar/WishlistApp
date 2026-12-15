@@ -94,6 +94,19 @@ and isolated test accounts for phone checks.
   checked denial separately. [Password renderer tests](../../../features/ui/users/src/androidUnitTest/kotlin/ui/PasswordChangeViewTest.kt)
   cannot verify external approval on a device. TalkBack speech, touch
   exploration and display cutouts remain unverified.
-- **AA-CK03 and AA-CK05** additionally covered AA-T01, AA-T01c, AA-T02 and AA-T04 using a synthetic trusted HTTPS Android host. The checks covered guest setup and restart, selection, empty success, HTTP 503 with an empty array, Retry, avatar fallback and a delayed old-server response. Two API 26 loopback emulator sizes exercised failure and single-tap recovery. The report did not include the server address or its response, so the cause on that server remains unknown. Earlier accessibility limits remain.
+- **AA-CK03 and AA-CK05 / AA-E03 and AA-E05** also covered AA-T01, AA-T01c,
+  AA-T02 and AA-T04 with synthetic users. API 35 Robolectric checks on explicit
+  HTTPS ports exercised setup, restart, selection, empty success, HTTP 503
+  with an empty array, Retry, avatar failure and a delayed old-server response.
+  Two API 26 emulator sizes exercised failure and single-tap recovery.
+- For the [default port](../../../features/auth/client/README.md#server-url-resolution)
+  follow-up to AA-CK03 and AA-CK05, API 26 at 412 × 824 dp used disposable
+  builds with localhost trust and a loopback proxy. Before the fix, HTTPS
+  attempted port 80 and Browse offered Retry. Afterward, fresh bare and HTTPS
+  inputs and retained settings reached port 443. Anonymous requests returned
+  HTTP 200 JSON and Browse showed a name even after a cold restart. The stock
+  APK rejected the test certificate and passed a separate loopback HTTP check.
+  Network restrictions blocked the live check before DNS. The deployed cause
+  and Android response remain unverified.
 - **AA-CK06 / AA-E06** covered assembly, focused tests and the full build.
   The served browser suite checked Web compatibility only.

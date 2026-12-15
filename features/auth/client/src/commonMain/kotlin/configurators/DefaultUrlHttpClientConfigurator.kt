@@ -2,14 +2,16 @@ package dev.inmo.wishlist.features.auth.client.configurators
 
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.api.createClientPlugin
-import io.ktor.http.URLBuilder
 import dev.inmo.wishlist.features.auth.client.ServerUrlStorage
 import dev.inmo.wishlist.features.auth.client.utils.skipDefaultServerUrl
 import dev.inmo.wishlist.features.common.client.configurators.HttpClientConfigurator
 import dev.inmo.wishlist.features.common.client.utils.appendOrSetPartsWith
-import dev.inmo.wishlist.features.common.client.utils.fillAbsentPartsWith
 import dev.inmo.wishlist.features.common.client.utils.set
 import dev.inmo.wishlist.features.common.common.apiPathPart
+import io.ktor.http.DEFAULT_PORT
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
+import io.ktor.http.origin
 import io.ktor.util.AttributeKey
 
 /** Records which configured base address owns the completed request and any authentication retry. */
@@ -18,8 +20,8 @@ internal val requestServerAddress = AttributeKey<String>("WishlistRequestServerA
 /**
  * [HttpClientConfigurator] that points every outgoing request at the user-configured server.
  *
- * Installs a client plugin that, per request, reads the stored server URL and fills the request's
- * absent URL parts (scheme, host, port, path, ...) from it. When [useDefaultUrlPrefix] is set it also
+ * Resolves relative requests against the saved server, including its scheme's default port
+ * when no explicit port was saved. When [useDefaultUrlPrefix] is set it also
  * guarantees the base URL begins with the `/api` path prefix, so bare feature paths resolve under the
  * server's `/api` routing root.
  *
@@ -34,6 +36,7 @@ class DefaultUrlHttpClientConfigurator(
     /** Installs request URL rewriting that applies the configured server URL and API prefix. */
     override fun HttpClientConfig<*>.configure() {
         val storage = storage
+        val origin = Url(URLBuilder.origin)
         val plugin = createClientPlugin("DefaultServerUrlPlugin") {
             onRequest { request, _ ->
                 if (request.attributes.contains(skipDefaultServerUrl)) return@onRequest
@@ -66,6 +69,14 @@ class DefaultUrlHttpClientConfigurator(
                     }
                 }
                 val newUrlBuilder = URLBuilder(fixedCurrentUrl)
+                // Ktor's DefaultRequest can resolve a relative path against the platform origin
+                // before this plugin runs. Its port (80 on Android) belongs to that origin.
+                if (request.url.host == origin.host &&
+                    request.url.protocol == origin.protocol &&
+                    request.url.port == origin.port
+                ) {
+                    request.url.port = DEFAULT_PORT
+                }
                 newUrlBuilder.appendOrSetPartsWith(request.url)
                 request.url.set(newUrlBuilder)
             }

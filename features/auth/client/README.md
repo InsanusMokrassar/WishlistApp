@@ -22,6 +22,24 @@ The shared plugin binds the Auth and password-change features to Ktor transports
 
 The JS binding test resolves production DI in browser and Node. The transport tests exercise request behavior. [Binding test](src/jsTest/kotlin/PasswordChangeCompletionUrlBindingTest.kt) · [Transport tests](src/commonTest/kotlin/KtorPasswordChangeFeatureTest.kt)
 
+## Server URL resolution
+
+[DefaultUrlHttpClientConfigurator](src/commonMain/kotlin/configurators/DefaultUrlHttpClientConfigurator.kt)
+resolves relative calls against the [configured server](../README.md#route-ownership-and-client-destinations).
+Ktor may already have filled in the platform origin. When the scheme, host and
+port all match that origin, the configurator clears the inherited port before
+merging. On Android, this keeps port 80 from carrying over to HTTPS. An explicit
+saved port, even HTTPS on port 80, still wins.
+
+An absolute URL matching the platform origin looks like a resolved relative
+request here. To preserve an exact destination, set `skipDefaultServerUrl` as
+in [password completion](src/commonMain/kotlin/KtorPasswordChangeFeature.kt).
+
+[DefaultUrlHttpClientConfiguratorTest](src/commonTest/kotlin/DefaultUrlHttpClientConfiguratorTest.kt)
+uses the Koin client with a mock engine to check default and explicit ports,
+a base path and query, a custom request port and legacy bare HTTP across server
+changes. Run it with the JVM tests below.
+
 ## Android session and address changes
 
 The Android host binds [AuthServerSwitch](src/commonMain/kotlin/AuthServerSwitch.kt).

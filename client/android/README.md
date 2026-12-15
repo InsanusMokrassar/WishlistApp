@@ -39,4 +39,12 @@ Run `./gradlew :wishlist.client.android:testDebugUnitTest :wishlist.client.andro
 for [recreation](src/test/kotlin/MainActivityRecreationTest.kt) and packaging.
 On compact and wider phones, rotate with a draft open, scroll with the keyboard,
 check Back and discard, then verify logout, Server and a cold restart.
-For guest Browse, also check a populated directory, successful empty response, failed response and Retry, including avatar fallback. See the [navigation scenarios](../../docs/acceptance/features/android-client.md).
+
+For guest Browse, use a trusted test server on 443 with synthetic users. Start
+with cleared test data separately for a bare hostname and an HTTPS URL without
+a port. After each Save, verify an anonymous `GET /api/users/getAll` on 443
+and a selectable name. Force-stop and relaunch with preferences intact and
+repeat. An [explicit port](../../features/auth/client/README.md#server-url-resolution)
+exercises a different case. Also check empty success, failure, Retry and
+avatar fallback. The [Android conformance record](../../docs/acceptance/features/android-client.md#conformance)
+distinguishes the stock APK from checks with test-only trust and a proxy.
